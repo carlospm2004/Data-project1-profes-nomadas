@@ -1,0 +1,22 @@
+# Entorno y credenciales
+.env
+
+# Python
+__pycache__/
+.venv/
+.ruff_cache/
+.pytest_cache/
+
+# Node
+node_modules/
+dist/
+
+# Terraform
+.terraform/
+*.tfstate
+*.tfstate.*
+*.tfvars
+!*.tfvars.example
+
+# Datos: el fichero de la empresa nunca se sube (ver data/README.md)
+data/raw/

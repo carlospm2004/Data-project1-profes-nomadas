@@ -1,0 +1,278 @@
+name: CI
+
+# Se ejecuta en cada commit (push) a cualquier rama y en cada pull request
+# hacia las ramas permanentes. Al mergear una PR se produce un push a la
+# rama destino, por lo que el CI vuelve a ejecutarse sobre el resultado.
+on:
+  push:
+    branches: ["**"]
+  pull_request:
+    branches: [develop, main]
+
+# Permisos mínimos a nivel global: solo lectura del código.
+# El job `report` declara sus propios permisos (pull-requests: write).
+permissions:
+  contents: read
+
+# Cancela ejecuciones anteriores de la misma rama/PR si llega un commit nuevo.
+concurrency:
+  group: ci-${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
+# Los jobs de comprobación son independientes (sin `needs`) para que un
+# fallo en uno no oculte los errores de los demás.
+#
+# Cada job detecta primero si existe el código que tiene que revisar. Si no
+# existe, se omite la comprobación (termina en verde) y lo indica en la
+# salida `comprobado`, que el job `report` muestra en la PR.
+#
+# Las acciones se fijan por SHA completo del commit (referencia inmutable).
+# Las herramientas de Python se ejecutan con pipx en versiones fijadas.
+jobs:
+  actionlint:
+    name: Validación del workflow (actionlint)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    outputs:
+      comprobado: "true"
+    env:
+      ACTIONLINT_VERSION: "1.7.12"
+      ACTIONLINT_SHA256: "8aca8db96f1b94770f1b0d72b6dddcb1ebb8123cb3712530b08cc387b349a3d8"
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Descargar actionlint (versión fijada y checksum verificado)
+        run: |
+          archive="actionlint_${ACTIONLINT_VERSION}_linux_amd64.tar.gz"
+          curl -sSfL -o "${RUNNER_TEMP}/${archive}" \
+            "https://github.com/rhysd/actionlint/releases/download/v${ACTIONLINT_VERSION}/${archive}"
+          echo "${ACTIONLINT_SHA256}  ${RUNNER_TEMP}/${archive}" | sha256sum --check --strict
+          tar -xzf "${RUNNER_TEMP}/${archive}" -C "${RUNNER_TEMP}" actionlint
+      - name: Ejecutar actionlint
+        run: |
+          "${RUNNER_TEMP}/actionlint" -color
+
+  format:
+    name: Formato de código
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    outputs:
+      comprobado: ${{ steps.detectar.outputs.python }}
+    env:
+      RUFF_VERSION: "0.8.4"
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Detectar código Python
+        id: detectar
+        run: |
+          if find backend data -name '*.py' -not -path '*/.venv/*' | grep -q .; then
+            echo "python=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "python=false" >> "$GITHUB_OUTPUT"
+            echo "::notice title=format::Todavía no hay código Python; se omite la comprobación."
+          fi
+      # Modo comprobación: nunca reescribe ficheros, solo falla si hay errores.
+      - name: Linter (ruff check)
+        if: steps.detectar.outputs.python == 'true'
+        run: |
+          pipx run --spec "ruff==${RUFF_VERSION}" ruff check backend data
+      - name: Formato (ruff format --check)
+        if: steps.detectar.outputs.python == 'true'
+        run: |
+          pipx run --spec "ruff==${RUFF_VERSION}" ruff format --check backend data
+
+  security:
+    name: Vulnerabilidades de seguridad
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    outputs:
+      comprobado: ${{ steps.detectar.outputs.alguno }}
+    env:
+      PIP_AUDIT_VERSION: "2.7.3"
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Detectar dependencias
+        id: detectar
+        run: |
+          python=false; node=false
+          if ls backend/requirements.txt data/requirements.txt >/dev/null 2>&1; then python=true; fi
+          if [ -f frontend/package-lock.json ]; then node=true; fi
+          {
+            echo "python=${python}"
+            echo "node=${node}"
+            if [ "$python" = true ] || [ "$node" = true ]; then echo "alguno=true"; else echo "alguno=false"; fi
+          } >> "$GITHUB_OUTPUT"
+          if [ "$python" = false ] && [ "$node" = false ]; then
+            echo "::notice title=security::Todavía no hay dependencias declaradas; se omite la comprobación."
+          fi
+      - name: Auditoría de dependencias Python (pip-audit)
+        if: steps.detectar.outputs.python == 'true'
+        run: |
+          for req in backend/requirements.txt data/requirements.txt; do
+            if [ -f "$req" ]; then
+              echo "Auditando ${req}"
+              pipx run --spec "pip-audit==${PIP_AUDIT_VERSION}" pip-audit -r "$req"
+            fi
+          done
+      # Falla solo con vulnerabilidades altas o críticas.
+      - name: Auditoría de dependencias del frontend (npm audit)
+        if: steps.detectar.outputs.node == 'true'
+        working-directory: frontend
+        run: |
+          npm audit --audit-level=high
+
+  tests:
+    name: Tests
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    outputs:
+      comprobado: ${{ steps.detectar.outputs.tests }}
+    env:
+      PYTEST_VERSION: "8.3.4"
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Detectar tests
+        id: detectar
+        run: |
+          if [ -d backend/tests ] || [ -d data/tests ]; then
+            echo "tests=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "tests=false" >> "$GITHUB_OUTPUT"
+            echo "::notice title=tests::Todavía no hay carpetas tests/; se omite la comprobación."
+          fi
+      # Cada área tiene su propio entorno virtual con sus dependencias.
+      - name: Ejecutar tests (pytest)
+        if: steps.detectar.outputs.tests == 'true'
+        run: |
+          for area in backend data; do
+            if [ -d "${area}/tests" ]; then
+              echo "Tests de ${area}"
+              python3 -m venv "${RUNNER_TEMP}/venv-${area}"
+              "${RUNNER_TEMP}/venv-${area}/bin/pip" install --quiet "pytest==${PYTEST_VERSION}"
+              if [ -f "${area}/requirements.txt" ]; then
+                "${RUNNER_TEMP}/venv-${area}/bin/pip" install --quiet -r "${area}/requirements.txt"
+              fi
+              (cd "$area" && "${RUNNER_TEMP}/venv-${area}/bin/python" -m pytest tests)
+            fi
+          done
+
+  integration:
+    name: Integración (Docker Compose)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    outputs:
+      comprobado: ${{ steps.detectar.outputs.compose }}
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Detectar docker-compose.yml
+        id: detectar
+        run: |
+          if [ -f docker-compose.yml ]; then
+            echo "compose=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "compose=false" >> "$GITHUB_OUTPUT"
+            echo "::notice title=integration::Todavía no hay docker-compose.yml; se omite la comprobación."
+          fi
+      - name: Levantar servicios
+        if: steps.detectar.outputs.compose == 'true'
+        run: |
+          docker compose up -d --build --wait
+      # Prueba de humo: la API responde. Ampliar con más comprobaciones.
+      - name: Prueba de humo (API)
+        if: steps.detectar.outputs.compose == 'true'
+        run: |
+          curl -sSf --retry 10 --retry-connrefused --retry-delay 3 http://localhost:8000/api/health
+      - name: Logs de los servicios (si algo falla)
+        if: failure() && steps.detectar.outputs.compose == 'true'
+        run: |
+          docker compose logs
+      - name: Apagar servicios
+        if: always() && steps.detectar.outputs.compose == 'true'
+        run: |
+          docker compose down -v
+
+  # Informe automático de los resultados del CI en la PR.
+  report:
+    name: Informe en la PR
+    needs: [actionlint, format, security, tests, integration]
+    if: >-
+      !cancelled() &&
+      github.event_name == 'pull_request' &&
+      github.event.pull_request.head.repo.full_name == github.repository
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    permissions:
+      pull-requests: write
+    steps:
+      - name: Publicar resultado del CI
+        uses: actions/github-script@3a2844b7e9c422d3c10d287c895573f7108da1b3 # v9.0.0
+        env:
+          CI_RESULTS: ${{ toJSON(needs) }}
+        with:
+          script: |
+            const needs = JSON.parse(process.env.CI_RESULTS);
+
+            const icon = {
+              success: '✅ OK',
+              failure: '❌ Fallido',
+              cancelled: '⏹️ Cancelado',
+              skipped: '⏭️ Omitido',
+            };
+
+            // Cada job indica en su salida `comprobado` si había código que revisar.
+            const rows = Object.entries(needs).map(([job, r]) => {
+              const comprobado = r.outputs?.comprobado === 'true'
+                ? 'Sí'
+                : 'No (todavía no hay código)';
+              return `| ${job} | ${icon[r.result] ?? r.result} | ${comprobado} |`;
+            });
+
+            const allPassed = Object.values(needs).every(r => r.result === 'success');
+
+            const url = `${context.serverUrl}/${context.repo.owner}/${context.repo.repo}/actions/runs/${context.runId}`;
+            const marker = '<!-- ci-report -->';
+
+            const body = [
+              marker,
+              '## Resultado del CI',
+              '',
+              allPassed ? '✅ Ejecución correcta del CI' : '❌ CI con comprobaciones no superadas',
+              '',
+              '| Job | Ejecución | ¿Ha comprobado algo? |',
+              '|---|---|---|',
+              ...rows,
+              '',
+              `Commit: ${context.payload.pull_request.head.sha.slice(0, 7)}`,
+              '',
+              `[Ver ejecución completa](${url})`,
+            ].join('\n');
+
+            const comments = await github.paginate(github.rest.issues.listComments, {
+              ...context.repo,
+              issue_number: context.issue.number,
+              per_page: 100,
+            });
+
+            const old = comments.find(c =>
+              c.user?.login === 'github-actions[bot]' && c.body?.includes(marker)
+            );
+
+            if (old) {
+              await github.rest.issues.updateComment({ ...context.repo, comment_id: old.id, body });
+            } else {
+              await github.rest.issues.createComment({ ...context.repo, issue_number: context.issue.number, body });
+            }

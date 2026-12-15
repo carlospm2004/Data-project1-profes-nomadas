@@ -35,3 +35,9 @@ bug:
 
 enhancement:
   - head-branch: ['^feature/']
+
+# Promociones entre ramas permanentes: PR de develop hacia main.
+promoción:
+  - all:
+      - base-branch: ['^main$']
+      - head-branch: ['^develop$']

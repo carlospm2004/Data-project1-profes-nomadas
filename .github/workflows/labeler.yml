@@ -1,0 +1,23 @@
+name: Labels de PR
+
+# pull_request_target ejecuta la versión de este workflow que hay en la rama
+# de destino de la PR y no descarga su código, así que es seguro también con
+# PR desde forks. Las reglas están en .github/labeler.yml.
+on:
+  pull_request_target:
+    types: [opened, synchronize, reopened]
+
+# Sin permisos a nivel global: el job declara solo los que necesita.
+permissions: {}
+
+jobs:
+  labeler:
+    name: Etiquetar PR
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    permissions:
+      contents: read        # leer .github/labeler.yml
+      pull-requests: write  # poner las labels en la PR
+    steps:
+      - name: Poner labels según carpetas y rama
+        uses: actions/labeler@bf12e9b00b37c5c0ca2b87b79b2daf7891dbda13 # v7.0.0

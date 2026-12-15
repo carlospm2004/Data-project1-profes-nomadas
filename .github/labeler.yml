@@ -1,0 +1,37 @@
+# Reglas de etiquetado automático de PR (actions/labeler v7).
+# Cada clave es el nombre de una label que ya existe en el repo.
+# Las labels de carpetas se ponen si la PR toca algún fichero de esa ruta;
+# las de rama, según el prefijo de la rama de trabajo.
+
+frontend:
+  - changed-files:
+      - any-glob-to-any-file: 'frontend/**'
+
+backend:
+  - changed-files:
+      - any-glob-to-any-file: 'backend/**'
+
+data:
+  - changed-files:
+      - any-glob-to-any-file: 'data/**'
+
+infra:
+  - changed-files:
+      - any-glob-to-any-file:
+          - 'infra/**'
+          - 'docker-compose.yml'
+          - '**/Dockerfile'
+          - '.github/workflows/**'
+
+docs:
+  - changed-files:
+      - any-glob-to-any-file:
+          - 'docs/**'
+          - 'architecture/**'
+          - '**/*.md'
+
+bug:
+  - head-branch: ['^fix/']
+
+enhancement:
+  - head-branch: ['^feature/']

@@ -1,2 +1,3 @@
-# Code owner de todo el repo: su aprobación es obligatoria en las PR a main.
-* @carlospm2004
+# Code owners: todo el equipo. Se pide revisión automáticamente a todos en cada PR.
+# Aprobaciones obligatorias (protección de rama): 2 en main y 1 en develop.
+* @carlospm2004 @franalapontedem @agimcer @jorgeoliverz @adlasa

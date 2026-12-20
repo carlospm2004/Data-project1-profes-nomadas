@@ -4,6 +4,7 @@ Lee el catálogo de PostgreSQL (tablas, columnas, claves, restricciones y los
 COMMENT ON de cada script) y escribe en docs/modelo-de-datos/:
 
     diccionario.md   cada tabla con sus campos, tipos, claves y restricciones
+    diagrama.md      diagrama entidad-relación en Mermaid (GitHub lo dibuja)
 
 Así la documentación sale siempre del modelo real y no hay que mantenerla a
 mano. Vuelve a ejecutarlo cada vez que cambie algún script de data/db/init/.
@@ -223,6 +224,75 @@ def generar_diccionario(tablas: dict[str, dict]) -> str:
     return "\n".join(lineas)
 
 
+def tipo_mermaid(tipo: str) -> str:
+    """Mermaid no admite espacios ni paréntesis en el tipo de un atributo."""
+    return re.sub(r"\(.*\)", "", tipo).replace(" ", "_")
+
+
+def relaciones_de(tablas: dict[str, dict]) -> list[tuple[str, str, str, str]]:
+    """(tabla referenciada, cardinalidad, tabla que referencia, columna) de cada FK."""
+    relaciones = []
+    for nombre, tabla in tablas.items():
+        columnas = {c["nombre"]: c for c in tabla["columnas"]}
+        unicas = {
+            r["columnas"][0]
+            for r in tabla["restricciones"] or []
+            if r["tipo"] in ("u", "p") and len(r["columnas"]) == 1
+        }
+        for r in tabla["restricciones"] or []:
+            if r["tipo"] != "f":
+                continue
+            columna = r["columnas"][0]
+            # Lado de la tabla referenciada: obligatoria (||) u opcional (|o).
+            padre = "|o" if columnas[columna]["nulo"] else "||"
+            # Lado de la que referencia: una como mucho (o|) o muchas (o{).
+            hijo = "o|" if columna in unicas else "o{"
+            relaciones.append((r["referencia"], f"{padre}--{hijo}", nombre, columna))
+    return sorted(relaciones)
+
+
+def mermaid(tablas: dict[str, dict], nombres: list[str]) -> list[str]:
+    """Bloque Mermaid con las tablas indicadas (con sus campos) y todas sus
+    relaciones. Las tablas de otros bloques salen solo con el nombre."""
+    incluidas = set(nombres)
+    lineas = ["```mermaid", "erDiagram"]
+    for referenciada, cardinalidad, tabla, columna in relaciones_de(tablas):
+        if referenciada in incluidas or tabla in incluidas:
+            lineas.append(f'    {referenciada} {cardinalidad} {tabla} : "{columna}"')
+    for nombre in nombres:
+        marcas = claves_de(tablas[nombre])
+        lineas.append(f"    {nombre} {{")
+        for c in tablas[nombre]["columnas"]:
+            # PK, FK o UK (Mermaid llama UK a los valores únicos).
+            claves = [m.split(" ")[0] for m in marcas.get(c["nombre"], [])]
+            claves = ["UK" if m == "UQ" else m for m in claves]
+            sufijo = f" {','.join(dict.fromkeys(claves))}" if claves else ""
+            lineas.append(f"        {tipo_mermaid(c['tipo'])} {c['nombre']}{sufijo}")
+        lineas.append("    }")
+    return lineas + ["```", ""]
+
+
+def generar_diagrama(tablas: dict[str, dict]) -> str:
+    lineas = [
+        "# Diagrama entidad-relación",
+        "",
+        "<!-- Generado con data/db/generar_docs.py. No lo edites a mano. -->",
+        "",
+        "Cada línea es una clave foránea; su etiqueta es la columna que la guarda.",
+        "`||` uno obligatorio, `|o` uno opcional, `o{` cero o muchos, `o|` cero o uno.",
+        "El detalle de cada campo está en el [diccionario de datos](diccionario.md).",
+        "",
+        "Primero va un diagrama por bloque, con sus tablas y las de otros bloques",
+        "a las que se relacionan (estas, sin campos). Al final, el modelo completo.",
+        "",
+    ]
+    for bloque, nombres in BLOQUES.items():
+        lineas += [f"## {bloque}", ""] + mermaid(tablas, nombres)
+    todas = [n for nombres in BLOQUES.values() for n in nombres]
+    lineas += ["## Modelo completo", ""] + mermaid(tablas, todas)
+    return "\n".join(lineas)
+
+
 def main() -> None:
     sys.stdout.reconfigure(encoding="utf-8", errors="replace")
     tablas = leer_catalogo()
@@ -230,7 +300,10 @@ def main() -> None:
     (DESTINO / "diccionario.md").write_text(
         generar_diccionario(tablas), encoding="utf-8", newline="\n"
     )
-    print(f"Escrito docs/modelo-de-datos/diccionario.md ({len(tablas)} tablas).")
+    (DESTINO / "diagrama.md").write_text(
+        generar_diagrama(tablas), encoding="utf-8", newline="\n"
+    )
+    print(f"Escrito docs/modelo-de-datos/ ({len(tablas)} tablas).")
 
 
 if __name__ == "__main__":

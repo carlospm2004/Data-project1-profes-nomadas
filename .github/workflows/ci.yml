@@ -112,7 +112,7 @@ jobs:
             | grep -vE '(^|/)\.env\.example$' || true)
           if [ -n "$prohibidos" ]; then
             echo "::error title=ficheros::Hay ficheros que no se pueden subir al repositorio:"
-            echo "$prohibidos" | sed 's/^/  - /'
+            while IFS= read -r fichero; do echo "  - ${fichero}"; done <<< "$prohibidos"
             echo "Quítalos del historial y añádelos al .gitignore."
             exit 1
           fi

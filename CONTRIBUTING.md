@@ -10,7 +10,9 @@
    - `chore/` para configuración
 3. Haz commits pequeños y frecuentes, y referencia la issue (`Refs #N`).
 4. Abre una PR hacia `develop` y rellena la plantilla. `main` solo recibe promociones desde `develop`.
-5. La PR se mergea con el CI en verde y la revisión de un code owner.
+5. Para mergear, el CI tiene que estar en verde y la PR necesita aprobaciones de code owners:
+   - PR a `develop`: una aprobación.
+   - PR a `main` (promoción desde `develop`): dos aprobaciones.
 
 ## Qué comprueba el CI
 

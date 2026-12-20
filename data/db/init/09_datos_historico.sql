@@ -257,3 +257,6 @@ FROM (VALUES
     ('Profe D100', 'primaria y secundaria', 'Recibe su número del Teaching Council', '2025-10-19', 'alta', 'más de 12 meses')
 ) AS v (profe, programa, hito, fecha, fiabilidad, tiempo)
 JOIN hito AS h ON h.nombre = v.hito;
+
+-- Calcula los plazos de duracion_normal con este histórico.
+SELECT recalcular_duracion_normal();

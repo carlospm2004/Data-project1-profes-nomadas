@@ -36,6 +36,9 @@ CREATE INDEX documento_revisado_por_idx      ON documento (revisado_por);
 
 -- Plazos (historico_paso.profe ya está cubierto por historico_paso_hito_unico)
 CREATE INDEX historico_paso_hito_id_idx ON historico_paso (hito_id);
+-- duracion_normal.programa_id ya está cubierto por su clave primaria
+CREATE INDEX duracion_normal_hito_desde_id_idx ON duracion_normal (hito_desde_id);
+CREATE INDEX duracion_normal_hito_hasta_id_idx ON duracion_normal (hito_hasta_id);
 
 -- Panel del equipo: solo las tareas abiertas, que son las que se consultan
 -- para ver en qué paso está cada clienta y si va con retraso.

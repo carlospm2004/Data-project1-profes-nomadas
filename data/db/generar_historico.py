@@ -128,6 +128,9 @@ def generar_sql() -> str:
         ") AS v (profe, programa, hito, fecha, fiabilidad, tiempo)",
         "JOIN hito AS h ON h.nombre = v.hito;",
         "",
+        "-- Calcula los plazos de duracion_normal con este histórico.",
+        "SELECT recalcular_duracion_normal();",
+        "",
     ]
     return "\n".join(cabecera + [",\n".join(filas)] + pie)
 

@@ -1,8 +1,8 @@
 """Carga en la base de datos LOCAL el CSV real de la empresa.
 
-Sustituye el histórico inventado de historico_paso por el del CSV. El CSV es
-de la empresa y nunca se sube al repositorio: guárdalo en data/raw/, que git
-ignora.
+Sustituye el histórico inventado de historico_paso por el del CSV y recalcula
+los plazos de duracion_normal. El CSV es de la empresa y nunca se sube al
+repositorio: guárdalo en data/raw/, que git ignora.
 
 Requisitos: la base de datos levantada con `docker compose up -d`.
 
@@ -135,6 +135,9 @@ INSERT INTO historico_paso (profe, programa, hito_id, fecha, fiabilidad, tiempo_
 SELECT c.profe, c.programa, h.id, c.fecha, c.fiabilidad, c.tiempo
 FROM csv_historico AS c
 JOIN hito AS h ON h.nombre = c.paso;
+
+-- Plazos de duracion_normal con el histórico real.
+SELECT recalcular_duracion_normal();
 
 COMMIT;
 """

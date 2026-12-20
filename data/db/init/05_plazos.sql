@@ -2,7 +2,7 @@
 -- 05 · Plazos
 -- historico_paso  → fechas de los hitos de profes pasadas (estructura del CSV
 --                   de la empresa; en el repositorio solo hay datos inventados)
--- duracion_normal → vista con lo que se suele tardar entre dos hitos
+-- duracion_normal → tabla con lo que se suele tardar entre dos hitos
 -- =============================================================================
 
 -- Una fila por profe y hito alcanzado. No guarda inicio, que es la fecha de
@@ -36,45 +36,84 @@ COMMENT ON COLUMN historico_paso.programa   IS 'Programa tal como viene en el CS
 COMMENT ON COLUMN historico_paso.tiempo_desde_que_empezo IS 'Tiempo que se ha podido observar a la profe; sirve para no confundir a quien empezó hace poco con quien se ha atascado.';
 COMMENT ON COLUMN historico_paso.fiabilidad IS 'Fiabilidad de la fecha; las de fiabilidad baja no cuentan en los plazos.';
 
--- Días que se suelen tardar entre dos hitos, por programa. Se calcula sola a
--- partir de historico_paso cada vez que se consulta.
+-- Días que se suelen tardar entre dos hitos, por programa. Es una tabla (no
+-- una vista) para que los plazos se conserven aunque se borre el histórico.
+-- Se rellena con recalcular_duracion_normal().
+CREATE TABLE duracion_normal (
+    programa_id    smallint     NOT NULL REFERENCES programa (id),
+    hito_desde_id  smallint     NOT NULL REFERENCES hito (id),
+    hito_hasta_id  smallint     NOT NULL REFERENCES hito (id),
+    dias_p25       numeric(6,1) NOT NULL,
+    dias_mediana   numeric(6,1) NOT NULL,
+    dias_p75       numeric(6,1) NOT NULL,
+    dias_p90       numeric(6,1) NOT NULL,
+    muestras       integer      NOT NULL,
+    calculado_en   timestamptz  NOT NULL DEFAULT now(),
+    PRIMARY KEY (programa_id, hito_desde_id, hito_hasta_id),
+    CONSTRAINT duracion_normal_muestras_positivas CHECK (muestras > 0)
+);
+
+COMMENT ON TABLE  duracion_normal              IS 'Días que se suelen tardar entre dos hitos, por programa. Se recalcula con recalcular_duracion_normal().';
+COMMENT ON COLUMN duracion_normal.dias_p75     IS 'Por encima, aviso naranja.';
+COMMENT ON COLUMN duracion_normal.dias_p90     IS 'Por encima, aviso rojo.';
+COMMENT ON COLUMN duracion_normal.muestras     IS 'Número de profes con las que se ha calculado el tramo.';
+COMMENT ON COLUMN duracion_normal.calculado_en IS 'Cuándo se calcularon los plazos.';
+
+-- Recalcula duracion_normal a partir de historico_paso:
 --   · Cada par de hitos de una misma profe es un tramo, si el segundo va
 --     después en el proceso (hito.orden). Si sus fechas están al revés (en el
 --     CSV hay hitos fuera de orden), el tramo no cuenta.
 --   · No entran las fechas con fiabilidad baja.
 --   · "primaria y secundaria" se reparte a los dos programas, con los mismos plazos.
-CREATE VIEW duracion_normal AS
-WITH tramo AS (
-    SELECT
-        desde.programa,
-        desde.hito_id              AS hito_desde_id,
-        hasta.hito_id              AS hito_hasta_id,
-        hasta.fecha - desde.fecha  AS dias
-    FROM historico_paso AS desde
-    JOIN hito           AS hd ON hd.id = desde.hito_id
-    JOIN historico_paso AS hasta
-      ON  hasta.profe = desde.profe
-      AND hasta.fecha >= desde.fecha
-    JOIN hito           AS hh ON hh.id = hasta.hito_id AND hh.orden > hd.orden
-    WHERE desde.fiabilidad <> 'baja'
-      AND hasta.fiabilidad <> 'baja'
-)
-SELECT
-    p.id                                                                 AS programa_id,
-    t.hito_desde_id,
-    t.hito_hasta_id,
-    percentile_cont(0.25) WITHIN GROUP (ORDER BY t.dias)::numeric(6, 1)  AS dias_p25,
-    percentile_cont(0.50) WITHIN GROUP (ORDER BY t.dias)::numeric(6, 1)  AS dias_mediana,
-    percentile_cont(0.75) WITHIN GROUP (ORDER BY t.dias)::numeric(6, 1)  AS dias_p75,
-    percentile_cont(0.90) WITHIN GROUP (ORDER BY t.dias)::numeric(6, 1)  AS dias_p90,
-    count(*)                                                             AS muestras
-FROM tramo AS t
-JOIN programa AS p
-  ON  p.nombre = t.programa
-  OR (t.programa = 'primaria y secundaria' AND p.nombre IN ('primaria', 'secundaria'))
-GROUP BY p.id, t.hito_desde_id, t.hito_hasta_id;
+-- Si el histórico está vacío, no toca nada, para no perder los plazos guardados.
+-- Uso: SELECT recalcular_duracion_normal();   → devuelve cuántos tramos ha guardado
+CREATE FUNCTION recalcular_duracion_normal() RETURNS integer
+LANGUAGE plpgsql AS $$
+DECLARE
+    tramos integer;
+BEGIN
+    IF NOT EXISTS (SELECT 1 FROM historico_paso) THEN
+        RAISE NOTICE 'historico_paso está vacío: se conservan los plazos guardados.';
+        RETURN 0;
+    END IF;
 
-COMMENT ON VIEW   duracion_normal          IS 'Días que se suelen tardar entre dos hitos, por programa, calculados del histórico.';
-COMMENT ON COLUMN duracion_normal.dias_p75 IS 'Por encima, aviso naranja.';
-COMMENT ON COLUMN duracion_normal.dias_p90 IS 'Por encima, aviso rojo.';
-COMMENT ON COLUMN duracion_normal.muestras IS 'Número de profes con las que se ha calculado el tramo.';
+    DELETE FROM duracion_normal;
+
+    INSERT INTO duracion_normal (programa_id, hito_desde_id, hito_hasta_id,
+                                 dias_p25, dias_mediana, dias_p75, dias_p90, muestras)
+    WITH tramo AS (
+        SELECT
+            desde.programa,
+            desde.hito_id              AS hito_desde_id,
+            hasta.hito_id              AS hito_hasta_id,
+            hasta.fecha - desde.fecha  AS dias
+        FROM historico_paso AS desde
+        JOIN hito           AS hd ON hd.id = desde.hito_id
+        JOIN historico_paso AS hasta
+          ON  hasta.profe = desde.profe
+          AND hasta.fecha >= desde.fecha
+        JOIN hito           AS hh ON hh.id = hasta.hito_id AND hh.orden > hd.orden
+        WHERE desde.fiabilidad <> 'baja'
+          AND hasta.fiabilidad <> 'baja'
+    )
+    SELECT
+        p.id,
+        t.hito_desde_id,
+        t.hito_hasta_id,
+        percentile_cont(0.25) WITHIN GROUP (ORDER BY t.dias),
+        percentile_cont(0.50) WITHIN GROUP (ORDER BY t.dias),
+        percentile_cont(0.75) WITHIN GROUP (ORDER BY t.dias),
+        percentile_cont(0.90) WITHIN GROUP (ORDER BY t.dias),
+        count(*)
+    FROM tramo AS t
+    JOIN programa AS p
+      ON  p.nombre = t.programa
+      OR (t.programa = 'primaria y secundaria' AND p.nombre IN ('primaria', 'secundaria'))
+    GROUP BY p.id, t.hito_desde_id, t.hito_hasta_id;
+
+    GET DIAGNOSTICS tramos = ROW_COUNT;
+    RETURN tramos;
+END;
+$$;
+
+COMMENT ON FUNCTION recalcular_duracion_normal() IS 'Recalcula duracion_normal a partir de historico_paso; si el histórico está vacío, no toca nada.';

@@ -396,7 +396,7 @@ jobs:
   # Informe automático de los resultados del CI en la PR.
   report:
     name: Informe en la PR
-    needs: [actionlint, format, security, tests, integration]
+    needs: [actionlint, format, security, tests, frontend, docker, integration, terraform]
     if: >-
       !cancelled() &&
       github.event_name == 'pull_request' &&

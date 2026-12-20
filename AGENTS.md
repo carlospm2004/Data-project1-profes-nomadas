@@ -21,7 +21,18 @@ Antes de comenzar una tarea, consulta:
 - `README.md`: información general del repositorio.
 - `CONTRIBUTING.md`: convenciones de desarrollo, Git y CI.
 - `docs/adr/`: decisiones funcionales y tecnológicas del proyecto.
-- La documentación y los scripts del modelo de datos, cuando la tarea afecte a la base de datos.
+- `data/README.md`: estructura, configuración y funcionamiento de la base de datos.
+- `docs/modelo-de-datos/diagrama.md`: diagrama entidad-relación.
+- `docs/modelo-de-datos/diccionario.md`: diccionario de datos.
+- `docs/modelo-de-datos/orden-de-insercion.md`: dependencias y orden de inserción de las tablas.
+
+La documentación del modelo de datos se genera automáticamente a partir de PostgreSQL y no debe editarse manualmente.
+
+Si se modifica el modelo de datos, se deberá actualizar la base de datos local y regenerar la documentación mediante el siguiente comando desde la raíz del repositorio:
+
+`python data/db/generar_docs.py`
+
+Los documentos regenerados deberán incluirse en el mismo commit que los cambios correspondientes al modelo de datos.
 
 Las decisiones acordadas por el equipo tienen prioridad sobre las preferencias del agente.
 
@@ -140,6 +151,18 @@ Utiliza las herramientas de comprobación establecidas en `CONTRIBUTING.md`, ent
 - Terraform fmt y validate para la infraestructura.
 
 Al finalizar, indica qué comprobaciones se han ejecutado, sus resultados y cualquier comprobación pendiente.
+
+### Pruebas de integración
+
+Para que las comprobaciones de integración del CI se ejecuten correctamente:
+
+- El servicio de base de datos en `docker-compose.yml` debe llamarse `db`.
+- El servicio del backend en `docker-compose.yml` debe llamarse `api`.
+- El backend debe disponer del endpoint `GET /api/health`.
+
+El CI identifica los servicios por sus nombres. Si estos no coinciden con los establecidos, las comprobaciones correspondientes se omitirán, aunque el CI pueda finalizar correctamente.
+
+Comprueba siempre qué pruebas se han ejecutado realmente, no solo el resultado global del CI.
 
 ## 8. Git y trabajo colaborativo
 

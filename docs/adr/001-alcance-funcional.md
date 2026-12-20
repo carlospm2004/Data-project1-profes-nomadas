@@ -20,7 +20,7 @@ Se desarrollará una WebApp con dos interfaces diferenciadas según el tipo de u
 El portal tendrá una estructura similar a la de un aula virtual y permitirá:
 
 - Consultar el progreso individual, las tareas pendientes y los próximos objetivos.
-- Visualizar los packs y pasos del recorrido asignado.
+- Visualizar las fases y pasos del recorrido asignado.
 - Acceder a vídeos, documentos, plantillas y enlaces.
 - Completar tareas y entregar documentación.
 - Consultar preguntas frecuentes asociadas a cada paso.
@@ -32,7 +32,7 @@ El equipo de Profes Nómadas podrá gestionar los recorridos, realizar el seguim
 
 #### Gestión de contenidos y recorridos
 
-- Creación y edición de contenidos, pasos, packs y perfiles.
+- Creación y edición de contenidos, pasos, fases y perfiles.
 - Asignación y personalización de recorridos.
 - Actualización de recorridos ya asignados.
 - Gestión y publicación de preguntas frecuentes.
@@ -47,7 +47,7 @@ El equipo de Profes Nómadas podrá gestionar los recorridos, realizar el seguim
 #### Análisis de métricas
 
 - Número de clientes activos.
-- Progreso individual y medio por perfil o pack.
+- Progreso individual y medio por perfil o fase.
 - Tiempo medio de realización de cada tarea.
 - Identificación de clientes que superan los tiempos esperados.
 - Identificación de los pasos en los que más clientes se quedan estancados.

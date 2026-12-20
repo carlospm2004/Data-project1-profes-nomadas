@@ -47,7 +47,7 @@ Los scripts de `db/init/` solo se ejecutan cuando la base de datos se crea. Si c
 
 ## Estructura
 
-16 tablas y 1 vista. Los scripts se ejecutan en este orden, porque cada uno usa tablas de los anteriores:
+17 tablas. Los scripts se ejecutan en este orden, porque cada uno usa tablas de los anteriores:
 
 | Script | Contenido |
 |---|---|
@@ -55,7 +55,7 @@ Los scripts de `db/init/` solo se ejecutan cuando la base de datos se crea. Si c
 | [`02_usuarios_clientas.sql`](db/init/02_usuarios_clientas.sql) | `usuario`, `cliente`, `cliente_contacto` |
 | [`03_recorridos.sql`](db/init/03_recorridos.sql) | `contenido`, `fase`, `paso`, `faq`, `perfil`, `perfil_fase` |
 | [`04_seguimiento.sql`](db/init/04_seguimiento.sql) | `asignacion`, `tarea_cliente`, `documento` |
-| [`05_plazos.sql`](db/init/05_plazos.sql) | `historico_paso` y la vista `duracion_normal` |
+| [`05_plazos.sql`](db/init/05_plazos.sql) | `historico_paso`, `duracion_normal` y la función `recalcular_duracion_normal()` |
 | [`06_indices.sql`](db/init/06_indices.sql) | Índices de claves foráneas y parciales para el panel |
 | [`07_datos_recorridos.sql`](db/init/07_datos_recorridos.sql) | Datos de prueba: países, programas, hitos, contenidos, fases, pasos, FAQ y perfiles |
 | [`08_datos_clientas.sql`](db/init/08_datos_clientas.sql) | Datos de prueba: equipo, clientas, asignaciones, tareas y documentos |
@@ -67,7 +67,8 @@ Cada tabla y sus columnas tienen su descripción guardada en la base de datos (`
 
 - **Plantilla (la monta la administradora):** un `perfil` es el recorrido completo de un tipo de clienta (por ejemplo, "Crèche · España → Irlanda") y está formado por `fase`s en orden (`perfil_fase`). Cada fase es un bloque de `paso`s y se reutiliza en varios perfiles. Las fases que comparten `orden` van en paralelo.
 - **Seguimiento (uno por clienta):** una `asignacion` le da un perfil a una `cliente`, y `tarea_cliente` guarda cada paso de ese perfil para ella, con su estado y sus fechas.
-- **Plazos:** `historico_paso` guarda las fechas de los hitos de profes pasadas, y la vista `duracion_normal` calcula cuánto se suele tardar entre dos hitos (p25, mediana, p75 y p90). Un paso que lleve `hito_id` se compara con esos plazos; uno sin hito, con su `dias_esperados`.
+- **Plazos:** `historico_paso` guarda las fechas de los hitos de profes pasadas y cuánto tiempo se ha podido observar a cada una (`tiempo_desde_que_empezo`). La tabla `duracion_normal` guarda cuánto se suele tardar entre dos hitos (p25, mediana, p75 y p90), solo de un hito a otro posterior según `hito.orden`. Un paso que lleve `hito_id` se compara con esos plazos; uno sin hito, con su `dias_esperados`.
+- **Recalcular los plazos:** `SELECT recalcular_duracion_normal();`. Se ejecuta solo al crear la base de datos y al cargar el histórico real. Si el histórico está vacío no toca nada, así que los plazos se conservan aunque se borre.
 - **Privacidad:** los datos personales de las clientas van solo en `cliente_contacto`. En una baja se borran su `cliente_contacto`, su `usuario` y sus `documento`s, y se vacía `crm_id`; su recorrido queda anónimo para las métricas.
 
 ## Datos de prueba
@@ -101,4 +102,4 @@ El CSV de la empresa **no se sube nunca al repositorio**. Para trabajar con él 
    python data/db/cargar_historico.py
    ```
 
-El script comprueba el fichero y sustituye el histórico inventado por el real, todo en una transacción: si algo falla, no se carga nada. Para volver al histórico inventado, recrea la base de datos con `docker compose down -v` y `docker compose up -d --wait`.
+El script comprueba el fichero, sustituye el histórico inventado por el real y recalcula `duracion_normal`, todo en una transacción: si algo falla, no se carga nada. Para volver al histórico inventado, recrea la base de datos con `docker compose down -v` y `docker compose up -d --wait`.

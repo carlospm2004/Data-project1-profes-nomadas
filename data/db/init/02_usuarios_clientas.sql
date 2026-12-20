@@ -1,0 +1,68 @@
+-- =============================================================================
+-- 02 · Usuarios y clientas
+-- Los datos personales de las clientas van solo en cliente_contacto, para
+-- poder borrarlos de una vez si piden la baja (RGPD). Las contraseñas no se
+-- guardan: el login lo gestiona Identity Platform.
+-- =============================================================================
+
+-- Cuentas de acceso a la webapp: equipo de Profes Nómadas y clientas.
+CREATE TABLE usuario (
+    id             integer     GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+    auth_uid       text        NOT NULL UNIQUE,  -- id del usuario en Identity Platform
+    rol            text        NOT NULL,
+    nombre         text,                         -- solo para el equipo
+    activo         boolean     NOT NULL DEFAULT true,
+    ultimo_acceso  timestamptz,
+    creado_en      timestamptz NOT NULL DEFAULT now(),
+    CONSTRAINT usuario_rol_valido CHECK (rol IN ('admin', 'equipo', 'clienta')),
+    -- El equipo necesita nombre (para mostrar quién es el responsable); las
+    -- clientas no lo llevan aquí, porque su nombre va en cliente_contacto.
+    CONSTRAINT usuario_nombre_segun_rol CHECK (
+        (rol = 'clienta' AND nombre IS NULL) OR (rol <> 'clienta' AND nombre IS NOT NULL)
+    )
+);
+
+COMMENT ON TABLE  usuario          IS 'Cuentas de acceso: equipo y clientas. Sin contraseñas.';
+COMMENT ON COLUMN usuario.auth_uid IS 'Identificador del usuario en Identity Platform.';
+COMMENT ON COLUMN usuario.nombre   IS 'Nombre de la persona del equipo; vacío en las clientas.';
+
+-- Una fila por clienta, sin datos personales.
+CREATE TABLE cliente (
+    id                     integer  GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+    usuario_id             integer  UNIQUE REFERENCES usuario (id),  -- su login, si ya lo tiene
+    responsable_id         integer  REFERENCES usuario (id),         -- persona del equipo que la lleva
+    estado                 text     NOT NULL DEFAULT 'activa',
+    programa_id            smallint NOT NULL REFERENCES programa (id),
+    pais_origen_id         smallint NOT NULL REFERENCES pais (id),
+    pais_destino_id        smallint NOT NULL REFERENCES pais (id),
+    nivel_ingles           text,
+    titulacion             text,
+    objetivo               text,                                     -- comentario libre sobre qué busca
+    crm_id                 text     UNIQUE,                          -- su ficha en el CRM
+    fecha_alta             date     NOT NULL DEFAULT current_date,
+    fecha_prevista_salida  date,
+    CONSTRAINT cliente_estado_valido CHECK (estado IN ('activa', 'pausada', 'colocada', 'baja')),
+    CONSTRAINT cliente_nivel_ingles_valido CHECK (
+        nivel_ingles IN ('A1', 'A2', 'B1', 'B2', 'C1', 'C2')
+    )
+);
+
+COMMENT ON TABLE  cliente                IS 'Clientas, sin datos personales.';
+COMMENT ON COLUMN cliente.programa_id    IS 'Tipo de centro que busca; sirve para asignarle un perfil.';
+COMMENT ON COLUMN cliente.responsable_id IS 'Usuario del equipo que lleva a la clienta.';
+COMMENT ON COLUMN cliente.crm_id         IS 'Identificador de la clienta en el CRM.';
+
+-- Datos personales de cada clienta (relación 1 a 1 con cliente).
+-- Se borran solos si se borra la clienta.
+CREATE TABLE cliente_contacto (
+    cliente_id  integer PRIMARY KEY REFERENCES cliente (id) ON DELETE CASCADE,
+    nombre      text    NOT NULL,
+    apellidos   text    NOT NULL,
+    email       text    NOT NULL,
+    telefono    text
+);
+
+-- Un email no se repite, sin distinguir mayúsculas (Ana@... y ana@... son el mismo).
+CREATE UNIQUE INDEX cliente_contacto_email_unico ON cliente_contacto (lower(email));
+
+COMMENT ON TABLE cliente_contacto IS 'Datos personales de las clientas. Se borran en una baja (RGPD).';

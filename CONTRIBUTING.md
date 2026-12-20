@@ -24,6 +24,7 @@ Cada job detecta primero si existe el código que tiene que revisar. Si no exist
 |---|---|---|
 | `actionlint` | Que los workflows de GitHub Actions son válidos | Siempre |
 | `secrets` | Que no hay secretos (claves, tokens, contraseñas) en ningún commit del historial, con gitleaks | Siempre |
+| `ficheros` | Que no hay ficheros `.csv`, `.xlsx` ni `.env` (salvo `.env.example`) en ningún commit del historial | Siempre |
 | `format` | Linter y formato de Python con ruff | Si hay ficheros `.py` en `backend/` o `data/` |
 | `security` | Vulnerabilidades en dependencias (pip-audit y `npm audit`, solo altas y críticas) | Si hay `requirements.txt` en `backend/` o `data/`, o `frontend/package-lock.json` |
 | `tests` | Tests de Python con pytest | Si existe `backend/tests/` o `data/tests/` |

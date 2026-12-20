@@ -88,6 +88,36 @@ jobs:
         run: |
           "${RUNNER_TEMP}/gitleaks" git --redact --verbose --no-banner .
 
+  ficheros:
+    name: Ficheros de datos y entorno no permitidos
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    outputs:
+      comprobado: "true"
+    steps:
+      # Todo el historial: un fichero subido y borrado después sigue en git.
+      - name: Checkout (historial completo)
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      # Ficheros de datos (.csv, .xlsx) y de entorno (.env, .env.local…) no se
+      # suben nunca: pueden llevar datos de la empresa o credenciales.
+      # Solo se permite .env.example, que es la plantilla sin valores reales.
+      - name: Buscar ficheros no permitidos en el historial
+        run: |
+          prohibidos=$(git log --all --diff-filter=A --name-only --pretty=format: \
+            | sort -u \
+            | grep -iE '(\.csv|\.xlsx)$|(^|/)\.env(\..+)?$' \
+            | grep -vE '(^|/)\.env\.example$' || true)
+          if [ -n "$prohibidos" ]; then
+            echo "::error title=ficheros::Hay ficheros que no se pueden subir al repositorio:"
+            echo "$prohibidos" | sed 's/^/  - /'
+            echo "Quítalos del historial y añádelos al .gitignore."
+            exit 1
+          fi
+          echo "No hay ficheros .csv, .xlsx ni .env en el historial."
+
   format:
     name: Formato de código
     runs-on: ubuntu-24.04
@@ -424,7 +454,7 @@ jobs:
   # Informe automático de los resultados del CI en la PR.
   report:
     name: Informe en la PR
-    needs: [actionlint, secrets, format, security, tests, frontend, docker, integration, terraform]
+    needs: [actionlint, secrets, ficheros, format, security, tests, frontend, docker, integration, terraform]
     if: >-
       !cancelled() &&
       github.event_name == 'pull_request' &&

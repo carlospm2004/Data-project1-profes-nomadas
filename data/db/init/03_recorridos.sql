@@ -102,3 +102,34 @@ CREATE TABLE perfil_fase (
 
 COMMENT ON TABLE  perfil_fase       IS 'Fases que forman cada perfil.';
 COMMENT ON COLUMN perfil_fase.orden IS 'Posición de la fase; las fases que van en paralelo comparten número.';
+
+-- Resto de columnas, para el diccionario de datos (docs/modelo-de-datos/).
+COMMENT ON COLUMN contenido.id           IS 'Identificador del contenido.';
+COMMENT ON COLUMN contenido.tipo         IS 'Qué es: vídeo, documento o enlace.';
+COMMENT ON COLUMN contenido.titulo       IS 'Título que ve la clienta.';
+COMMENT ON COLUMN contenido.url_externa  IS 'Enlace, si el contenido no está en el bucket.';
+COMMENT ON COLUMN contenido.tipo_mime    IS 'Tipo del fichero, por ejemplo video/mp4.';
+COMMENT ON COLUMN contenido.tamano_bytes IS 'Tamaño del fichero.';
+COMMENT ON COLUMN contenido.duracion_seg IS 'Duración del vídeo, en segundos.';
+COMMENT ON COLUMN contenido.fecha_subida IS 'Cuándo se subió el contenido.';
+COMMENT ON COLUMN fase.id                IS 'Identificador de la fase.';
+COMMENT ON COLUMN fase.nombre            IS 'Nombre de la fase.';
+COMMENT ON COLUMN fase.descripcion       IS 'Explicación de la fase para la clienta.';
+COMMENT ON COLUMN paso.id                IS 'Identificador del paso.';
+COMMENT ON COLUMN paso.fase_id           IS 'Fase a la que pertenece el paso.';
+COMMENT ON COLUMN paso.orden             IS 'Posición del paso dentro de su fase.';
+COMMENT ON COLUMN paso.nombre            IS 'Nombre del paso que ve la clienta.';
+COMMENT ON COLUMN paso.contenido_id      IS 'Vídeo, documento o enlace que acompaña al paso.';
+COMMENT ON COLUMN faq.id                 IS 'Identificador de la pregunta.';
+COMMENT ON COLUMN faq.pregunta           IS 'Pregunta frecuente.';
+COMMENT ON COLUMN faq.respuesta          IS 'Respuesta a la pregunta.';
+COMMENT ON COLUMN faq.orden              IS 'Posición de la pregunta en la lista.';
+COMMENT ON COLUMN faq.activa             IS 'Si se muestra a las clientas.';
+COMMENT ON COLUMN perfil.id              IS 'Identificador del perfil.';
+COMMENT ON COLUMN perfil.nombre          IS 'Nombre del perfil, por ejemplo Crèche · España → Irlanda.';
+COMMENT ON COLUMN perfil.descripcion     IS 'Explicación del perfil para el equipo.';
+COMMENT ON COLUMN perfil.programa_id     IS 'Programa al que va dirigido.';
+COMMENT ON COLUMN perfil.pais_origen_id  IS 'País de origen al que va dirigido.';
+COMMENT ON COLUMN perfil.pais_destino_id IS 'País de destino al que va dirigido.';
+COMMENT ON COLUMN perfil_fase.perfil_id  IS 'Perfil que incluye la fase.';
+COMMENT ON COLUMN perfil_fase.fase_id    IS 'Fase incluida en el perfil.';

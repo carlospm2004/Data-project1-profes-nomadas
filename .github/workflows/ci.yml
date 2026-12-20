@@ -308,11 +308,17 @@ jobs:
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      - name: Detectar docker-compose.yml
+      - name: Detectar docker-compose.yml y sus servicios
         id: detectar
         run: |
           if [ -f docker-compose.yml ]; then
             echo "compose=true" >> "$GITHUB_OUTPUT"
+            # En el CI no hay .env: se usan los valores de ejemplo.
+            if [ -f .env.example ] && [ ! -f .env ]; then cp .env.example .env; fi
+            servicios=$(docker compose config --services)
+            echo "Servicios: ${servicios}"
+            if echo "$servicios" | grep -qx api; then echo "api=true" >> "$GITHUB_OUTPUT"; else echo "api=false" >> "$GITHUB_OUTPUT"; fi
+            if echo "$servicios" | grep -qx db; then echo "db=true" >> "$GITHUB_OUTPUT"; else echo "db=false" >> "$GITHUB_OUTPUT"; fi
           else
             echo "compose=false" >> "$GITHUB_OUTPUT"
             echo "::notice title=integration::Todavía no hay docker-compose.yml; se omite la comprobación."
@@ -321,9 +327,21 @@ jobs:
         if: steps.detectar.outputs.compose == 'true'
         run: |
           docker compose up -d --build --wait
+      # Prueba de humo: la base de datos acepta conexiones y tiene tablas.
+      - name: Prueba de humo (base de datos)
+        if: steps.detectar.outputs.db == 'true'
+        run: |
+          docker compose exec -T db sh -c 'pg_isready -U "$POSTGRES_USER" -d "$POSTGRES_DB"'
+          tablas=$(docker compose exec -T db sh -c \
+            'psql -U "$POSTGRES_USER" -d "$POSTGRES_DB" -tAc "SELECT count(*) FROM information_schema.tables WHERE table_schema = '"'"'public'"'"'"')
+          echo "Tablas en la base de datos: ${tablas}"
+          if [ "${tablas:-0}" -eq 0 ]; then
+            echo "::error title=integration::La base de datos no tiene tablas; revisa los scripts de inicialización."
+            exit 1
+          fi
       # Prueba de humo: la API responde. Ampliar con más comprobaciones.
       - name: Prueba de humo (API)
-        if: steps.detectar.outputs.compose == 'true'
+        if: steps.detectar.outputs.api == 'true'
         run: |
           curl -sSf --retry 10 --retry-connrefused --retry-delay 3 http://localhost:8000/api/health
       - name: Logs de los servicios (si algo falla)

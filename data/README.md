@@ -1,0 +1,104 @@
+# Base de datos
+
+Base de datos PostgreSQL 18 de la webapp de Profes Nómadas. En local se levanta con Docker Compose; en producción irá a Cloud SQL con la misma versión.
+
+Todos los datos del repositorio son **inventados**. El CSV real de la empresa solo se usa en local y nunca se sube (ver [Cargar el histórico real](#cargar-el-histórico-real)).
+
+## Arrancar
+
+Requisitos: Docker Desktop abierto.
+
+Desde la raíz del repositorio:
+
+```powershell
+Copy-Item .env.example .env   # solo la primera vez; .env no se sube nunca
+docker compose up -d --wait
+```
+
+La primera vez, Postgres crea la base de datos y ejecuta en orden los scripts de [`db/init/`](db/init): tablas, índices y datos de prueba. Las siguientes veces arranca con los datos que ya tenía.
+
+## Conectarse
+
+Con los valores de `.env.example`:
+
+| Parámetro | Valor |
+|---|---|
+| Host | `localhost` |
+| Puerto | `5432` (o el `POSTGRES_PORT` de tu `.env`) |
+| Base de datos | `profes_nomadas` |
+| Usuario | `profes_nomadas` |
+| Contraseña | la de tu `.env` |
+
+Desde la terminal, sin instalar nada:
+
+```powershell
+docker compose exec db psql -U profes_nomadas -d profes_nomadas
+```
+
+## Parar y reiniciar
+
+```powershell
+docker compose stop          # para el contenedor y conserva los datos
+docker compose down -v       # borra el contenedor y los datos (-v borra el volumen)
+docker compose up -d --wait  # al volver a levantarla, se crea de cero con los datos de prueba
+```
+
+Los scripts de `db/init/` solo se ejecutan cuando la base de datos se crea. Si cambias alguno, haz `docker compose down -v` y vuelve a levantarla para ver el cambio.
+
+## Estructura
+
+16 tablas y 1 vista. Los scripts se ejecutan en este orden, porque cada uno usa tablas de los anteriores:
+
+| Script | Contenido |
+|---|---|
+| [`01_catalogos.sql`](db/init/01_catalogos.sql) | `pais`, `programa`, `hito` |
+| [`02_usuarios_clientas.sql`](db/init/02_usuarios_clientas.sql) | `usuario`, `cliente`, `cliente_contacto` |
+| [`03_recorridos.sql`](db/init/03_recorridos.sql) | `contenido`, `fase`, `paso`, `faq`, `perfil`, `perfil_fase` |
+| [`04_seguimiento.sql`](db/init/04_seguimiento.sql) | `asignacion`, `tarea_cliente`, `documento` |
+| [`05_plazos.sql`](db/init/05_plazos.sql) | `historico_paso` y la vista `duracion_normal` |
+| [`06_indices.sql`](db/init/06_indices.sql) | Índices de claves foráneas y parciales para el panel |
+| [`07_datos_recorridos.sql`](db/init/07_datos_recorridos.sql) | Datos de prueba: países, programas, hitos, contenidos, fases, pasos, FAQ y perfiles |
+| [`08_datos_clientas.sql`](db/init/08_datos_clientas.sql) | Datos de prueba: equipo, clientas, asignaciones, tareas y documentos |
+| [`09_datos_historico.sql`](db/init/09_datos_historico.sql) | Datos de prueba: histórico de plazos (generado) |
+
+Cada tabla y sus columnas tienen su descripción guardada en la base de datos (`COMMENT ON`), visible en DBeaver, pgAdmin o con `\d+ nombre_tabla` en psql.
+
+### Cómo encaja todo
+
+- **Plantilla (la monta la administradora):** un `perfil` es el recorrido completo de un tipo de clienta (por ejemplo, "Crèche · España → Irlanda") y está formado por `fase`s en orden (`perfil_fase`). Cada fase es un bloque de `paso`s y se reutiliza en varios perfiles. Las fases que comparten `orden` van en paralelo.
+- **Seguimiento (uno por clienta):** una `asignacion` le da un perfil a una `cliente`, y `tarea_cliente` guarda cada paso de ese perfil para ella, con su estado y sus fechas.
+- **Plazos:** `historico_paso` guarda las fechas de los hitos de profes pasadas, y la vista `duracion_normal` calcula cuánto se suele tardar entre dos hitos (p25, mediana, p75 y p90). Un paso que lleve `hito_id` se compara con esos plazos; uno sin hito, con su `dias_esperados`.
+- **Privacidad:** los datos personales de las clientas van solo en `cliente_contacto`. En una baja se borran su `cliente_contacto`, su `usuario` y sus `documento`s, y se vacía `crm_id`; su recorrido queda anónimo para las métricas.
+
+## Datos de prueba
+
+| Datos | Detalle |
+|---|---|
+| Países | Irlanda y Noruega como destino; España como origen |
+| Perfiles | Crèche, Primaria y Secundaria de España a Irlanda, y Primaria de España a Noruega |
+| Equipo | Laura (admin), Carles y Marta |
+| Clientas | 12, en distintas situaciones: al día, con retraso, paradas, pausada, colocada, recién llegada y una baja anonimizada |
+| Histórico | 100 profes inventadas (`Profe D001`…), con la estructura del CSV de la empresa |
+
+Las fechas de las clientas son relativas al día en que se crea la base de datos, así que siempre se ven las mismas situaciones.
+
+### Regenerar el histórico inventado
+
+`09_datos_historico.sql` no se edita a mano: lo genera [`db/generar_historico.py`](db/generar_historico.py) con una semilla fija, así que siempre sale el mismo fichero. Para cambiarlo, modifica el script y ejecútalo:
+
+```powershell
+python data/db/generar_historico.py
+```
+
+## Cargar el histórico real
+
+El CSV de la empresa **no se sube nunca al repositorio**. Para trabajar con él en local:
+
+1. Guárdalo en `data/raw/`, que git ignora.
+2. Con la base de datos levantada, ejecuta:
+
+   ```powershell
+   python data/db/cargar_historico.py
+   ```
+
+El script comprueba el fichero y sustituye el histórico inventado por el real, todo en una transacción: si algo falla, no se carga nada. Para volver al histórico inventado, recrea la base de datos con `docker compose down -v` y `docker compose up -d --wait`.

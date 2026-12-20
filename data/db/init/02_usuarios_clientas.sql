@@ -68,3 +68,25 @@ CREATE TABLE cliente_contacto (
 CREATE UNIQUE INDEX cliente_contacto_email_unico ON cliente_contacto (lower(email));
 
 COMMENT ON TABLE cliente_contacto IS 'Datos personales de las clientas. Se borran en una baja (RGPD).';
+
+-- Resto de columnas, para el diccionario de datos (docs/modelo-de-datos/).
+COMMENT ON COLUMN usuario.id                    IS 'Identificador del usuario.';
+COMMENT ON COLUMN usuario.rol                   IS 'Qué puede hacer en la app: admin, equipo o clienta.';
+COMMENT ON COLUMN usuario.activo                IS 'Si puede entrar en la app; para quitar acceso sin borrar el usuario.';
+COMMENT ON COLUMN usuario.ultimo_acceso         IS 'Última vez que entró en la app.';
+COMMENT ON COLUMN usuario.creado_en             IS 'Cuándo se creó el usuario.';
+COMMENT ON COLUMN cliente.id                    IS 'Identificador de la clienta.';
+COMMENT ON COLUMN cliente.usuario_id            IS 'Su login en la app; vacío si aún no lo tiene o tras una baja.';
+COMMENT ON COLUMN cliente.estado                IS 'Situación de la clienta: activa, pausada, colocada o baja.';
+COMMENT ON COLUMN cliente.pais_origen_id        IS 'País desde el que viene; sirve para asignarle un perfil.';
+COMMENT ON COLUMN cliente.pais_destino_id       IS 'País donde quiere trabajar; sirve para asignarle un perfil.';
+COMMENT ON COLUMN cliente.nivel_ingles          IS 'Nivel de inglés según el MCER (A1 a C2).';
+COMMENT ON COLUMN cliente.titulacion            IS 'Titulación de la clienta.';
+COMMENT ON COLUMN cliente.objetivo              IS 'Qué busca la clienta, en sus palabras.';
+COMMENT ON COLUMN cliente.fecha_alta            IS 'Día en que empezó con la empresa.';
+COMMENT ON COLUMN cliente.fecha_prevista_salida IS 'Día en que prevé irse al país de destino.';
+COMMENT ON COLUMN cliente_contacto.cliente_id   IS 'Clienta a la que pertenecen estos datos; se borran con ella.';
+COMMENT ON COLUMN cliente_contacto.nombre       IS 'Nombre de la clienta.';
+COMMENT ON COLUMN cliente_contacto.apellidos    IS 'Apellidos de la clienta.';
+COMMENT ON COLUMN cliente_contacto.email        IS 'Email de contacto; único sin distinguir mayúsculas.';
+COMMENT ON COLUMN cliente_contacto.telefono     IS 'Teléfono de contacto.';

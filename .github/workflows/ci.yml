@@ -240,6 +240,63 @@ jobs:
         if: steps.detectar.outputs.frontend == 'true'
         run: npm run build
 
+  docker:
+    name: Imágenes Docker (hadolint y build)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    outputs:
+      comprobado: ${{ steps.detectar.outputs.alguno }}
+    env:
+      HADOLINT_VERSION: "2.17.0"
+      HADOLINT_SHA256: "f6b18723466c74b16396a3d9a7018a7822592978a7246ddb6f4e2de1357706b3"
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Detectar Dockerfiles
+        id: detectar
+        run: |
+          dockerfiles=""
+          for area in backend frontend; do
+            if [ -f "${area}/Dockerfile" ]; then dockerfiles="${dockerfiles} ${area}"; fi
+          done
+          dockerfiles="${dockerfiles# }"
+          echo "areas=${dockerfiles}" >> "$GITHUB_OUTPUT"
+          if [ -n "$dockerfiles" ]; then
+            echo "alguno=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "alguno=false" >> "$GITHUB_OUTPUT"
+            echo "::notice title=docker::Todavía no hay Dockerfiles; se omite la comprobación."
+          fi
+      - name: Descargar hadolint (versión fijada y checksum verificado)
+        if: steps.detectar.outputs.alguno == 'true'
+        run: |
+          curl -sSfL -o "${RUNNER_TEMP}/hadolint" \
+            "https://github.com/hadolint/hadolint/releases/download/v${HADOLINT_VERSION}/hadolint-linux-x86_64"
+          echo "${HADOLINT_SHA256}  ${RUNNER_TEMP}/hadolint" | sha256sum --check --strict
+          chmod +x "${RUNNER_TEMP}/hadolint"
+      - name: Revisar Dockerfiles (hadolint)
+        if: steps.detectar.outputs.alguno == 'true'
+        env:
+          AREAS: ${{ steps.detectar.outputs.areas }}
+        run: |
+          for area in $AREAS; do
+            echo "Revisando ${area}/Dockerfile"
+            "${RUNNER_TEMP}/hadolint" "${area}/Dockerfile"
+          done
+      # Solo se construyen para comprobar que compilan; no se publican.
+      # La subida a Artifact Registry corresponde al despliegue (CD).
+      - name: Construir imágenes
+        if: steps.detectar.outputs.alguno == 'true'
+        env:
+          AREAS: ${{ steps.detectar.outputs.areas }}
+        run: |
+          for area in $AREAS; do
+            echo "Construyendo ${area}"
+            docker build --pull -t "profes-nomadas-${area}:ci" "$area"
+          done
+
   integration:
     name: Integración (Docker Compose)
     runs-on: ubuntu-24.04

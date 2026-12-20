@@ -5,8 +5,8 @@
 -- duracion_normal → vista con lo que se suele tardar entre dos hitos
 -- =============================================================================
 
--- Una fila por profe y hito alcanzado. No guarda las columnas del CSV que se
--- pueden calcular (inicio y tiempo_desde_que_empezo).
+-- Una fila por profe y hito alcanzado. No guarda inicio, que es la fecha de
+-- "Empieza con nosotras".
 CREATE TABLE historico_paso (
     id          integer  GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
     profe       text     NOT NULL,                    -- código anónimo: "Profe 1316"
@@ -14,17 +14,26 @@ CREATE TABLE historico_paso (
     hito_id     smallint NOT NULL REFERENCES hito (id),
     fecha       date     NOT NULL,
     fiabilidad  text     NOT NULL,
+    -- Cuánto tiempo se ha podido observar a la profe. No se puede calcular,
+    -- porque las fechas del CSV están desplazadas.
+    tiempo_desde_que_empezo  text  NOT NULL,
     CONSTRAINT historico_paso_hito_unico UNIQUE (profe, hito_id),
     -- Como en el CSV: primaria y secundaria vienen juntas.
     CONSTRAINT historico_paso_programa_valido CHECK (
         programa IN ('crèche', 'primaria y secundaria')
     ),
-    CONSTRAINT historico_paso_fiabilidad_valida CHECK (fiabilidad IN ('alta', 'media', 'baja'))
+    CONSTRAINT historico_paso_fiabilidad_valida CHECK (fiabilidad IN ('alta', 'media', 'baja')),
+    CONSTRAINT historico_paso_tiempo_valido CHECK (
+        tiempo_desde_que_empezo IN (
+            'menos de 3 meses', 'de 3 a 6 meses', 'de 6 a 12 meses', 'más de 12 meses'
+        )
+    )
 );
 
 COMMENT ON TABLE  historico_paso            IS 'Histórico de hitos de profes pasadas, con la estructura del CSV de la empresa.';
 COMMENT ON COLUMN historico_paso.profe      IS 'Código anónimo de la profe, sin nombre.';
 COMMENT ON COLUMN historico_paso.programa   IS 'Programa tal como viene en el CSV; primaria y secundaria van juntas.';
+COMMENT ON COLUMN historico_paso.tiempo_desde_que_empezo IS 'Tiempo que se ha podido observar a la profe; sirve para no confundir a quien empezó hace poco con quien se ha atascado.';
 COMMENT ON COLUMN historico_paso.fiabilidad IS 'Fiabilidad de la fecha; las de fiabilidad baja no cuentan en los plazos.';
 
 -- Días que se suelen tardar entre dos hitos, por programa. Se calcula sola a

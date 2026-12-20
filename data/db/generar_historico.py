@@ -55,8 +55,23 @@ FIABILIDADES = ["alta", "media", "baja"]
 PESOS_FIABILIDAD = [0.86, 0.12, 0.02]
 
 
-def generar_profe(rng: random.Random, programa: str) -> list[tuple[str, date, str]]:
-    """Devuelve los hitos (nombre, fecha, fiabilidad) de una profe inventada."""
+def tiempo_desde_que_empezo(inicio: date) -> str:
+    """Tramo de tiempo observado, como en el CSV: desde el inicio hasta FECHA_LIMITE."""
+    meses = (FECHA_LIMITE - inicio).days / 30.4
+    if meses < 3:
+        return "menos de 3 meses"
+    if meses < 6:
+        return "de 3 a 6 meses"
+    if meses <= 12:
+        return "de 6 a 12 meses"
+    return "más de 12 meses"
+
+
+def generar_profe(
+    rng: random.Random, programa: str
+) -> tuple[list[tuple[str, date, str]], str]:
+    """Devuelve los hitos (nombre, fecha, fiabilidad) de una profe inventada y
+    el tiempo que se la ha podido observar."""
     inicio = INICIO_MINIMO + timedelta(
         days=rng.randint(0, (INICIO_MAXIMO - INICIO_MINIMO).days)
     )
@@ -77,7 +92,7 @@ def generar_profe(rng: random.Random, programa: str) -> list[tuple[str, date, st
             anterior, actual = hitos[i - 1], hitos[i]
             hitos[i - 1] = (anterior[0], actual[1], anterior[2])
             hitos[i] = (actual[0], anterior[1], actual[2])
-    return hitos
+    return hitos, tiempo_desde_que_empezo(inicio)
 
 
 def generar_sql() -> str:
@@ -89,9 +104,11 @@ def generar_sql() -> str:
             # Prefijo D (de "demo") para que no coincida con ningún código real.
             profe = f"Profe D{numero:03d}"
             numero += 1
-            for hito, fecha, fiabilidad in generar_profe(rng, programa):
+            hitos, tiempo = generar_profe(rng, programa)
+            for hito, fecha, fiabilidad in hitos:
                 filas.append(
-                    f"    ('{profe}', '{programa}', '{hito}', '{fecha}', '{fiabilidad}')"
+                    f"    ('{profe}', '{programa}', '{hito}', '{fecha}', "
+                    f"'{fiabilidad}', '{tiempo}')"
                 )
 
     cabecera = [
@@ -102,12 +119,13 @@ def generar_sql() -> str:
         "-- Estructura del CSV de la empresa, con profes y fechas ficticias.",
         "-- =============================================================================",
         "",
-        "INSERT INTO historico_paso (profe, programa, hito_id, fecha, fiabilidad)",
-        "SELECT v.profe, v.programa, h.id, v.fecha::date, v.fiabilidad",
+        "INSERT INTO historico_paso (profe, programa, hito_id, fecha, fiabilidad, "
+        "tiempo_desde_que_empezo)",
+        "SELECT v.profe, v.programa, h.id, v.fecha::date, v.fiabilidad, v.tiempo",
         "FROM (VALUES",
     ]
     pie = [
-        ") AS v (profe, programa, hito, fecha, fiabilidad)",
+        ") AS v (profe, programa, hito, fecha, fiabilidad, tiempo)",
         "JOIN hito AS h ON h.nombre = v.hito;",
         "",
     ]

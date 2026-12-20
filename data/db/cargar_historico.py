@@ -20,9 +20,17 @@ from pathlib import Path
 
 CARPETA_RAW = Path(__file__).resolve().parents[1] / "raw"
 
-COLUMNAS = {"profe", "programa", "paso", "fecha", "fiabilidad"}
+COLUMNAS = {
+    "profe",
+    "programa",
+    "paso",
+    "fecha",
+    "fiabilidad",
+    "tiempo_desde_que_empezo",
+}
 PROGRAMAS = {"crèche", "primaria y secundaria"}
 FIABILIDADES = {"alta", "media", "baja"}
+TIEMPOS = {"menos de 3 meses", "de 3 a 6 meses", "de 6 a 12 meses", "más de 12 meses"}
 
 # psql dentro del contenedor, con el usuario y la base de datos de su entorno.
 PSQL = [
@@ -66,6 +74,10 @@ def leer_csv(ruta: Path) -> list[dict[str, str]]:
             errores.append(
                 f"línea {numero}: fiabilidad desconocida '{fila['fiabilidad']}'"
             )
+        if fila["tiempo_desde_que_empezo"] not in TIEMPOS:
+            errores.append(
+                f"línea {numero}: tiempo desconocido '{fila['tiempo_desde_que_empezo']}'"
+            )
     if errores:
         sys.exit("El CSV tiene valores no válidos:\n  " + "\n  ".join(errores))
     return filas
@@ -82,7 +94,14 @@ def generar_sql(filas: list[dict[str, str]]) -> str:
         "("
         + ", ".join(
             literal(fila[c])
-            for c in ("profe", "programa", "paso", "fecha", "fiabilidad")
+            for c in (
+                "profe",
+                "programa",
+                "paso",
+                "fecha",
+                "fiabilidad",
+                "tiempo_desde_que_empezo",
+            )
         )
         + ")"
         for fila in filas
@@ -90,7 +109,9 @@ def generar_sql(filas: list[dict[str, str]]) -> str:
     return f"""
 BEGIN;
 
-CREATE TEMP TABLE csv_historico (profe text, programa text, paso text, fecha date, fiabilidad text);
+CREATE TEMP TABLE csv_historico (
+    profe text, programa text, paso text, fecha date, fiabilidad text, tiempo text
+);
 INSERT INTO csv_historico VALUES
 {valores};
 
@@ -110,8 +131,8 @@ END $$;
 
 DELETE FROM historico_paso;
 
-INSERT INTO historico_paso (profe, programa, hito_id, fecha, fiabilidad)
-SELECT c.profe, c.programa, h.id, c.fecha, c.fiabilidad
+INSERT INTO historico_paso (profe, programa, hito_id, fecha, fiabilidad, tiempo_desde_que_empezo)
+SELECT c.profe, c.programa, h.id, c.fecha, c.fiabilidad, c.tiempo
 FROM csv_historico AS c
 JOIN hito AS h ON h.nombre = c.paso;
 

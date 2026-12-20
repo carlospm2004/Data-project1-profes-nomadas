@@ -1,0 +1,11 @@
+body {
+  margin: 0;
+  background: #fbf8f2;
+  color: #3b3735;
+  font-family: system-ui, 'Segoe UI', sans-serif;
+  line-height: 1.5;
+}
+
+a {
+  color: #b3262b;
+}

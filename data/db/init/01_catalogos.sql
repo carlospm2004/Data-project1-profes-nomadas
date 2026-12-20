@@ -38,3 +38,11 @@ CREATE TABLE hito (
 COMMENT ON TABLE  hito         IS 'Hitos del proceso con histórico de plazos.';
 COMMENT ON COLUMN hito.orden   IS 'Posición del hito en el proceso. Los plazos solo se calculan de un hito a otro posterior; los equivalentes de distintos países comparten número.';
 COMMENT ON COLUMN hito.pais_id IS 'País del hito; vacío si es común a todos los países.';
+
+-- Resto de columnas, para el diccionario de datos (docs/modelo-de-datos/).
+COMMENT ON COLUMN pais.id         IS 'Identificador del país.';
+COMMENT ON COLUMN pais.nombre     IS 'Nombre del país en español.';
+COMMENT ON COLUMN programa.id     IS 'Identificador del programa.';
+COMMENT ON COLUMN programa.nombre IS 'Tipo de centro: crèche, primaria o secundaria.';
+COMMENT ON COLUMN hito.id         IS 'Identificador del hito.';
+COMMENT ON COLUMN hito.nombre     IS 'Nombre del hito, igual que en el CSV del histórico.';

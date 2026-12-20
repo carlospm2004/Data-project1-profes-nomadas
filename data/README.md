@@ -63,6 +63,8 @@ Los scripts de `db/init/` solo se ejecutan cuando la base de datos se crea. Si c
 
 Cada tabla y sus columnas tienen su descripción guardada en la base de datos (`COMMENT ON`), visible en DBeaver, pgAdmin o con `\d+ nombre_tabla` en psql.
 
+La documentación completa del modelo está en [`docs/modelo-de-datos/`](../docs/modelo-de-datos/): [diagrama entidad-relación](../docs/modelo-de-datos/diagrama.md), [diccionario de datos](../docs/modelo-de-datos/diccionario.md) y [orden de inserción](../docs/modelo-de-datos/orden-de-insercion.md).
+
 ### Cómo encaja todo
 
 - **Plantilla (la monta la administradora):** un `perfil` es el recorrido completo de un tipo de clienta (por ejemplo, "Crèche · España → Irlanda") y está formado por `fase`s en orden (`perfil_fase`). Cada fase es un bloque de `paso`s y se reutiliza en varios perfiles. Las fases que comparten `orden` van en paralelo.
@@ -103,3 +105,18 @@ El CSV de la empresa **no se sube nunca al repositorio**. Para trabajar con él 
    ```
 
 El script comprueba el fichero, sustituye el histórico inventado por el real y recalcula `duracion_normal`, todo en una transacción: si algo falla, no se carga nada. Para volver al histórico inventado, recrea la base de datos con `docker compose down -v` y `docker compose up -d --wait`.
+
+## Regenerar la documentación del modelo
+
+Los ficheros de `docs/modelo-de-datos/` se generan a partir de la base de datos, así que no se editan a mano. Si cambias algún script de `db/init/`:
+
+1. Recrea la base de datos con `docker compose down -v` y `docker compose up -d --wait`.
+2. Regenera la documentación:
+
+   ```powershell
+   python data/db/generar_docs.py
+   ```
+
+3. Sube los ficheros de `docs/modelo-de-datos/` en el mismo commit que el cambio del script.
+
+Si creas una tabla nueva, añádela a `BLOQUES` en [`generar_docs.py`](db/generar_docs.py); si no, el script falla para que no se quede sin documentar. Las descripciones salen de los `COMMENT ON` de los scripts.

@@ -1,0 +1,187 @@
+-- =============================================================================
+-- 08 · Datos de prueba: equipo, clientas y su seguimiento
+-- Todo es inventado (nombres, emails de example.com y teléfonos).
+-- Las fechas son relativas a hoy, para que el panel muestre siempre clientas
+-- al día, con retraso y paradas, se levante cuando se levante la base de datos.
+-- =============================================================================
+
+-- -----------------------------------------------------------------------------
+-- Equipo
+-- -----------------------------------------------------------------------------
+INSERT INTO usuario (auth_uid, rol, nombre, ultimo_acceso) VALUES
+    ('demo-admin-1',  'admin',  'Laura',  now() - interval '2 hours'),
+    ('demo-equipo-1', 'equipo', 'Carles', now() - interval '1 day'),
+    ('demo-equipo-2', 'equipo', 'Marta',  now() - interval '3 days');
+
+-- -----------------------------------------------------------------------------
+-- Ficha de cada clienta de prueba. Tabla temporal: solo existe mientras se
+-- ejecuta este fichero y sirve para generar el resto de filas.
+--   dias_alta     → hace cuántos días empezó
+--   pasos_hechos  → cuántos pasos de su recorrido ha terminado
+--   dias_en_paso  → cuántos días lleva en el paso actual
+-- -----------------------------------------------------------------------------
+CREATE TEMP TABLE demo_clienta (
+    crm_id        text PRIMARY KEY,
+    nombre        text,
+    apellidos     text,
+    telefono      text,
+    perfil        text,
+    estado        text,
+    nivel_ingles  text,
+    titulacion    text,
+    responsable   text,
+    con_login     boolean,
+    dias_alta     integer,
+    pasos_hechos  integer,
+    dias_en_paso  integer
+);
+
+INSERT INTO demo_clienta VALUES
+    -- Crèche: al día, en la entrevista, parada, colocada y recién llegada
+    ('CRM-0001', 'Lucía',  'Martín Vega',    '+34 600 000 001', 'Crèche · España → Irlanda',     'activa',   'B2', 'Técnica en Educación Infantil', 'Carles', true,   20,   3,  5),
+    ('CRM-0002', 'Elena',  'García Soler',   '+34 600 000 002', 'Crèche · España → Irlanda',     'activa',   'C1', 'Grado en Educación Infantil',   'Carles', true,   75,   9, 12),
+    ('CRM-0003', 'Paula',  'Sánchez Mora',   '+34 600 000 003', 'Crèche · España → Irlanda',     'activa',   'B2', 'Técnica en Educación Infantil', 'Marta',  true,  120,   9, 60),
+    ('CRM-0004', 'Sara',   'López Prieto',   '+34 600 000 004', 'Crèche · España → Irlanda',     'colocada', 'C1', 'Grado en Educación Infantil',   'Marta',  true,  200, 999,  5),
+    ('CRM-0005', 'Inés',   'Moreno Gil',     NULL,              'Crèche · España → Irlanda',     'activa',   'B1', NULL,                            NULL,     false,   2,   0,  2),
+    -- Primaria y secundaria: papeles, certificado de inglés, espera del TC, pausada y búsqueda
+    ('CRM-0006', 'Irene',  'Romero Pastor',  '+34 600 000 006', 'Primaria · España → Irlanda',   'activa',   'C1', 'Grado en Educación Primaria',   'Carles', true,   30,   2, 25),
+    ('CRM-0007', 'Clara',  'Navarro Ruiz',   '+34 600 000 007', 'Primaria · España → Irlanda',   'activa',   'B2', 'Grado en Educación Primaria',   'Carles', true,  100,   4, 70),
+    ('CRM-0008', 'Nuria',  'Torres Blanco',  '+34 600 000 008', 'Secundaria · España → Irlanda', 'activa',   'C1', 'Máster en Profesorado',         'Marta',  true,  160,   8, 50),
+    ('CRM-0009', 'Andrea', 'Ruiz Campos',    '+34 600 000 009', 'Secundaria · España → Irlanda', 'pausada',  'C1', 'Máster en Profesorado',         'Marta',  true,  140,   5, 45),
+    ('CRM-0010', 'Carmen', 'Díaz Ortega',    '+34 600 000 010', 'Primaria · España → Irlanda',   'activa',   'C2', 'Grado en Educación Primaria',   'Carles', true,  240,  15, 12),
+    -- Noruega
+    ('CRM-0011', 'Laia',   'Puig Ferrer',    '+34 600 000 011', 'Primaria · España → Noruega',   'activa',   'B2', 'Grado en Educación Primaria',   'Marta',  true,   40,   3, 20),
+    -- Baja: se anonimiza al final del fichero
+    ('CRM-0012', 'Rocío',  'Iglesias Peña',  '+34 600 000 012', 'Crèche · España → Irlanda',     'baja',     'B2', 'Técnica en Educación Infantil', 'Carles', true,   90,   6, 30);
+
+-- -----------------------------------------------------------------------------
+-- Logins de las clientas
+-- -----------------------------------------------------------------------------
+INSERT INTO usuario (auth_uid, rol, ultimo_acceso)
+SELECT 'demo-' || lower(d.crm_id), 'clienta', now() - make_interval(days => least(d.dias_en_paso, 7))
+FROM demo_clienta AS d
+WHERE d.con_login;
+
+-- -----------------------------------------------------------------------------
+-- Clientas y sus datos personales
+-- -----------------------------------------------------------------------------
+INSERT INTO cliente (usuario_id, responsable_id, estado, programa_id, pais_origen_id, pais_destino_id,
+                     nivel_ingles, titulacion, crm_id, fecha_alta)
+SELECT u.id, r.id, d.estado, pf.programa_id, pf.pais_origen_id, pf.pais_destino_id,
+       d.nivel_ingles, d.titulacion, d.crm_id, current_date - d.dias_alta
+FROM demo_clienta AS d
+JOIN perfil AS pf ON pf.nombre = d.perfil
+LEFT JOIN usuario AS u ON u.auth_uid = 'demo-' || lower(d.crm_id)
+LEFT JOIN usuario AS r ON r.nombre = d.responsable
+ORDER BY d.crm_id;
+
+INSERT INTO cliente_contacto (cliente_id, nombre, apellidos, email, telefono)
+SELECT c.id, d.nombre, d.apellidos,
+       lower(translate(d.nombre, 'áéíóúÁÉÍÓÚ', 'aeiouAEIOU')) || '.' || lower(d.crm_id) || '@example.com',
+       d.telefono
+FROM demo_clienta AS d
+JOIN cliente AS c ON c.crm_id = d.crm_id;
+
+-- -----------------------------------------------------------------------------
+-- Asignación del perfil (las colocadas la tienen cerrada)
+-- -----------------------------------------------------------------------------
+INSERT INTO asignacion (cliente_id, perfil_id, fecha_inicio, fecha_fin)
+SELECT c.id, pf.id, c.fecha_alta,
+       CASE WHEN d.estado = 'colocada' THEN current_date - 5 END
+FROM demo_clienta AS d
+JOIN cliente AS c ON c.crm_id = d.crm_id
+JOIN perfil AS pf ON pf.nombre = d.perfil;
+
+-- -----------------------------------------------------------------------------
+-- Tareas: todos los pasos del perfil, numerados en el orden del recorrido.
+-- Los primeros pasos_hechos quedan hechos, con fechas repartidas desde el alta;
+-- el siguiente, en curso desde hace dias_en_paso días; el resto, pendientes.
+-- -----------------------------------------------------------------------------
+INSERT INTO tarea_cliente (asignacion_id, paso_id, estado, fecha_inicio, fecha_fin, fecha_registro)
+WITH recorrido AS (
+    SELECT
+        a.id                AS asignacion_id,
+        p.id                AS paso_id,
+        d.dias_alta,
+        d.dias_en_paso,
+        least(d.pasos_hechos, count(*) OVER (PARTITION BY a.id)) AS hechos,
+        row_number() OVER (PARTITION BY a.id ORDER BY pfa.orden, pfa.fase_id, p.orden) AS n
+    FROM demo_clienta AS d
+    JOIN cliente     AS c   ON c.crm_id = d.crm_id
+    JOIN asignacion  AS a   ON a.cliente_id = c.id
+    JOIN perfil_fase AS pfa ON pfa.perfil_id = a.perfil_id
+    JOIN paso        AS p   ON p.fase_id = pfa.fase_id
+),
+fechas AS (
+    SELECT r.*,
+           -- Día (contado desde el alta) en que terminó el paso n.
+           ((r.dias_alta - r.dias_en_paso) * r.n / greatest(r.hechos, 1))::integer       AS dia_fin,
+           ((r.dias_alta - r.dias_en_paso) * (r.n - 1) / greatest(r.hechos, 1))::integer AS dia_inicio
+    FROM recorrido AS r
+)
+SELECT
+    f.asignacion_id,
+    f.paso_id,
+    CASE WHEN f.n <= f.hechos THEN 'hecha'
+         WHEN f.n =  f.hechos + 1 THEN 'en_curso'
+         ELSE 'pendiente' END,
+    CASE WHEN f.n <= f.hechos THEN current_date - f.dias_alta + f.dia_inicio
+         WHEN f.n =  f.hechos + 1 THEN current_date - f.dias_en_paso END,
+    CASE WHEN f.n <= f.hechos THEN current_date - f.dias_alta + f.dia_fin END,
+    -- Se marca en la app un día después de terminarlo.
+    CASE WHEN f.n <= f.hechos THEN (current_date - f.dias_alta + f.dia_fin + 1)::timestamptz END
+FROM fechas AS f;
+
+-- Un paso omitido: a Carmen no le pidieron más papeles en el Teaching Council.
+UPDATE tarea_cliente AS t
+SET estado = 'omitida', fecha_inicio = NULL, fecha_fin = NULL, fecha_registro = NULL
+FROM asignacion AS a, cliente AS c, paso AS p
+WHERE t.asignacion_id = a.id AND a.cliente_id = c.id AND t.paso_id = p.id
+  AND c.crm_id = 'CRM-0010' AND p.nombre = 'Responde si te piden más papeles';
+
+-- -----------------------------------------------------------------------------
+-- Documentos: el CV de quien ya lo subió (aceptado) o lo está subiendo (pendiente)
+-- -----------------------------------------------------------------------------
+INSERT INTO documento (cliente_id, tarea_cliente_id, ruta_bucket, nombre_original, tipo_mime,
+                       tamano_bytes, subido_en, estado, revisado_por, revisado_en)
+SELECT c.id, t.id,
+       'clientas/' || c.id || '/cv.pdf', 'CV ' || cc.nombre || '.pdf', 'application/pdf', 250000,
+       coalesce(t.fecha_fin, current_date)::timestamptz,
+       CASE WHEN t.estado = 'hecha' THEN 'aceptado' ELSE 'pendiente' END,
+       CASE WHEN t.estado = 'hecha' THEN c.responsable_id END,
+       CASE WHEN t.estado = 'hecha' THEN (t.fecha_fin + 1)::timestamptz END
+FROM tarea_cliente AS t
+JOIN paso             AS p  ON p.id = t.paso_id
+JOIN asignacion       AS a  ON a.id = t.asignacion_id
+JOIN cliente          AS c  ON c.id = a.cliente_id
+JOIN cliente_contacto AS cc ON cc.cliente_id = c.id
+WHERE p.nombre = 'Subir tu CV'
+  AND t.estado IN ('hecha', 'en_curso');
+
+-- Un documento sin paso: un certificado de antecedentes que subió Nuria.
+INSERT INTO documento (cliente_id, ruta_bucket, nombre_original, tipo_mime, tamano_bytes, subido_en)
+SELECT c.id, 'clientas/' || c.id || '/antecedentes.pdf', 'Certificado de antecedentes.pdf',
+       'application/pdf', 180000, now() - interval '4 days'
+FROM cliente AS c
+WHERE c.crm_id = 'CRM-0008';
+
+-- -----------------------------------------------------------------------------
+-- Baja de Rocío: se borran sus datos personales, su login y sus documentos,
+-- y se vacía crm_id. Su recorrido se queda, anónimo, para las métricas.
+-- -----------------------------------------------------------------------------
+WITH baja AS (
+    SELECT id, usuario_id FROM cliente WHERE crm_id = 'CRM-0012'
+),
+sin_contacto AS (
+    DELETE FROM cliente_contacto WHERE cliente_id IN (SELECT id FROM baja)
+),
+sin_documentos AS (
+    DELETE FROM documento WHERE cliente_id IN (SELECT id FROM baja)
+),
+anonima AS (
+    UPDATE cliente SET usuario_id = NULL, crm_id = NULL
+    WHERE id IN (SELECT id FROM baja)
+)
+DELETE FROM usuario WHERE id IN (SELECT usuario_id FROM baja);
+
+DROP TABLE demo_clienta;

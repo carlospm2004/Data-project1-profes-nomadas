@@ -14,6 +14,12 @@ on:
 permissions:
   contents: read
 
+# Versiones comunes a varios jobs.
+env:
+  PYTHON_VERSION: "3.12"
+  NODE_VERSION: "22"
+  TERRAFORM_VERSION: "1.17.3"
+
 # Cancela ejecuciones anteriores de la misma rama/PR si llega un commit nuevo.
 concurrency:
   group: ci-${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
@@ -54,6 +60,64 @@ jobs:
         run: |
           "${RUNNER_TEMP}/actionlint" -color
 
+  secrets:
+    name: Secretos en el código (gitleaks)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    outputs:
+      comprobado: "true"
+    env:
+      GITLEAKS_VERSION: "8.30.1"
+      GITLEAKS_SHA256: "551f6fc83ea457d62a0d98237cbad105af8d557003051f41f3e7ca7b3f2470eb"
+    steps:
+      # Todo el historial: un secreto subido y borrado después sigue en git.
+      - name: Checkout (historial completo)
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Descargar gitleaks (versión fijada y checksum verificado)
+        run: |
+          archive="gitleaks_${GITLEAKS_VERSION}_linux_x64.tar.gz"
+          curl -sSfL -o "${RUNNER_TEMP}/${archive}" \
+            "https://github.com/gitleaks/gitleaks/releases/download/v${GITLEAKS_VERSION}/${archive}"
+          echo "${GITLEAKS_SHA256}  ${RUNNER_TEMP}/${archive}" | sha256sum --check --strict
+          tar -xzf "${RUNNER_TEMP}/${archive}" -C "${RUNNER_TEMP}" gitleaks
+      # --redact: si encuentra un secreto, no lo muestra en el log del CI.
+      - name: Buscar secretos en el historial
+        run: |
+          "${RUNNER_TEMP}/gitleaks" git --redact --verbose --no-banner .
+
+  ficheros:
+    name: Ficheros de datos y entorno no permitidos
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    outputs:
+      comprobado: "true"
+    steps:
+      # Todo el historial: un fichero subido y borrado después sigue en git.
+      - name: Checkout (historial completo)
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      # Ficheros de datos (.csv, .xlsx) y de entorno (.env, .env.local…) no se
+      # suben nunca: pueden llevar datos de la empresa o credenciales.
+      # Solo se permite .env.example, que es la plantilla sin valores reales.
+      - name: Buscar ficheros no permitidos en el historial
+        run: |
+          prohibidos=$(git log --all --diff-filter=A --name-only --pretty=format: \
+            | sort -u \
+            | grep -iE '(\.csv|\.xlsx)$|(^|/)\.env(\..+)?$' \
+            | grep -vE '(^|/)\.env\.example$' || true)
+          if [ -n "$prohibidos" ]; then
+            echo "::error title=ficheros::Hay ficheros que no se pueden subir al repositorio:"
+            while IFS= read -r fichero; do echo "  - ${fichero}"; done <<< "$prohibidos"
+            echo "Quítalos del historial y añádelos al .gitignore."
+            exit 1
+          fi
+          echo "No hay ficheros .csv, .xlsx ni .env en el historial."
+
   format:
     name: Formato de código
     runs-on: ubuntu-24.04
@@ -76,6 +140,11 @@ jobs:
             echo "python=false" >> "$GITHUB_OUTPUT"
             echo "::notice title=format::Todavía no hay código Python; se omite la comprobación."
           fi
+      - name: Configurar Python
+        if: steps.detectar.outputs.python == 'true'
+        uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: ${{ env.PYTHON_VERSION }}
       # Modo comprobación: nunca reescribe ficheros, solo falla si hay errores.
       - name: Linter (ruff check)
         if: steps.detectar.outputs.python == 'true'
@@ -113,6 +182,11 @@ jobs:
           if [ "$python" = false ] && [ "$node" = false ]; then
             echo "::notice title=security::Todavía no hay dependencias declaradas; se omite la comprobación."
           fi
+      - name: Configurar Python
+        if: steps.detectar.outputs.python == 'true'
+        uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: ${{ env.PYTHON_VERSION }}
       - name: Auditoría de dependencias Python (pip-audit)
         if: steps.detectar.outputs.python == 'true'
         run: |
@@ -122,6 +196,11 @@ jobs:
               pipx run --spec "pip-audit==${PIP_AUDIT_VERSION}" pip-audit -r "$req"
             fi
           done
+      - name: Configurar Node.js
+        if: steps.detectar.outputs.node == 'true'
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: ${{ env.NODE_VERSION }}
       # Falla solo con vulnerabilidades altas o críticas.
       - name: Auditoría de dependencias del frontend (npm audit)
         if: steps.detectar.outputs.node == 'true'
@@ -151,6 +230,11 @@ jobs:
             echo "tests=false" >> "$GITHUB_OUTPUT"
             echo "::notice title=tests::Todavía no hay carpetas tests/; se omite la comprobación."
           fi
+      - name: Configurar Python
+        if: steps.detectar.outputs.tests == 'true'
+        uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: ${{ env.PYTHON_VERSION }}
       # Cada área tiene su propio entorno virtual con sus dependencias.
       - name: Ejecutar tests (pytest)
         if: steps.detectar.outputs.tests == 'true'
@@ -158,13 +242,118 @@ jobs:
           for area in backend data; do
             if [ -d "${area}/tests" ]; then
               echo "Tests de ${area}"
-              python3 -m venv "${RUNNER_TEMP}/venv-${area}"
+              python -m venv "${RUNNER_TEMP}/venv-${area}"
               "${RUNNER_TEMP}/venv-${area}/bin/pip" install --quiet "pytest==${PYTEST_VERSION}"
               if [ -f "${area}/requirements.txt" ]; then
                 "${RUNNER_TEMP}/venv-${area}/bin/pip" install --quiet -r "${area}/requirements.txt"
               fi
               (cd "$area" && "${RUNNER_TEMP}/venv-${area}/bin/python" -m pytest tests)
             fi
+          done
+
+  frontend:
+    name: Frontend (lint, tipos, tests y build)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    outputs:
+      comprobado: ${{ steps.detectar.outputs.frontend }}
+    defaults:
+      run:
+        working-directory: frontend
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Detectar frontend
+        id: detectar
+        working-directory: .
+        run: |
+          if [ -f frontend/package.json ]; then
+            echo "frontend=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "frontend=false" >> "$GITHUB_OUTPUT"
+            echo "::notice title=frontend::Todavía no hay frontend/package.json; se omite la comprobación."
+          fi
+      - name: Configurar Node.js
+        if: steps.detectar.outputs.frontend == 'true'
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+      # `npm ci` instala exactamente lo que fija package-lock.json.
+      - name: Instalar dependencias
+        if: steps.detectar.outputs.frontend == 'true'
+        run: npm ci
+      - name: Linter (ESLint)
+        if: steps.detectar.outputs.frontend == 'true'
+        run: npm run lint
+      - name: Comprobación de tipos (tsc)
+        if: steps.detectar.outputs.frontend == 'true'
+        run: npm run typecheck --if-present
+      - name: Tests (Vitest)
+        if: steps.detectar.outputs.frontend == 'true'
+        run: npm test --if-present
+      - name: Build (Vite)
+        if: steps.detectar.outputs.frontend == 'true'
+        run: npm run build
+
+  docker:
+    name: Imágenes Docker (hadolint y build)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    outputs:
+      comprobado: ${{ steps.detectar.outputs.alguno }}
+    env:
+      HADOLINT_VERSION: "2.17.0"
+      HADOLINT_SHA256: "f6b18723466c74b16396a3d9a7018a7822592978a7246ddb6f4e2de1357706b3"
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Detectar Dockerfiles
+        id: detectar
+        run: |
+          dockerfiles=""
+          for area in backend frontend; do
+            if [ -f "${area}/Dockerfile" ]; then dockerfiles="${dockerfiles} ${area}"; fi
+          done
+          dockerfiles="${dockerfiles# }"
+          echo "areas=${dockerfiles}" >> "$GITHUB_OUTPUT"
+          if [ -n "$dockerfiles" ]; then
+            echo "alguno=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "alguno=false" >> "$GITHUB_OUTPUT"
+            echo "::notice title=docker::Todavía no hay Dockerfiles; se omite la comprobación."
+          fi
+      - name: Descargar hadolint (versión fijada y checksum verificado)
+        if: steps.detectar.outputs.alguno == 'true'
+        run: |
+          curl -sSfL -o "${RUNNER_TEMP}/hadolint" \
+            "https://github.com/hadolint/hadolint/releases/download/v${HADOLINT_VERSION}/hadolint-linux-x86_64"
+          echo "${HADOLINT_SHA256}  ${RUNNER_TEMP}/hadolint" | sha256sum --check --strict
+          chmod +x "${RUNNER_TEMP}/hadolint"
+      - name: Revisar Dockerfiles (hadolint)
+        if: steps.detectar.outputs.alguno == 'true'
+        env:
+          AREAS: ${{ steps.detectar.outputs.areas }}
+        run: |
+          for area in $AREAS; do
+            echo "Revisando ${area}/Dockerfile"
+            "${RUNNER_TEMP}/hadolint" "${area}/Dockerfile"
+          done
+      # Solo se construyen para comprobar que compilan; no se publican.
+      # La subida a Artifact Registry corresponde al despliegue (CD).
+      - name: Construir imágenes
+        if: steps.detectar.outputs.alguno == 'true'
+        env:
+          AREAS: ${{ steps.detectar.outputs.areas }}
+        run: |
+          for area in $AREAS; do
+            echo "Construyendo ${area}"
+            docker build --pull -t "profes-nomadas-${area}:ci" "$area"
           done
 
   integration:
@@ -178,11 +367,17 @@ jobs:
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      - name: Detectar docker-compose.yml
+      - name: Detectar docker-compose.yml y sus servicios
         id: detectar
         run: |
           if [ -f docker-compose.yml ]; then
             echo "compose=true" >> "$GITHUB_OUTPUT"
+            # En el CI no hay .env: se usan los valores de ejemplo.
+            if [ -f .env.example ] && [ ! -f .env ]; then cp .env.example .env; fi
+            servicios=$(docker compose config --services)
+            echo "Servicios: ${servicios}"
+            if echo "$servicios" | grep -qx api; then echo "api=true" >> "$GITHUB_OUTPUT"; else echo "api=false" >> "$GITHUB_OUTPUT"; fi
+            if echo "$servicios" | grep -qx db; then echo "db=true" >> "$GITHUB_OUTPUT"; else echo "db=false" >> "$GITHUB_OUTPUT"; fi
           else
             echo "compose=false" >> "$GITHUB_OUTPUT"
             echo "::notice title=integration::Todavía no hay docker-compose.yml; se omite la comprobación."
@@ -191,9 +386,21 @@ jobs:
         if: steps.detectar.outputs.compose == 'true'
         run: |
           docker compose up -d --build --wait
+      # Prueba de humo: la base de datos acepta conexiones y tiene tablas.
+      - name: Prueba de humo (base de datos)
+        if: steps.detectar.outputs.db == 'true'
+        run: |
+          docker compose exec -T db sh -c 'pg_isready -U "$POSTGRES_USER" -d "$POSTGRES_DB"'
+          tablas=$(docker compose exec -T db sh -c \
+            'psql -U "$POSTGRES_USER" -d "$POSTGRES_DB" -tAc "SELECT count(*) FROM information_schema.tables WHERE table_schema = '"'"'public'"'"'"')
+          echo "Tablas en la base de datos: ${tablas}"
+          if [ "${tablas:-0}" -eq 0 ]; then
+            echo "::error title=integration::La base de datos no tiene tablas; revisa los scripts de inicialización."
+            exit 1
+          fi
       # Prueba de humo: la API responde. Ampliar con más comprobaciones.
       - name: Prueba de humo (API)
-        if: steps.detectar.outputs.compose == 'true'
+        if: steps.detectar.outputs.api == 'true'
         run: |
           curl -sSf --retry 10 --retry-connrefused --retry-delay 3 http://localhost:8000/api/health
       - name: Logs de los servicios (si algo falla)
@@ -205,10 +412,49 @@ jobs:
         run: |
           docker compose down -v
 
+  terraform:
+    name: Infraestructura (Terraform)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    outputs:
+      comprobado: ${{ steps.detectar.outputs.terraform }}
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Detectar código Terraform
+        id: detectar
+        run: |
+          if find infra -name '*.tf' -not -path '*/.terraform/*' | grep -q .; then
+            echo "terraform=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "terraform=false" >> "$GITHUB_OUTPUT"
+            echo "::notice title=terraform::Todavía no hay código Terraform en infra/; se omite la comprobación."
+          fi
+      - name: Configurar Terraform
+        if: steps.detectar.outputs.terraform == 'true'
+        uses: hashicorp/setup-terraform@dfe3c3f87815947d99a8997f908cb6525fc44e9e # v4.0.1
+        with:
+          terraform_version: ${{ env.TERRAFORM_VERSION }}
+      - name: Formato (terraform fmt -check)
+        if: steps.detectar.outputs.terraform == 'true'
+        run: |
+          terraform fmt -check -recursive infra
+      # Sin backend ni credenciales: solo valida la sintaxis y la configuración.
+      - name: Validación (terraform validate)
+        if: steps.detectar.outputs.terraform == 'true'
+        run: |
+          find infra -name '*.tf' -not -path '*/.terraform/*' -exec dirname {} \; | sort -u | while read -r dir; do
+            echo "Validando ${dir}"
+            terraform -chdir="$dir" init -backend=false -input=false
+            terraform -chdir="$dir" validate
+          done
+
   # Informe automático de los resultados del CI en la PR.
   report:
     name: Informe en la PR
-    needs: [actionlint, format, security, tests, integration]
+    needs: [actionlint, secrets, ficheros, format, security, tests, frontend, docker, integration, terraform]
     if: >-
       !cancelled() &&
       github.event_name == 'pull_request' &&

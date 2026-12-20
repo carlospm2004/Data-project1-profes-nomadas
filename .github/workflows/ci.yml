@@ -14,6 +14,10 @@ on:
 permissions:
   contents: read
 
+# Versiones comunes a varios jobs.
+env:
+  PYTHON_VERSION: "3.12"
+
 # Cancela ejecuciones anteriores de la misma rama/PR si llega un commit nuevo.
 concurrency:
   group: ci-${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
@@ -76,6 +80,11 @@ jobs:
             echo "python=false" >> "$GITHUB_OUTPUT"
             echo "::notice title=format::Todavía no hay código Python; se omite la comprobación."
           fi
+      - name: Configurar Python
+        if: steps.detectar.outputs.python == 'true'
+        uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: ${{ env.PYTHON_VERSION }}
       # Modo comprobación: nunca reescribe ficheros, solo falla si hay errores.
       - name: Linter (ruff check)
         if: steps.detectar.outputs.python == 'true'
@@ -113,6 +122,11 @@ jobs:
           if [ "$python" = false ] && [ "$node" = false ]; then
             echo "::notice title=security::Todavía no hay dependencias declaradas; se omite la comprobación."
           fi
+      - name: Configurar Python
+        if: steps.detectar.outputs.python == 'true'
+        uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: ${{ env.PYTHON_VERSION }}
       - name: Auditoría de dependencias Python (pip-audit)
         if: steps.detectar.outputs.python == 'true'
         run: |
@@ -151,6 +165,11 @@ jobs:
             echo "tests=false" >> "$GITHUB_OUTPUT"
             echo "::notice title=tests::Todavía no hay carpetas tests/; se omite la comprobación."
           fi
+      - name: Configurar Python
+        if: steps.detectar.outputs.tests == 'true'
+        uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: ${{ env.PYTHON_VERSION }}
       # Cada área tiene su propio entorno virtual con sus dependencias.
       - name: Ejecutar tests (pytest)
         if: steps.detectar.outputs.tests == 'true'
@@ -158,7 +177,7 @@ jobs:
           for area in backend data; do
             if [ -d "${area}/tests" ]; then
               echo "Tests de ${area}"
-              python3 -m venv "${RUNNER_TEMP}/venv-${area}"
+              python -m venv "${RUNNER_TEMP}/venv-${area}"
               "${RUNNER_TEMP}/venv-${area}/bin/pip" install --quiet "pytest==${PYTEST_VERSION}"
               if [ -f "${area}/requirements.txt" ]; then
                 "${RUNNER_TEMP}/venv-${area}/bin/pip" install --quiet -r "${area}/requirements.txt"

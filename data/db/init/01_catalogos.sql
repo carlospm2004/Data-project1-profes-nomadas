@@ -29,9 +29,12 @@ CREATE TABLE hito (
     id       smallint GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
     nombre   text     NOT NULL,
     pais_id  smallint REFERENCES pais (id),  -- vacío si es común a todos los países
+    orden    smallint NOT NULL,              -- posición en el proceso
+    CONSTRAINT hito_orden_positivo CHECK (orden > 0),
     -- El mismo nombre no se repite en un país, ni entre los hitos comunes.
     CONSTRAINT hito_nombre_pais_unico UNIQUE NULLS NOT DISTINCT (nombre, pais_id)
 );
 
 COMMENT ON TABLE  hito         IS 'Hitos del proceso con histórico de plazos.';
+COMMENT ON COLUMN hito.orden   IS 'Posición del hito en el proceso. Los plazos solo se calculan de un hito a otro posterior; los equivalentes de distintos países comparten número.';
 COMMENT ON COLUMN hito.pais_id IS 'País del hito; vacío si es común a todos los países.';

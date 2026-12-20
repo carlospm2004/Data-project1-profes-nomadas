@@ -38,8 +38,9 @@ COMMENT ON COLUMN historico_paso.fiabilidad IS 'Fiabilidad de la fecha; las de f
 
 -- Días que se suelen tardar entre dos hitos, por programa. Se calcula sola a
 -- partir de historico_paso cada vez que se consulta.
---   · Cada par de hitos de una misma profe es un tramo, si el segundo no es
---     anterior al primero (en el CSV hay hitos fuera de orden).
+--   · Cada par de hitos de una misma profe es un tramo, si el segundo va
+--     después en el proceso (hito.orden). Si sus fechas están al revés (en el
+--     CSV hay hitos fuera de orden), el tramo no cuenta.
 --   · No entran las fechas con fiabilidad baja.
 --   · "primaria y secundaria" se reparte a los dos programas, con los mismos plazos.
 CREATE VIEW duracion_normal AS
@@ -50,10 +51,11 @@ WITH tramo AS (
         hasta.hito_id              AS hito_hasta_id,
         hasta.fecha - desde.fecha  AS dias
     FROM historico_paso AS desde
+    JOIN hito           AS hd ON hd.id = desde.hito_id
     JOIN historico_paso AS hasta
       ON  hasta.profe = desde.profe
-      AND hasta.hito_id <> desde.hito_id
       AND hasta.fecha >= desde.fecha
+    JOIN hito           AS hh ON hh.id = hasta.hito_id AND hh.orden > hd.orden
     WHERE desde.fiabilidad <> 'baja'
       AND hasta.fiabilidad <> 'baja'
 )

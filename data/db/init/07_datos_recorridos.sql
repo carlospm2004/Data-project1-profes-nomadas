@@ -21,19 +21,21 @@ INSERT INTO programa (nombre) VALUES
 
 -- Hitos del CSV de la empresa, más el equivalente para Noruega.
 -- Los comunes no llevan país; los propios de un país, sí.
-INSERT INTO hito (nombre, pais_id)
-SELECT h.nombre, p.id
+-- El orden sirve para los dos programas: crèche no pasa por el Teaching
+-- Council, y primaria y secundaria no tienen "Primer contacto con crèches".
+INSERT INTO hito (nombre, pais_id, orden)
+SELECT h.nombre, p.id, h.orden
 FROM (VALUES
-    ('Empieza con nosotras',                   NULL),
-    ('Primer contacto con crèches',            NULL),
-    ('Primera entrevista',                     NULL),
-    ('Primera oferta',                         NULL),
-    ('Empieza a trabajar',                     NULL),
-    ('Envía la solicitud al Teaching Council', 'IE'),
-    ('Recibe su número del Teaching Council',  'IE'),
-    ('Llega a Irlanda',                        'IE'),
-    ('Llega a Noruega',                        'NO')
-) AS h (nombre, pais)
+    ('Empieza con nosotras',                   NULL, 1),
+    ('Primer contacto con crèches',            NULL, 2),
+    ('Envía la solicitud al Teaching Council', 'IE', 3),
+    ('Recibe su número del Teaching Council',  'IE', 4),
+    ('Primera entrevista',                     NULL, 5),
+    ('Primera oferta',                         NULL, 6),
+    ('Llega a Irlanda',                        'IE', 7),
+    ('Llega a Noruega',                        'NO', 7),
+    ('Empieza a trabajar',                     NULL, 8)
+) AS h (nombre, pais, orden)
 LEFT JOIN pais AS p ON p.codigo_iso = h.pais;
 
 -- -----------------------------------------------------------------------------

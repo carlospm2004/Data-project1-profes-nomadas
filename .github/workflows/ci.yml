@@ -103,7 +103,7 @@ jobs:
         id: detectar
         run: |
           python=false; node=false
-          if ls backend/requirements.txt data/requirements.txt >/dev/null 2>&1; then python=true; fi
+          if [ -f backend/requirements.txt ] || [ -f data/requirements.txt ]; then python=true; fi
           if [ -f frontend/package-lock.json ]; then node=true; fi
           {
             echo "python=${python}"

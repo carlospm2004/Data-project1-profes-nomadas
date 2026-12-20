@@ -1,0 +1,26 @@
+# Entorno de desarrollo local. Arranque: docker compose up -d
+# Las variables se leen de .env (copia de .env.example).
+services:
+  db:
+    # Misma versión mayor que usaremos en Cloud SQL (PostgreSQL 18).
+    image: postgres:18.7
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: ${POSTGRES_DB:?Falta POSTGRES_DB en .env}
+      POSTGRES_USER: ${POSTGRES_USER:?Falta POSTGRES_USER en .env}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Falta POSTGRES_PASSWORD en .env}
+    ports:
+      - "${POSTGRES_PORT:-5432}:5432"
+    volumes:
+      # Desde PostgreSQL 18 los datos se guardan en /var/lib/postgresql.
+      - db_data:/var/lib/postgresql
+      # Scripts .sql que se ejecutan en orden la primera vez que se crea la base de datos.
+      - ./data/db/init:/docker-entrypoint-initdb.d:ro
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U \"$${POSTGRES_USER}\" -d \"$${POSTGRES_DB}\""]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+volumes:
+  db_data:

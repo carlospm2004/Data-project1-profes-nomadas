@@ -1,0 +1,104 @@
+-- =============================================================================
+-- 03 · Recorridos (la plantilla que monta la administradora)
+-- paso  → una tarea concreta
+-- fase  → un bloque de pasos en orden; se reutiliza en varios perfiles
+-- perfil → el recorrido completo: una lista de fases en orden
+-- =============================================================================
+
+-- Material reutilizable: vídeos, documentos y enlaces.
+CREATE TABLE contenido (
+    id            integer     GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+    tipo          text        NOT NULL,
+    titulo        text        NOT NULL,
+    ruta_bucket   text,                  -- fichero en Cloud Storage
+    url_externa   text,                  -- o enlace a otra web
+    tipo_mime     text,
+    tamano_bytes  bigint,
+    duracion_seg  integer,               -- solo vídeos
+    fecha_subida  timestamptz NOT NULL DEFAULT now(),
+    CONSTRAINT contenido_tipo_valido CHECK (tipo IN ('video', 'documento', 'enlace')),
+    -- Está en el bucket o es un enlace externo: siempre uno de los dos, nunca ambos.
+    CONSTRAINT contenido_una_ubicacion CHECK (num_nonnulls(ruta_bucket, url_externa) = 1),
+    CONSTRAINT contenido_tamano_positivo CHECK (tamano_bytes > 0),
+    CONSTRAINT contenido_duracion_positiva CHECK (duracion_seg > 0)
+);
+
+COMMENT ON TABLE  contenido             IS 'Vídeos, documentos y enlaces que se usan en los pasos.';
+COMMENT ON COLUMN contenido.ruta_bucket IS 'Ruta del fichero en Cloud Storage; vacía si es un enlace externo.';
+
+-- Bloque de pasos ("CV y carta"). Se reutiliza en varios perfiles.
+CREATE TABLE fase (
+    id           integer  GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+    nombre       text     NOT NULL,
+    descripcion  text,
+    pais_id      smallint REFERENCES pais (id)  -- vacío si es común a todos los países
+);
+
+COMMENT ON TABLE  fase         IS 'Bloque de pasos que se reutiliza en varios perfiles.';
+COMMENT ON COLUMN fase.pais_id IS 'País de la fase; vacío si es común a todos los países.';
+
+-- Tarea concreta dentro de una fase ("Subir tu CV").
+CREATE TABLE paso (
+    id              integer  GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+    fase_id         integer  NOT NULL REFERENCES fase (id),
+    orden           smallint NOT NULL,
+    nombre          text     NOT NULL,
+    tipo            text     NOT NULL,
+    contenido_id    integer  REFERENCES contenido (id),
+    hito_id         smallint REFERENCES hito (id),  -- la etiqueta para comparar con el histórico
+    depende_de      text     NOT NULL,
+    bloqueante      boolean  NOT NULL DEFAULT false,
+    dias_esperados  smallint,                       -- plazo puesto a mano
+    CONSTRAINT paso_orden_unico UNIQUE (fase_id, orden),
+    CONSTRAINT paso_orden_positivo CHECK (orden > 0),
+    CONSTRAINT paso_tipo_valido CHECK (tipo IN ('ver', 'subir', 'marcar')),
+    CONSTRAINT paso_depende_de_valido CHECK (depende_de IN ('profe', 'equipo', 'externo')),
+    CONSTRAINT paso_dias_esperados_positivo CHECK (dias_esperados > 0)
+);
+
+COMMENT ON TABLE  paso                IS 'Tarea concreta dentro de una fase.';
+COMMENT ON COLUMN paso.tipo           IS 'ver: un contenido; subir: un documento; marcar: confirmar que está hecho.';
+COMMENT ON COLUMN paso.hito_id        IS 'Hito del histórico al que corresponde; vacío si no tiene histórico.';
+COMMENT ON COLUMN paso.depende_de     IS 'De quién depende avanzar: la profe, el equipo o alguien externo.';
+COMMENT ON COLUMN paso.bloqueante     IS 'Si es true, no se puede avanzar hasta completarlo.';
+COMMENT ON COLUMN paso.dias_esperados IS 'Plazo puesto a mano, para los pasos sin histórico.';
+
+-- Preguntas frecuentes, de un paso o generales.
+CREATE TABLE faq (
+    id         integer  GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+    paso_id    integer  REFERENCES paso (id) ON DELETE CASCADE,  -- vacío si es general
+    pregunta   text     NOT NULL,
+    respuesta  text     NOT NULL,
+    orden      smallint NOT NULL DEFAULT 1,
+    activa     boolean  NOT NULL DEFAULT true,
+    CONSTRAINT faq_orden_positivo CHECK (orden > 0)
+);
+
+COMMENT ON TABLE  faq         IS 'Preguntas frecuentes.';
+COMMENT ON COLUMN faq.paso_id IS 'Paso al que pertenece; vacío si es una pregunta general.';
+
+-- Recorrido completo para un tipo de clienta ("Secundaria · España → Irlanda").
+CREATE TABLE perfil (
+    id               integer  GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+    nombre           text     NOT NULL,
+    descripcion      text,
+    programa_id      smallint NOT NULL REFERENCES programa (id),
+    pais_origen_id   smallint NOT NULL REFERENCES pais (id),
+    pais_destino_id  smallint NOT NULL REFERENCES pais (id),
+    activo           boolean  NOT NULL DEFAULT true  -- para retirarlo sin borrarlo
+);
+
+COMMENT ON TABLE  perfil        IS 'Recorrido completo según programa, país de origen y de destino.';
+COMMENT ON COLUMN perfil.activo IS 'Si es false, ya no se asigna, pero se conserva el historial.';
+
+-- Fases de cada perfil y su orden.
+CREATE TABLE perfil_fase (
+    perfil_id  integer  NOT NULL REFERENCES perfil (id) ON DELETE CASCADE,
+    fase_id    integer  NOT NULL REFERENCES fase (id),
+    orden      smallint NOT NULL,
+    PRIMARY KEY (perfil_id, fase_id),
+    CONSTRAINT perfil_fase_orden_positivo CHECK (orden > 0)
+);
+
+COMMENT ON TABLE  perfil_fase       IS 'Fases que forman cada perfil.';
+COMMENT ON COLUMN perfil_fase.orden IS 'Posición de la fase; las fases que van en paralelo comparten número.';

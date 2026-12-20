@@ -5,6 +5,7 @@ COMMENT ON de cada script) y escribe en docs/modelo-de-datos/:
 
     diccionario.md   cada tabla con sus campos, tipos, claves y restricciones
     diagrama.md      diagrama entidad-relación en Mermaid (GitHub lo dibuja)
+    orden-de-insercion.md   en qué orden se insertan las tablas y de cuál depende cada una
 
 Así la documentación sale siempre del modelo real y no hay que mantenerla a
 mano. Vuelve a ejecutarlo cada vez que cambie algún script de data/db/init/.
@@ -293,6 +294,84 @@ def generar_diagrama(tablas: dict[str, dict]) -> str:
     return "\n".join(lineas)
 
 
+def niveles_de(tablas: dict[str, dict]) -> list[list[str]]:
+    """Agrupa las tablas por niveles: el 0 no depende de ninguna y cada tabla
+    va un nivel por encima de la más alta de la que depende."""
+    depende = {
+        nombre: {
+            r["referencia"]
+            for r in tabla["restricciones"] or []
+            if r["tipo"] == "f" and r["referencia"] != nombre
+        }
+        for nombre, tabla in tablas.items()
+    }
+    nivel: dict[str, int] = {}
+    while len(nivel) < len(tablas):
+        listas = [n for n in tablas if n not in nivel and depende[n] <= set(nivel)]
+        if not listas:
+            sys.exit(
+                f"Hay un ciclo de claves foráneas entre: {set(tablas) - set(nivel)}"
+            )
+        for n in listas:
+            nivel[n] = max((nivel[d] + 1 for d in depende[n]), default=0)
+    orden = [n for nombres in BLOQUES.values() for n in nombres]
+    total = max(nivel.values()) + 1
+    return [[n for n in orden if nivel[n] == i] for i in range(total)]
+
+
+def generar_orden(tablas: dict[str, dict]) -> str:
+    bloque_de = {n: b for b, nombres in BLOQUES.items() for n in nombres}
+    lineas = [
+        "# Orden de inserción",
+        "",
+        "<!-- Generado con data/db/generar_docs.py. No lo edites a mano. -->",
+        "",
+        "Una tabla solo se puede rellenar cuando ya existen las filas a las que",
+        "apuntan sus claves foráneas. Las tablas del mismo nivel no dependen entre",
+        "sí y se pueden rellenar en cualquier orden. Para borrar, el orden es el",
+        "inverso (salvo las claves con `ON DELETE CASCADE` o `SET NULL`, que la",
+        "base de datos resuelve sola; ver el [diccionario](diccionario.md)).",
+        "",
+        "| Nivel | Tabla | Bloque | Depende de |",
+        "|---|---|---|---|",
+    ]
+    for i, nombres in enumerate(niveles_de(tablas)):
+        for nombre in nombres:
+            depende = sorted(
+                {
+                    f"`{r['referencia']}`"
+                    for r in tablas[nombre]["restricciones"] or []
+                    if r["tipo"] == "f"
+                }
+            )
+            lineas.append(
+                f"| {i} | [`{nombre}`](diccionario.md#{nombre}) | {bloque_de[nombre]} | "
+                f"{', '.join(depende) or '—'} |"
+            )
+    lineas += [
+        "",
+        "## Flujo de la aplicación",
+        "",
+        "El mismo orden, contado como lo hace la empresa:",
+        "",
+        "1. **Catálogos:** países, programas e hitos.",
+        "2. **El equipo:** los usuarios admin y equipo.",
+        "3. **La plantilla de recorridos:** contenidos, fases, pasos (con su hito si lo",
+        "   tienen), FAQ y perfiles, y qué fases lleva cada perfil.",
+        "4. **El alta de una clienta:** su usuario (si ya tiene login), la clienta y su",
+        "   contacto.",
+        "5. **Asignarle su recorrido:** la asignación al perfil y una tarea por paso.",
+        "6. **Seguir su avance:** se actualizan las tareas y se suben y revisan documentos.",
+        "7. **Plazos:** el histórico se carga aparte y `recalcular_duracion_normal()`",
+        "   rellena `duracion_normal`.",
+        "",
+        "Los scripts de `data/db/init/` siguen este orden: del `01` al `06` crean las",
+        "tablas y los índices, y del `07` al `09` insertan los datos de prueba.",
+        "",
+    ]
+    return "\n".join(lineas)
+
+
 def main() -> None:
     sys.stdout.reconfigure(encoding="utf-8", errors="replace")
     tablas = leer_catalogo()
@@ -302,6 +381,9 @@ def main() -> None:
     )
     (DESTINO / "diagrama.md").write_text(
         generar_diagrama(tablas), encoding="utf-8", newline="\n"
+    )
+    (DESTINO / "orden-de-insercion.md").write_text(
+        generar_orden(tablas), encoding="utf-8", newline="\n"
     )
     print(f"Escrito docs/modelo-de-datos/ ({len(tablas)} tablas).")
 

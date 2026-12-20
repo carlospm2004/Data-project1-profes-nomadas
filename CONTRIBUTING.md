@@ -23,6 +23,7 @@ Cada job detecta primero si existe el código que tiene que revisar. Si no exist
 | Job | Qué comprueba | Cuándo se ejecuta |
 |---|---|---|
 | `actionlint` | Que los workflows de GitHub Actions son válidos | Siempre |
+| `secrets` | Que no hay secretos (claves, tokens, contraseñas) en ningún commit del historial, con gitleaks | Siempre |
 | `format` | Linter y formato de Python con ruff | Si hay ficheros `.py` en `backend/` o `data/` |
 | `security` | Vulnerabilidades en dependencias (pip-audit y `npm audit`, solo altas y críticas) | Si hay `requirements.txt` en `backend/` o `data/`, o `frontend/package-lock.json` |
 | `tests` | Tests de Python con pytest | Si existe `backend/tests/` o `data/tests/` |
@@ -70,6 +71,12 @@ npm run typecheck
 npm test
 npm run build
 npm audit --audit-level=high
+```
+
+### Secretos
+
+```bash
+docker run --rm -v "$PWD:/repo" zricethezav/gitleaks:v8.30.1 git --redact --verbose /repo
 ```
 
 ### Docker

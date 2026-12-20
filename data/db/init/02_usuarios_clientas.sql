@@ -29,8 +29,10 @@ COMMENT ON COLUMN usuario.nombre   IS 'Nombre de la persona del equipo; vacío e
 -- Una fila por clienta, sin datos personales.
 CREATE TABLE cliente (
     id                     integer  GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
-    usuario_id             integer  UNIQUE REFERENCES usuario (id),  -- su login, si ya lo tiene
-    responsable_id         integer  REFERENCES usuario (id),         -- persona del equipo que la lleva
+    -- Si se borra el usuario (una baja, o alguien que deja el equipo), la
+    -- clienta se queda sin login o sin responsable, pero no se borra.
+    usuario_id             integer  UNIQUE REFERENCES usuario (id) ON DELETE SET NULL,  -- su login
+    responsable_id         integer  REFERENCES usuario (id) ON DELETE SET NULL,         -- quién la lleva
     estado                 text     NOT NULL DEFAULT 'activa',
     programa_id            smallint NOT NULL REFERENCES programa (id),
     pais_origen_id         smallint NOT NULL REFERENCES pais (id),

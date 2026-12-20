@@ -169,19 +169,16 @@ WHERE c.crm_id = 'CRM-0008';
 -- Baja de Rocío: se borran sus datos personales, su login y sus documentos,
 -- y se vacía crm_id. Su recorrido se queda, anónimo, para las métricas.
 -- -----------------------------------------------------------------------------
-WITH baja AS (
-    SELECT id, usuario_id FROM cliente WHERE crm_id = 'CRM-0012'
-),
-sin_contacto AS (
-    DELETE FROM cliente_contacto WHERE cliente_id IN (SELECT id FROM baja)
-),
-sin_documentos AS (
-    DELETE FROM documento WHERE cliente_id IN (SELECT id FROM baja)
-),
-anonima AS (
-    UPDATE cliente SET usuario_id = NULL, crm_id = NULL
-    WHERE id IN (SELECT id FROM baja)
-)
-DELETE FROM usuario WHERE id IN (SELECT usuario_id FROM baja);
+DELETE FROM cliente_contacto
+WHERE cliente_id = (SELECT id FROM cliente WHERE crm_id = 'CRM-0012');
+
+DELETE FROM documento
+WHERE cliente_id = (SELECT id FROM cliente WHERE crm_id = 'CRM-0012');
+
+-- Al borrar su usuario, cliente.usuario_id se vacía solo (ON DELETE SET NULL).
+DELETE FROM usuario
+WHERE id = (SELECT usuario_id FROM cliente WHERE crm_id = 'CRM-0012');
+
+UPDATE cliente SET crm_id = NULL WHERE crm_id = 'CRM-0012';
 
 DROP TABLE demo_clienta;

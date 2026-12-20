@@ -41,3 +41,20 @@
   margin: 0 auto;
   padding: 24px;
 }
+
+.tabla {
+  width: 100%;
+  border-collapse: collapse;
+  background: #fff;
+}
+
+.tabla th,
+.tabla td {
+  padding: 10px 14px;
+  border: 1px solid #e6dfd5;
+  text-align: left;
+}
+
+.tabla th {
+  background: #f4eef4;
+}

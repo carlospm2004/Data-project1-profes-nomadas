@@ -117,3 +117,13 @@ END;
 $$;
 
 COMMENT ON FUNCTION recalcular_duracion_normal() IS 'Recalcula duracion_normal a partir de historico_paso; si el histórico está vacío, no toca nada.';
+
+-- Resto de columnas, para el diccionario de datos (docs/modelo-de-datos/).
+COMMENT ON COLUMN historico_paso.id             IS 'Identificador de la fila.';
+COMMENT ON COLUMN historico_paso.hito_id        IS 'Hito que alcanzó la profe.';
+COMMENT ON COLUMN historico_paso.fecha          IS 'Día en que alcanzó el hito (desplazado en el CSV real).';
+COMMENT ON COLUMN duracion_normal.programa_id   IS 'Programa al que se aplican los plazos.';
+COMMENT ON COLUMN duracion_normal.hito_desde_id IS 'Hito donde empieza el tramo.';
+COMMENT ON COLUMN duracion_normal.hito_hasta_id IS 'Hito donde acaba el tramo.';
+COMMENT ON COLUMN duracion_normal.dias_p25      IS 'El 25 % de las profes tardó como mucho estos días.';
+COMMENT ON COLUMN duracion_normal.dias_mediana  IS 'Lo que tardó la profe típica (la mitad tardó menos).';

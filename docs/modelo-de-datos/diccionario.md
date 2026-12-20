@@ -18,9 +18,9 @@ Países de origen y de destino de las clientas.
 
 | Campo | Tipo | Nulo | Por defecto | Claves | Descripción |
 |---|---|---|---|---|---|
-| `id` | smallint | no | `identidad` | PK |  |
+| `id` | smallint | no | `identidad` | PK | Identificador del país. |
 | `codigo_iso` | character(2) | no |  | UQ | Código ISO 3166-1 alfa-2, en mayúsculas. |
-| `nombre` | text | no |  |  |  |
+| `nombre` | text | no |  |  | Nombre del país en español. |
 
 **Reglas:**
 
@@ -32,8 +32,8 @@ Tipos de centro: crèche, primaria, secundaria.
 
 | Campo | Tipo | Nulo | Por defecto | Claves | Descripción |
 |---|---|---|---|---|---|
-| `id` | smallint | no | `identidad` | PK |  |
-| `nombre` | text | no |  | UQ |  |
+| `id` | smallint | no | `identidad` | PK | Identificador del programa. |
+| `nombre` | text | no |  | UQ | Tipo de centro: crèche, primaria o secundaria. |
 
 ### hito
 
@@ -41,8 +41,8 @@ Hitos del proceso con histórico de plazos.
 
 | Campo | Tipo | Nulo | Por defecto | Claves | Descripción |
 |---|---|---|---|---|---|
-| `id` | smallint | no | `identidad` | PK |  |
-| `nombre` | text | no |  |  |  |
+| `id` | smallint | no | `identidad` | PK | Identificador del hito. |
+| `nombre` | text | no |  |  | Nombre del hito, igual que en el CSV del histórico. |
 | `pais_id` | smallint | sí |  | FK → `pais` | País del hito; vacío si es común a todos los países. |
 | `orden` | smallint | no |  |  | Posición del hito en el proceso. Los plazos solo se calculan de un hito a otro posterior; los equivalentes de distintos países comparten número. |
 
@@ -59,13 +59,13 @@ Cuentas de acceso: equipo y clientas. Sin contraseñas.
 
 | Campo | Tipo | Nulo | Por defecto | Claves | Descripción |
 |---|---|---|---|---|---|
-| `id` | integer | no | `identidad` | PK |  |
+| `id` | integer | no | `identidad` | PK | Identificador del usuario. |
 | `auth_uid` | text | no |  | UQ | Identificador del usuario en Identity Platform. |
-| `rol` | text | no |  |  |  |
+| `rol` | text | no |  |  | Qué puede hacer en la app: admin, equipo o clienta. |
 | `nombre` | text | sí |  |  | Nombre de la persona del equipo; vacío en las clientas. |
-| `activo` | boolean | no | `true` |  |  |
-| `ultimo_acceso` | timestamp with time zone | sí |  |  |  |
-| `creado_en` | timestamp with time zone | no | `now()` |  |  |
+| `activo` | boolean | no | `true` |  | Si puede entrar en la app; para quitar acceso sin borrar el usuario. |
+| `ultimo_acceso` | timestamp with time zone | sí |  |  | Última vez que entró en la app. |
+| `creado_en` | timestamp with time zone | no | `now()` |  | Cuándo se creó el usuario. |
 
 **Reglas:**
 
@@ -78,19 +78,19 @@ Clientas, sin datos personales.
 
 | Campo | Tipo | Nulo | Por defecto | Claves | Descripción |
 |---|---|---|---|---|---|
-| `id` | integer | no | `identidad` | PK |  |
-| `usuario_id` | integer | sí |  | FK → `usuario`, UQ |  |
+| `id` | integer | no | `identidad` | PK | Identificador de la clienta. |
+| `usuario_id` | integer | sí |  | FK → `usuario`, UQ | Su login en la app; vacío si aún no lo tiene o tras una baja. |
 | `responsable_id` | integer | sí |  | FK → `usuario` | Usuario del equipo que lleva a la clienta. |
-| `estado` | text | no | `'activa'::text` |  |  |
+| `estado` | text | no | `'activa'::text` |  | Situación de la clienta: activa, pausada, colocada o baja. |
 | `programa_id` | smallint | no |  | FK → `programa` | Tipo de centro que busca; sirve para asignarle un perfil. |
-| `pais_origen_id` | smallint | no |  | FK → `pais` |  |
-| `pais_destino_id` | smallint | no |  | FK → `pais` |  |
-| `nivel_ingles` | text | sí |  |  |  |
-| `titulacion` | text | sí |  |  |  |
-| `objetivo` | text | sí |  |  |  |
+| `pais_origen_id` | smallint | no |  | FK → `pais` | País desde el que viene; sirve para asignarle un perfil. |
+| `pais_destino_id` | smallint | no |  | FK → `pais` | País donde quiere trabajar; sirve para asignarle un perfil. |
+| `nivel_ingles` | text | sí |  |  | Nivel de inglés según el MCER (A1 a C2). |
+| `titulacion` | text | sí |  |  | Titulación de la clienta. |
+| `objetivo` | text | sí |  |  | Qué busca la clienta, en sus palabras. |
 | `crm_id` | text | sí |  | UQ | Identificador de la clienta en el CRM. |
-| `fecha_alta` | date | no | `CURRENT_DATE` |  |  |
-| `fecha_prevista_salida` | date | sí |  |  |  |
+| `fecha_alta` | date | no | `CURRENT_DATE` |  | Día en que empezó con la empresa. |
+| `fecha_prevista_salida` | date | sí |  |  | Día en que prevé irse al país de destino. |
 
 **Reglas:**
 
@@ -105,11 +105,11 @@ Datos personales de las clientas. Se borran en una baja (RGPD).
 
 | Campo | Tipo | Nulo | Por defecto | Claves | Descripción |
 |---|---|---|---|---|---|
-| `cliente_id` | integer | no |  | FK → `cliente`, PK |  |
-| `nombre` | text | no |  |  |  |
-| `apellidos` | text | no |  |  |  |
-| `email` | text | no |  |  |  |
-| `telefono` | text | sí |  |  |  |
+| `cliente_id` | integer | no |  | FK → `cliente`, PK | Clienta a la que pertenecen estos datos; se borran con ella. |
+| `nombre` | text | no |  |  | Nombre de la clienta. |
+| `apellidos` | text | no |  |  | Apellidos de la clienta. |
+| `email` | text | no |  |  | Email de contacto; único sin distinguir mayúsculas. |
+| `telefono` | text | sí |  |  | Teléfono de contacto. |
 
 **Reglas:**
 
@@ -124,15 +124,15 @@ Vídeos, documentos y enlaces que se usan en los pasos.
 
 | Campo | Tipo | Nulo | Por defecto | Claves | Descripción |
 |---|---|---|---|---|---|
-| `id` | integer | no | `identidad` | PK |  |
-| `tipo` | text | no |  |  |  |
-| `titulo` | text | no |  |  |  |
+| `id` | integer | no | `identidad` | PK | Identificador del contenido. |
+| `tipo` | text | no |  |  | Qué es: vídeo, documento o enlace. |
+| `titulo` | text | no |  |  | Título que ve la clienta. |
 | `ruta_bucket` | text | sí |  |  | Ruta del fichero en Cloud Storage; vacía si es un enlace externo. |
-| `url_externa` | text | sí |  |  |  |
-| `tipo_mime` | text | sí |  |  |  |
-| `tamano_bytes` | bigint | sí |  |  |  |
-| `duracion_seg` | integer | sí |  |  |  |
-| `fecha_subida` | timestamp with time zone | no | `now()` |  |  |
+| `url_externa` | text | sí |  |  | Enlace, si el contenido no está en el bucket. |
+| `tipo_mime` | text | sí |  |  | Tipo del fichero, por ejemplo video/mp4. |
+| `tamano_bytes` | bigint | sí |  |  | Tamaño del fichero. |
+| `duracion_seg` | integer | sí |  |  | Duración del vídeo, en segundos. |
+| `fecha_subida` | timestamp with time zone | no | `now()` |  | Cuándo se subió el contenido. |
 
 **Reglas:**
 
@@ -147,9 +147,9 @@ Bloque de pasos que se reutiliza en varios perfiles.
 
 | Campo | Tipo | Nulo | Por defecto | Claves | Descripción |
 |---|---|---|---|---|---|
-| `id` | integer | no | `identidad` | PK |  |
-| `nombre` | text | no |  |  |  |
-| `descripcion` | text | sí |  |  |  |
+| `id` | integer | no | `identidad` | PK | Identificador de la fase. |
+| `nombre` | text | no |  |  | Nombre de la fase. |
+| `descripcion` | text | sí |  |  | Explicación de la fase para la clienta. |
 | `pais_id` | smallint | sí |  | FK → `pais` | País de la fase; vacío si es común a todos los países. |
 
 ### paso
@@ -158,12 +158,12 @@ Tarea concreta dentro de una fase.
 
 | Campo | Tipo | Nulo | Por defecto | Claves | Descripción |
 |---|---|---|---|---|---|
-| `id` | integer | no | `identidad` | PK |  |
-| `fase_id` | integer | no |  | FK → `fase` |  |
-| `orden` | smallint | no |  |  |  |
-| `nombre` | text | no |  |  |  |
+| `id` | integer | no | `identidad` | PK | Identificador del paso. |
+| `fase_id` | integer | no |  | FK → `fase` | Fase a la que pertenece el paso. |
+| `orden` | smallint | no |  |  | Posición del paso dentro de su fase. |
+| `nombre` | text | no |  |  | Nombre del paso que ve la clienta. |
 | `tipo` | text | no |  |  | ver: un contenido; subir: un documento; marcar: confirmar que está hecho. |
-| `contenido_id` | integer | sí |  | FK → `contenido` |  |
+| `contenido_id` | integer | sí |  | FK → `contenido` | Vídeo, documento o enlace que acompaña al paso. |
 | `hito_id` | smallint | sí |  | FK → `hito` | Hito del histórico al que corresponde; vacío si no tiene histórico. |
 | `depende_de` | text | no |  |  | De quién depende avanzar: la profe, el equipo o alguien externo. |
 | `bloqueante` | boolean | no | `false` |  | Si es true, no se puede avanzar hasta completarlo. |
@@ -183,12 +183,12 @@ Preguntas frecuentes.
 
 | Campo | Tipo | Nulo | Por defecto | Claves | Descripción |
 |---|---|---|---|---|---|
-| `id` | integer | no | `identidad` | PK |  |
+| `id` | integer | no | `identidad` | PK | Identificador de la pregunta. |
 | `paso_id` | integer | sí |  | FK → `paso` | Paso al que pertenece; vacío si es una pregunta general. |
-| `pregunta` | text | no |  |  |  |
-| `respuesta` | text | no |  |  |  |
-| `orden` | smallint | no | `1` |  |  |
-| `activa` | boolean | no | `true` |  |  |
+| `pregunta` | text | no |  |  | Pregunta frecuente. |
+| `respuesta` | text | no |  |  | Respuesta a la pregunta. |
+| `orden` | smallint | no | `1` |  | Posición de la pregunta en la lista. |
+| `activa` | boolean | no | `true` |  | Si se muestra a las clientas. |
 
 **Reglas:**
 
@@ -201,12 +201,12 @@ Recorrido completo según programa, país de origen y de destino.
 
 | Campo | Tipo | Nulo | Por defecto | Claves | Descripción |
 |---|---|---|---|---|---|
-| `id` | integer | no | `identidad` | PK |  |
-| `nombre` | text | no |  |  |  |
-| `descripcion` | text | sí |  |  |  |
-| `programa_id` | smallint | no |  | FK → `programa` |  |
-| `pais_origen_id` | smallint | no |  | FK → `pais` |  |
-| `pais_destino_id` | smallint | no |  | FK → `pais` |  |
+| `id` | integer | no | `identidad` | PK | Identificador del perfil. |
+| `nombre` | text | no |  |  | Nombre del perfil, por ejemplo Crèche · España → Irlanda. |
+| `descripcion` | text | sí |  |  | Explicación del perfil para el equipo. |
+| `programa_id` | smallint | no |  | FK → `programa` | Programa al que va dirigido. |
+| `pais_origen_id` | smallint | no |  | FK → `pais` | País de origen al que va dirigido. |
+| `pais_destino_id` | smallint | no |  | FK → `pais` | País de destino al que va dirigido. |
 | `activo` | boolean | no | `true` |  | Si es false, ya no se asigna, pero se conserva el historial. |
 
 ### perfil_fase
@@ -215,8 +215,8 @@ Fases que forman cada perfil.
 
 | Campo | Tipo | Nulo | Por defecto | Claves | Descripción |
 |---|---|---|---|---|---|
-| `perfil_id` | integer | no |  | FK → `perfil`, PK |  |
-| `fase_id` | integer | no |  | FK → `fase`, PK |  |
+| `perfil_id` | integer | no |  | FK → `perfil`, PK | Perfil que incluye la fase. |
+| `fase_id` | integer | no |  | FK → `fase`, PK | Fase incluida en el perfil. |
 | `orden` | smallint | no |  |  | Posición de la fase; las fases que van en paralelo comparten número. |
 
 **Reglas:**
@@ -233,10 +233,10 @@ Perfil asignado a cada clienta.
 
 | Campo | Tipo | Nulo | Por defecto | Claves | Descripción |
 |---|---|---|---|---|---|
-| `id` | integer | no | `identidad` | PK |  |
-| `cliente_id` | integer | no |  | FK → `cliente` |  |
-| `perfil_id` | integer | no |  | FK → `perfil` |  |
-| `fecha_inicio` | date | no | `CURRENT_DATE` |  |  |
+| `id` | integer | no | `identidad` | PK | Identificador de la asignación. |
+| `cliente_id` | integer | no |  | FK → `cliente` | Clienta a la que se asigna el perfil. |
+| `perfil_id` | integer | no |  | FK → `perfil` | Perfil (recorrido) que sigue la clienta. |
+| `fecha_inicio` | date | no | `CURRENT_DATE` |  | Día en que empieza el recorrido. |
 | `fecha_fin` | date | sí |  |  | Vacía mientras la asignación está activa. |
 
 **Reglas:**
@@ -250,11 +250,11 @@ Estado de cada paso del recorrido de una clienta.
 
 | Campo | Tipo | Nulo | Por defecto | Claves | Descripción |
 |---|---|---|---|---|---|
-| `id` | integer | no | `identidad` | PK |  |
-| `asignacion_id` | integer | no |  | FK → `asignacion` |  |
-| `paso_id` | integer | no |  | FK → `paso` |  |
-| `estado` | text | no | `'pendiente'::text` |  |  |
-| `fecha_inicio` | date | sí |  |  |  |
+| `id` | integer | no | `identidad` | PK | Identificador de la tarea. |
+| `asignacion_id` | integer | no |  | FK → `asignacion` | Asignación a la que pertenece la tarea. |
+| `paso_id` | integer | no |  | FK → `paso` | Paso de la plantilla que corresponde a esta tarea. |
+| `estado` | text | no | `'pendiente'::text` |  | Cómo va la tarea: pendiente, en_curso, hecha u omitida. |
+| `fecha_inicio` | date | sí |  |  | Día en que empezó la tarea. |
 | `fecha_fin` | date | sí |  |  | Fecha real en que terminó el paso. |
 | `fecha_registro` | timestamp with time zone | sí |  |  | Momento en que se marcó en la app; puede ser posterior a fecha_fin. |
 
@@ -272,18 +272,18 @@ Ficheros subidos por las clientas. Se borran en una baja (RGPD).
 
 | Campo | Tipo | Nulo | Por defecto | Claves | Descripción |
 |---|---|---|---|---|---|
-| `id` | integer | no | `identidad` | PK |  |
-| `cliente_id` | integer | no |  | FK → `cliente` |  |
+| `id` | integer | no | `identidad` | PK | Identificador del documento. |
+| `cliente_id` | integer | no |  | FK → `cliente` | Clienta que lo subió; se borra con ella. |
 | `tarea_cliente_id` | integer | sí |  | FK → `tarea_cliente` | Paso al que corresponde; vacío si no va ligado a ninguno. |
-| `ruta_bucket` | text | no |  |  |  |
-| `nombre_original` | text | no |  |  |  |
-| `tipo_mime` | text | no |  |  |  |
-| `tamano_bytes` | bigint | no |  |  |  |
-| `subido_en` | timestamp with time zone | no | `now()` |  |  |
-| `estado` | text | no | `'pendiente'::text` |  |  |
-| `comentario_revision` | text | sí |  |  |  |
-| `revisado_por` | integer | sí |  | FK → `usuario` |  |
-| `revisado_en` | timestamp with time zone | sí |  |  |  |
+| `ruta_bucket` | text | no |  |  | Ruta del fichero en el bucket de GCP. |
+| `nombre_original` | text | no |  |  | Nombre del fichero tal como lo subió la clienta. |
+| `tipo_mime` | text | no |  |  | Tipo del fichero, por ejemplo application/pdf. |
+| `tamano_bytes` | bigint | no |  |  | Tamaño del fichero. |
+| `subido_en` | timestamp with time zone | no | `now()` |  | Cuándo se subió. |
+| `estado` | text | no | `'pendiente'::text` |  | Revisión: pendiente, aceptado o rechazado. |
+| `comentario_revision` | text | sí |  |  | Comentario del equipo al revisarlo, por ejemplo por qué se rechaza. |
+| `revisado_por` | integer | sí |  | FK → `usuario` | Persona del equipo que lo revisó; se conserva aunque deje el equipo. |
+| `revisado_en` | timestamp with time zone | sí |  |  | Cuándo se revisó. |
 
 **Reglas:**
 
@@ -301,11 +301,11 @@ Histórico de hitos de profes pasadas, con la estructura del CSV de la empresa.
 
 | Campo | Tipo | Nulo | Por defecto | Claves | Descripción |
 |---|---|---|---|---|---|
-| `id` | integer | no | `identidad` | PK |  |
+| `id` | integer | no | `identidad` | PK | Identificador de la fila. |
 | `profe` | text | no |  |  | Código anónimo de la profe, sin nombre. |
 | `programa` | text | no |  |  | Programa tal como viene en el CSV; primaria y secundaria van juntas. |
-| `hito_id` | smallint | no |  | FK → `hito` |  |
-| `fecha` | date | no |  |  |  |
+| `hito_id` | smallint | no |  | FK → `hito` | Hito que alcanzó la profe. |
+| `fecha` | date | no |  |  | Día en que alcanzó el hito (desplazado en el CSV real). |
 | `fiabilidad` | text | no |  |  | Fiabilidad de la fecha; las de fiabilidad baja no cuentan en los plazos. |
 | `tiempo_desde_que_empezo` | text | no |  |  | Tiempo que se ha podido observar a la profe; sirve para no confundir a quien empezó hace poco con quien se ha atascado. |
 
@@ -322,11 +322,11 @@ Días que se suelen tardar entre dos hitos, por programa. Se recalcula con recal
 
 | Campo | Tipo | Nulo | Por defecto | Claves | Descripción |
 |---|---|---|---|---|---|
-| `programa_id` | smallint | no |  | FK → `programa`, PK |  |
-| `hito_desde_id` | smallint | no |  | FK → `hito`, PK |  |
-| `hito_hasta_id` | smallint | no |  | FK → `hito`, PK |  |
-| `dias_p25` | numeric(6,1) | no |  |  |  |
-| `dias_mediana` | numeric(6,1) | no |  |  |  |
+| `programa_id` | smallint | no |  | FK → `programa`, PK | Programa al que se aplican los plazos. |
+| `hito_desde_id` | smallint | no |  | FK → `hito`, PK | Hito donde empieza el tramo. |
+| `hito_hasta_id` | smallint | no |  | FK → `hito`, PK | Hito donde acaba el tramo. |
+| `dias_p25` | numeric(6,1) | no |  |  | El 25 % de las profes tardó como mucho estos días. |
+| `dias_mediana` | numeric(6,1) | no |  |  | Lo que tardó la profe típica (la mitad tardó menos). |
 | `dias_p75` | numeric(6,1) | no |  |  | Por encima, aviso naranja. |
 | `dias_p90` | numeric(6,1) | no |  |  | Por encima, aviso rojo. |
 | `muestras` | integer | no |  |  | Número de profes con las que se ha calculado el tramo. |

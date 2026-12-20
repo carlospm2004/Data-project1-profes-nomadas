@@ -69,3 +69,25 @@ CREATE TABLE documento (
 
 COMMENT ON TABLE  documento                  IS 'Ficheros subidos por las clientas. Se borran en una baja (RGPD).';
 COMMENT ON COLUMN documento.tarea_cliente_id IS 'Paso al que corresponde; vacío si no va ligado a ninguno.';
+
+-- Resto de columnas, para el diccionario de datos (docs/modelo-de-datos/).
+COMMENT ON COLUMN asignacion.id                 IS 'Identificador de la asignación.';
+COMMENT ON COLUMN asignacion.cliente_id         IS 'Clienta a la que se asigna el perfil.';
+COMMENT ON COLUMN asignacion.perfil_id          IS 'Perfil (recorrido) que sigue la clienta.';
+COMMENT ON COLUMN asignacion.fecha_inicio       IS 'Día en que empieza el recorrido.';
+COMMENT ON COLUMN tarea_cliente.id              IS 'Identificador de la tarea.';
+COMMENT ON COLUMN tarea_cliente.asignacion_id   IS 'Asignación a la que pertenece la tarea.';
+COMMENT ON COLUMN tarea_cliente.paso_id         IS 'Paso de la plantilla que corresponde a esta tarea.';
+COMMENT ON COLUMN tarea_cliente.estado          IS 'Cómo va la tarea: pendiente, en_curso, hecha u omitida.';
+COMMENT ON COLUMN tarea_cliente.fecha_inicio    IS 'Día en que empezó la tarea.';
+COMMENT ON COLUMN documento.id                  IS 'Identificador del documento.';
+COMMENT ON COLUMN documento.cliente_id          IS 'Clienta que lo subió; se borra con ella.';
+COMMENT ON COLUMN documento.ruta_bucket         IS 'Ruta del fichero en el bucket de GCP.';
+COMMENT ON COLUMN documento.nombre_original     IS 'Nombre del fichero tal como lo subió la clienta.';
+COMMENT ON COLUMN documento.tipo_mime           IS 'Tipo del fichero, por ejemplo application/pdf.';
+COMMENT ON COLUMN documento.tamano_bytes        IS 'Tamaño del fichero.';
+COMMENT ON COLUMN documento.subido_en           IS 'Cuándo se subió.';
+COMMENT ON COLUMN documento.estado              IS 'Revisión: pendiente, aceptado o rechazado.';
+COMMENT ON COLUMN documento.comentario_revision IS 'Comentario del equipo al revisarlo, por ejemplo por qué se rechaza.';
+COMMENT ON COLUMN documento.revisado_por        IS 'Persona del equipo que lo revisó; se conserva aunque deje el equipo.';
+COMMENT ON COLUMN documento.revisado_en         IS 'Cuándo se revisó.';

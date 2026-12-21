@@ -231,3 +231,47 @@ def test_paso_que_no_existe(cliente):
 def test_hitos_para_elegir(cliente):
     hitos = cliente.get("/api/hitos").json()
     assert hitos and {"id", "nombre", "pais"} <= set(hitos[0])
+
+
+# --- País de una fase que ya está en perfiles ---
+
+
+def test_no_se_cambia_a_otro_pais_una_fase_de_un_perfil(cliente):
+    # "Búsqueda en crèches" es de Irlanda y la lleva un perfil a Irlanda.
+    fase_id = una_de_los_datos(
+        "SELECT pf.fase_id FROM perfil_fase pf JOIN fase ON fase.id = pf.fase_id"
+        " WHERE fase.pais_id = 1 LIMIT 1"
+    )
+    r = cliente.patch(f"/api/fases/{fase_id}", json={"pais_id": 2})
+    assert r.status_code == 422
+    assert "perfil" in r.json()["detail"]
+    assert cliente.get(f"/api/fases/{fase_id}").json()["pais_id"] == 1
+
+
+def test_una_fase_de_un_perfil_si_puede_pasar_a_comun(cliente):
+    fase = crear_fase(cliente, pais_id=1)
+    perfil = cliente.post(
+        "/api/perfiles",
+        json={
+            "nombre": PREFIJO + "Perfil",
+            "programa_id": 1,
+            "pais_origen_id": 3,
+            "pais_destino_id": 1,
+            "fases": [{"fase_id": fase["id"], "orden": 1}],
+        },
+    ).json()
+    r = cliente.patch(f"/api/fases/{fase['id']}", json={"pais_id": None})
+    assert r.status_code == 200
+    # Y de común puede volver al país de destino del perfil, pero no a otro.
+    assert (
+        cliente.patch(f"/api/fases/{fase['id']}", json={"pais_id": 1}).status_code
+        == 200
+    )
+    assert (
+        cliente.patch(f"/api/fases/{fase['id']}", json={"pais_id": 2}).status_code
+        == 422
+    )
+    assert (
+        cliente.get(f"/api/perfiles/{perfil['id']}").json()["fases"][0]["pais"]
+        == "Irlanda"
+    )

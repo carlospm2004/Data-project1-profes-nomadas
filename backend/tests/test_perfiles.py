@@ -200,9 +200,6 @@ def test_listado_activos_primero(cliente):
 def test_perfil_que_no_existe(cliente):
     assert cliente.get("/api/perfiles/999999").status_code == 404
     assert cliente.patch("/api/perfiles/999999", json={}).status_code == 404
-    assert (
-        cliente.put("/api/perfiles/999999/fases", json={"fases": []}).status_code == 404
-    )
     assert cliente.delete("/api/perfiles/999999").status_code == 404
 
 

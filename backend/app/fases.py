@@ -288,9 +288,25 @@ def crear_fase(datos: FaseNueva, conexion: Conexion) -> Fase:
 @router.patch("/api/fases/{fase_id}")
 def editar_fase(fase_id: int, datos: FaseCambios, conexion: Conexion) -> Fase:
     buscar_fase(conexion, fase_id)
-    actualizar(
-        conexion, "fase", fase_id, cambios(datos, ["nombre", "descripcion", "pais_id"])
-    )
+    valores = cambios(datos, ["nombre", "descripcion", "pais_id"])
+    if valores.get("pais_id") is not None:
+        # La misma regla que en los perfiles: una fase de país solo puede ir
+        # en perfiles a ese país. Pasarla a común (sin país) siempre vale.
+        otros_destinos = conexion.execute(
+            """SELECT perfil.nombre FROM perfil_fase
+               JOIN perfil ON perfil.id = perfil_fase.perfil_id
+               WHERE perfil_fase.fase_id = %s AND perfil.pais_destino_id <> %s
+               ORDER BY perfil.nombre""",
+            (fase_id, valores["pais_id"]),
+        ).fetchall()
+        if otros_destinos:
+            raise error(
+                status.HTTP_422_UNPROCESSABLE_CONTENT,
+                "No se puede cambiar el país: la usan perfiles a otro destino ("
+                + ", ".join(f["nombre"] for f in otros_destinos)
+                + "). Quítala de ellos o déjala común.",
+            )
+    actualizar(conexion, "fase", fase_id, valores)
     return ver_fase(fase_id, conexion)
 
 

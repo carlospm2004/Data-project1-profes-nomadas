@@ -23,10 +23,14 @@ En desarrollo, Vite envía al backend todo lo que empieza por `/api` (lo configu
 src/
 ├── main.tsx       Arranque: activa el router y pinta App
 ├── App.tsx        Menú y lista de rutas (qué pantalla va con cada dirección)
-├── App.css        Estilos del menú y de las tablas
+├── App.css        Estilos del menú, las tablas y los formularios
 ├── index.css      Estilos generales
+├── api/           Llamadas a la API, por tema (contenidos.ts)
+├── componentes/   Piezas que usan varias pantallas (UsosContenido.tsx)
 └── paginas/       Una pantalla por archivo
     ├── Inicio.tsx
+    ├── Contenidos.tsx            Listado de contenidos
+    ├── ContenidoFormulario.tsx   Alta y edición de un contenido
     ├── Paises.tsx
     └── NoEncontrada.tsx
 ```

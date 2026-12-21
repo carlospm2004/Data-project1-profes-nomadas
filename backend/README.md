@@ -27,15 +27,32 @@ Si el contenedor `api` de Docker está encendido, ocupa el puerto 8000: apágalo
 |---|---|
 | `GET /api/health` | `{"status": "ok"}` si la API está encendida |
 | `GET /api/paises` | Los países de la tabla `pais` |
+| `GET /api/contenidos?tipo=` | Los contenidos (vídeos, documentos y enlaces), con en cuántos pasos se usa cada uno |
+| `GET /api/contenidos/{id}` | Un contenido |
+| `POST /api/contenidos` | Alta de un contenido (formulario: un enlace lleva `url_externa`; un vídeo o un documento, su `fichero`) |
+| `PATCH /api/contenidos/{id}` | Cambiar el título, la URL o el fichero |
+| `DELETE /api/contenidos/{id}` | Borrarlo con su fichero; `409` si lo usa algún paso |
+| `GET /api/contenidos/{id}/pasos` | Dónde se usa, agrupado por fase |
+| `GET /api/contenidos/{id}/fichero` | El fichero, para verlo en el navegador |
 
 La documentación completa se genera sola en http://localhost:8000/docs.
+
+## Ficheros de los contenidos
+
+- **Dónde se guardan:** en la carpeta de `ALMACENAMIENTO_DIR` (en Docker, el volumen `ficheros`). En la base de datos solo va su clave (`contenido.ruta_bucket`), que será la ruta en el bucket de Cloud Storage; cuando llegue, solo cambia `almacenamiento.py`.
+- **Formatos:** vídeos en MP4 (su duración se lee del fichero) y documentos en PDF, Word, PNG o JPG.
+- **Tamaño máximo:** 32 MB, que es lo máximo que acepta Cloud Run por petición. Se cambia con `MAXIMO_SUBIDA_MB`, y entonces hay que cambiar también `client_max_body_size` en [`frontend/nginx.conf`](../frontend/nginx.conf). Los vídeos más grandes tendrán que subirse directamente al bucket con una URL firmada.
+- **Pendiente:** las rutas no comprueban todavía quién llama; llegará con el login (Identity Platform).
 
 ## Estructura
 
 ```text
 app/
-├── main.py   La aplicación y sus endpoints
-└── db.py     Conexión con la base de datos
+├── main.py             La aplicación y sus endpoints sencillos
+├── contenidos.py       API de contenidos (un router aparte)
+├── almacenamiento.py   Guardar, abrir y borrar ficheros
+└── db.py               Conexión con la base de datos
+tests/                  Tests de la API con pytest
 ```
 
 `db.py` lee los datos de conexión de variables de entorno (`POSTGRES_HOST`, `POSTGRES_PORT`, `POSTGRES_DB`, `POSTGRES_USER` y `POSTGRES_PASSWORD`). Nunca se escriben en el código.
@@ -54,6 +71,18 @@ def listar_paises(conexion: Conexion) -> list[Pais]:
 
 - `conexion: Conexion` abre una conexión y la cierra al terminar.
 - `list[Pais]` es la forma de la respuesta: FastAPI la comprueba y la enseña en `/docs`.
+
+## Tests
+
+Se ejecutan contra la base de datos local, con sus datos de prueba. Lo que crean lleva `[test]` en el título y se borra al acabar; los ficheros van a una carpeta temporal.
+
+```powershell
+docker compose up -d --wait db                          # desde la raíz
+.\.venv\Scripts\python -m pip install -r requirements.txt -r requirements-dev.txt
+.\.venv\Scripts\python -m pytest tests
+```
+
+`requirements-dev.txt` tiene lo que solo hace falta para los tests. El CI los ejecuta igual, con la base de datos levantada.
 
 ## Comprobaciones del CI
 

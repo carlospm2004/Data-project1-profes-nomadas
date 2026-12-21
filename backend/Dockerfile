@@ -10,7 +10,9 @@ RUN pip install --no-cache-dir -r requirements.txt
 COPY app ./app
 
 # No ejecutar como administrador dentro del contenedor
-RUN useradd --uid 10001 --create-home appuser
+# La carpeta de ficheros es suya, para que el volumen se cree con permisos de escritura
+RUN useradd --uid 10001 --create-home appuser \
+    && mkdir /app/ficheros && chown appuser /app/ficheros
 USER 10001
 
 EXPOSE 8000

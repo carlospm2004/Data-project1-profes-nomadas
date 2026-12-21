@@ -1,0 +1,27 @@
+.estado-tarea {
+  white-space: nowrap;
+}
+
+.estado-tarea:not(.omitida)::before {
+  content: '';
+  display: inline-block;
+  width: 12px;
+  height: 12px;
+  margin-right: 8px;
+  border: 2px solid var(--pn-gris);
+  border-radius: 4px;
+  vertical-align: middle;
+}
+
+.estado-tarea.en_curso::before {
+  border-color: var(--pn-rojo-oscuro);
+}
+
+.estado-tarea.hecha::before {
+  background: var(--pn-verde-oscuro);
+  border-color: var(--pn-verde-oscuro);
+}
+
+.tabla .omitida {
+  color: var(--pn-gris);
+}

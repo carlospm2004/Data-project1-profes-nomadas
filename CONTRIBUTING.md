@@ -27,7 +27,7 @@ Cada job detecta primero si existe el código que tiene que revisar. Si no exist
 | `ficheros` | Que no hay ficheros `.csv`, `.xlsx` ni `.env` (salvo `.env.example`) en ningún commit del historial | Siempre |
 | `format` | Linter y formato de Python con ruff | Si hay ficheros `.py` en `backend/` o `data/` |
 | `security` | Vulnerabilidades en dependencias (pip-audit y `npm audit`, solo altas y críticas) | Si hay `requirements.txt` en `backend/` o `data/`, o `frontend/package-lock.json` |
-| `tests` | Tests de Python con pytest | Si existe `backend/tests/` o `data/tests/` |
+| `tests` | Tests de Python con pytest, con la base de datos de `docker-compose.yml` levantada; instala `requirements.txt` y, si existe, `requirements-dev.txt` | Si existe `backend/tests/` o `data/tests/` |
 | `frontend` | ESLint, tipos con `tsc`, tests con Vitest y build con Vite | Si existe `frontend/package.json` |
 | `docker` | Dockerfiles con hadolint y que las imágenes se construyen (no se publican) | Si existe `backend/Dockerfile` o `frontend/Dockerfile` |
 | `integration` | Levanta `docker compose`; comprueba que la base de datos tiene tablas y que la API responde en `/api/health` | Si existe `docker-compose.yml` (cada prueba, si existe su servicio `db` o `api`) |
@@ -59,7 +59,8 @@ Versiones que usa el CI: Python 3.12, Node.js 22 y Terraform 1.17.
 pipx run --spec "ruff==0.8.4" ruff check backend data
 pipx run --spec "ruff==0.8.4" ruff format --check backend data   # sin --check, corrige el formato
 pipx run --spec "pip-audit==2.7.3" pip-audit -r backend/requirements.txt
-cd backend && python -m pytest tests
+docker compose up -d --wait db          # los tests usan la base de datos local (.env)
+cd backend && pip install -r requirements.txt -r requirements-dev.txt && python -m pytest tests
 ```
 
 ### Frontend

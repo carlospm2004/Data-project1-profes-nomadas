@@ -235,6 +235,16 @@ jobs:
         uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
         with:
           python-version: ${{ env.PYTHON_VERSION }}
+      # Los tests de la API se ejecutan contra la base de datos de verdad, con
+      # los mismos scripts de data/db/init/ que en local. Las variables de
+      # conexión salen de .env.example (sin valores reales).
+      - name: Levantar la base de datos
+        if: steps.detectar.outputs.tests == 'true' && hashFiles('docker-compose.yml') != ''
+        run: |
+          cp .env.example .env
+          docker compose up -d --wait db
+          grep -E '^POSTGRES_' .env >> "$GITHUB_ENV"
+          echo "POSTGRES_HOST=localhost" >> "$GITHUB_ENV"
       # Cada área tiene su propio entorno virtual con sus dependencias.
       - name: Ejecutar tests (pytest)
         if: steps.detectar.outputs.tests == 'true'
@@ -244,9 +254,11 @@ jobs:
               echo "Tests de ${area}"
               python -m venv "${RUNNER_TEMP}/venv-${area}"
               "${RUNNER_TEMP}/venv-${area}/bin/pip" install --quiet "pytest==${PYTEST_VERSION}"
-              if [ -f "${area}/requirements.txt" ]; then
-                "${RUNNER_TEMP}/venv-${area}/bin/pip" install --quiet -r "${area}/requirements.txt"
-              fi
+              for fichero in requirements.txt requirements-dev.txt; do
+                if [ -f "${area}/${fichero}" ]; then
+                  "${RUNNER_TEMP}/venv-${area}/bin/pip" install --quiet -r "${area}/${fichero}"
+                fi
+              done
               (cd "$area" && "${RUNNER_TEMP}/venv-${area}/bin/python" -m pytest tests)
             fi
           done

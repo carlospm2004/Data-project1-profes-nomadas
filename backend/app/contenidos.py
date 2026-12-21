@@ -43,6 +43,9 @@ FORMATOS: dict[str, dict[str, str]] = {
     },
 }
 
+# Cómo se nombra cada tipo en los mensajes de error.
+NOMBRE = {"video": "vídeo", "documento": "documento", "enlace": "enlace"}
+
 COLUMNAS = """
     id, tipo, titulo, url_externa, tipo_mime, tamano_bytes, duracion_seg, fecha_subida,
     ruta_bucket IS NOT NULL AS tiene_fichero
@@ -98,7 +101,7 @@ def guardar_fichero(tipo: str, fichero: UploadFile) -> dict:
         permitidos = ", ".join(formatos.values())
         raise error(
             status.HTTP_415_UNSUPPORTED_MEDIA_TYPE,
-            f"Formato no permitido para un {tipo}. Formatos válidos: {permitidos}.",
+            f"Formato no permitido para un {NOMBRE[tipo]}. Formatos válidos: {permitidos}.",
         )
     maximo = maximo_bytes()
     try:
@@ -180,7 +183,7 @@ def crear_contenido(
         if fichero is None or url_externa:
             raise error(
                 status.HTTP_422_UNPROCESSABLE_CONTENT,
-                f"Un {tipo} lleva un fichero y ninguna URL.",
+                f"Un {NOMBRE[tipo]} lleva un fichero y ninguna URL.",
             )
         campos = guardar_fichero(tipo, fichero)
 

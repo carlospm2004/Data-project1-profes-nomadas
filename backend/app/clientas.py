@@ -1,6 +1,7 @@
 """Listado de clientas y asignación de recorridos."""
 
-from typing import Annotated
+from datetime import date
+from typing import Annotated, Literal
 
 import psycopg
 from fastapi import APIRouter, Depends, HTTPException, status
@@ -121,3 +122,73 @@ def perfiles_disponibles(cliente_id: int, conexion: Conexion) -> list[PerfilDisp
         """,
         (cliente_id,),
     ).fetchall()
+
+
+class Tarea(BaseModel):
+    id: int
+    nombre: str
+    estado: Literal["pendiente", "en_curso", "hecha", "omitida"]
+    fecha_inicio: date | None
+    fecha_fin: date | None
+    dias_en_curso: int | None
+
+
+class FaseRecorrido(BaseModel):
+    id: int
+    nombre: str
+    tareas: list[Tarea]
+
+
+class Recorrido(BaseModel):
+    nombre: str | None
+    apellidos: str | None
+    perfil: str | None
+    fecha_inicio: date | None
+    fecha_fin: date | None
+    fases: list[FaseRecorrido]
+
+
+@router.get("/api/clientas/{cliente_id}/recorrido")
+def ver_recorrido(cliente_id: int, conexion: Conexion) -> Recorrido:
+    ficha = conexion.execute(
+        """
+        SELECT cc.nombre, cc.apellidos, pf.nombre AS perfil, a.fecha_inicio,
+               a.fecha_fin, a.id AS asignacion_id, a.perfil_id
+        FROM cliente c
+        LEFT JOIN cliente_contacto cc ON cc.cliente_id = c.id
+        LEFT JOIN asignacion a ON a.cliente_id = c.id
+        LEFT JOIN perfil pf ON pf.id = a.perfil_id
+        WHERE c.id = %s
+        ORDER BY a.fecha_fin DESC NULLS FIRST, a.id DESC
+        LIMIT 1
+        """,
+        (cliente_id,),
+    ).fetchone()
+    if not ficha:
+        raise HTTPException(404, "No se encontró la clienta.")
+
+    # Las tareas asignadas se conservan aunque el perfil cambie de fases.
+    filas = conexion.execute(
+        """
+        SELECT f.id AS fase_id, f.nombre AS fase, t.id, p.nombre, t.estado,
+               t.fecha_inicio, t.fecha_fin,
+               CASE WHEN t.estado = 'en_curso' AND t.fecha_inicio IS NOT NULL
+                    THEN coalesce(%s::date, current_date) - t.fecha_inicio
+               END AS dias_en_curso
+        FROM tarea_cliente t
+        JOIN paso p ON p.id = t.paso_id
+        JOIN fase f ON f.id = p.fase_id
+        LEFT JOIN perfil_fase pf ON pf.fase_id = f.id AND pf.perfil_id = %s
+        WHERE t.asignacion_id = %s
+        ORDER BY pf.orden, f.id, p.orden
+        """,
+        (ficha["fecha_fin"], ficha["perfil_id"], ficha["asignacion_id"]),
+    ).fetchall()
+    fases: list[FaseRecorrido] = []
+    for fila in filas:
+        if not fases or fases[-1].id != fila["fase_id"]:
+            fases.append(
+                FaseRecorrido(id=fila["fase_id"], nombre=fila["fase"], tareas=[])
+            )
+        fases[-1].tareas.append(Tarea(**fila))
+    return Recorrido(**ficha, fases=fases)

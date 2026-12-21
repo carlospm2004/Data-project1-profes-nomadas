@@ -15,6 +15,8 @@ import Paises from './paginas/Paises.tsx'
 import PerfilFormulario from './paginas/PerfilFormulario.tsx'
 import Perfiles from './paginas/Perfiles.tsx'
 
+import RecorridoClienta from './paginas/RecorridoClienta.tsx'
+
 function App() {
   // En el móvil el menú se abre con un botón y se cierra al cambiar de página.
   const { pathname } = useLocation()
@@ -66,6 +68,7 @@ function App() {
       <main className="contenido">
         <Routes>
           <Route path="/" element={<Inicio />} />
+          <Route path="/clientas/:id/recorrido" element={<RecorridoClienta />} />
           <Route path="/clientas" element={<Clientas />} />
           <Route path="/contenidos" element={<Contenidos />} />
           <Route path="/contenidos/nuevo" element={<ContenidoFormulario />} />

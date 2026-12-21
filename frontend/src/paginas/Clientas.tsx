@@ -1,3 +1,4 @@
+import { Link } from 'react-router'
 import { useEffect, useState } from 'react'
 import { type Clienta, listarClientas } from '../api/clientas.ts'
 
@@ -83,6 +84,7 @@ function Clientas() {
                   <th scope="col">Programa</th>
                   <th scope="col">Destino</th>
                   <th scope="col">Perfil activo</th>
+                  <th scope="col">Seguimiento</th>
                 </tr>
               </thead>
               <tbody>
@@ -101,6 +103,9 @@ function Clientas() {
                             Asignar perfil
                           </button>
                         )}
+                      </td>
+                      <td>
+                        <Link to={`/clientas/${c.id}/recorrido`}>Ver recorrido →</Link>
                       </td>
                     </tr>
                   )

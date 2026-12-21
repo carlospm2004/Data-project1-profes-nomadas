@@ -30,6 +30,7 @@ src/
 ├── componentes/   Piezas que usan varias pantallas (UsosContenido.tsx, IconoTipo.tsx, PasoFormulario.tsx)
 └── paginas/       Una pantalla por archivo
     ├── Inicio.tsx                Resumen con los números principales (con Inicio.css)
+    ├── RecorridoClienta.tsx      Avance por fase, estados y fechas de las tareas
     ├── Clientas.tsx              Listado y asignación de perfiles con AsignarPerfil.tsx
     ├── Contenidos.tsx            Listado de contenidos
     ├── ContenidoFormulario.tsx   Alta y edición de un contenido

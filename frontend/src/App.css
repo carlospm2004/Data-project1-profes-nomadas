@@ -55,6 +55,102 @@
   text-align: left;
 }
 
+/* Las URL largas se parten para no ensanchar la tabla */
+.tabla .detalle {
+  overflow-wrap: anywhere;
+}
+
 .tabla th {
   background: #f4eef4;
+}
+
+/* Título de página con un botón a la derecha */
+.titulo-con-accion {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.boton {
+  display: inline-block;
+  padding: 8px 16px;
+  border: none;
+  border-radius: 8px;
+  background: #b3262b;
+  color: #fff;
+  font: inherit;
+  font-weight: 600;
+  text-decoration: none;
+  cursor: pointer;
+}
+
+.boton:disabled {
+  opacity: 0.6;
+  cursor: wait;
+}
+
+/* Botón que se ve como un enlace (para acciones dentro de una tabla) */
+.boton-enlace {
+  padding: 0;
+  border: none;
+  background: none;
+  color: #b3262b;
+  font: inherit;
+  text-decoration: underline;
+  cursor: pointer;
+}
+
+/* Enlaces y botones de una fila, sin partirse en dos líneas */
+.acciones {
+  white-space: nowrap;
+}
+
+.acciones > * + * {
+  margin-left: 16px;
+}
+
+.filtro {
+  display: inline-block;
+  margin-bottom: 16px;
+}
+
+.alerta {
+  padding: 10px 14px;
+  border: 1px solid #e8b4b6;
+  border-radius: 8px;
+  background: #fbeaea;
+}
+
+.formulario {
+  display: grid;
+  gap: 16px;
+  max-width: 560px;
+}
+
+.formulario label {
+  display: grid;
+  gap: 6px;
+  font-weight: 600;
+}
+
+.formulario input,
+.formulario select {
+  padding: 8px 10px;
+  border: 1px solid #d6cdc1;
+  border-radius: 8px;
+  font: inherit;
+  font-weight: 400;
+}
+
+.formulario small {
+  color: #6b625a;
+  font-weight: 400;
+}
+
+.botones {
+  display: flex;
+  align-items: center;
+  gap: 16px;
 }

@@ -1,4 +1,6 @@
 fastapi==0.168.3
+mutagen==1.48.1
 psycopg[binary]==3.3.10
 python-dotenv==1.2.4
+python-multipart==0.0.37
 uvicorn==0.58.0

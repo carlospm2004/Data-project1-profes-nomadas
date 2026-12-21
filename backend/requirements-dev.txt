@@ -1,0 +1,2 @@
+# Solo para los tests (el CI las instala junto a requirements.txt)
+httpx2==2.18.1

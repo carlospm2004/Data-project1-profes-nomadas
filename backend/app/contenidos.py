@@ -48,7 +48,8 @@ NOMBRE = {"video": "vídeo", "documento": "documento", "enlace": "enlace"}
 
 COLUMNAS = """
     id, tipo, titulo, url_externa, tipo_mime, tamano_bytes, duracion_seg, fecha_subida,
-    ruta_bucket IS NOT NULL AS tiene_fichero
+    ruta_bucket IS NOT NULL AS tiene_fichero,
+    (SELECT count(*) FROM paso WHERE paso.contenido_id = contenido.id) AS pasos
 """
 
 
@@ -62,6 +63,23 @@ class Contenido(BaseModel):
     duracion_seg: int | None
     fecha_subida: datetime
     tiene_fichero: bool
+    pasos: int  # en cuántos pasos se usa
+
+
+class PasoQueLoUsa(BaseModel):
+    id: int
+    nombre: str
+    orden: int
+
+
+class FaseQueLoUsa(BaseModel):
+    """Una fase con los pasos que usan el contenido y los perfiles que llevan la fase."""
+
+    id: int
+    nombre: str
+    pais: str | None  # vacía si la fase es común a todos los países
+    perfiles: list[str]
+    pasos: list[PasoQueLoUsa]
 
 
 def maximo_bytes() -> int:
@@ -247,20 +265,47 @@ def editar_contenido(
     return nuevo
 
 
-@router.delete("/{contenido_id}", status_code=status.HTTP_204_NO_CONTENT)
-def borrar_contenido(contenido_id: int, conexion: Conexion) -> None:
-    """No se puede borrar un contenido que usa algún paso: 409 con sus nombres."""
-    actual = buscar(conexion, contenido_id)
-    pasos = conexion.execute(
-        "SELECT p.nombre, f.nombre AS fase FROM paso AS p JOIN fase AS f ON f.id = p.fase_id"
-        " WHERE p.contenido_id = %s ORDER BY f.nombre, p.orden",
+@router.get("/{contenido_id}/pasos")
+def pasos_que_lo_usan(contenido_id: int, conexion: Conexion) -> list[FaseQueLoUsa]:
+    """Dónde se usa el contenido, agrupado por fase, para que se lea bien
+    aunque sean muchos pasos."""
+    buscar(conexion, contenido_id)
+    return conexion.execute(
+        """
+        SELECT
+            f.id,
+            f.nombre,
+            pa.nombre AS pais,
+            coalesce((
+                SELECT array_agg(pe.nombre ORDER BY pe.nombre)
+                FROM perfil_fase AS pf JOIN perfil AS pe ON pe.id = pf.perfil_id
+                WHERE pf.fase_id = f.id
+            ), '{}') AS perfiles,
+            json_agg(
+                json_build_object('id', p.id, 'nombre', p.nombre, 'orden', p.orden)
+                ORDER BY p.orden
+            ) AS pasos
+        FROM paso AS p
+        JOIN fase AS f ON f.id = p.fase_id
+        LEFT JOIN pais AS pa ON pa.id = f.pais_id
+        WHERE p.contenido_id = %s
+        GROUP BY f.id, pa.nombre
+        ORDER BY f.nombre
+        """,
         (contenido_id,),
     ).fetchall()
-    if pasos:
-        lista = "; ".join(f"{p['nombre']} ({p['fase']})" for p in pasos)
+
+
+@router.delete("/{contenido_id}", status_code=status.HTTP_204_NO_CONTENT)
+def borrar_contenido(contenido_id: int, conexion: Conexion) -> None:
+    """No se puede borrar un contenido que usa algún paso: 409. Cuáles son,
+    en GET /api/contenidos/{id}/pasos."""
+    actual = buscar(conexion, contenido_id)
+    if actual["pasos"]:
+        en = "1 paso" if actual["pasos"] == 1 else f"{actual['pasos']} pasos"
         raise error(
             status.HTTP_409_CONFLICT,
-            f"No se puede borrar: lo usan estos pasos: {lista}. Quítalo de ellos antes.",
+            f"No se puede borrar: se usa en {en}. Quítalo de ellos antes.",
         )
     conexion.execute("DELETE FROM contenido WHERE id = %s", (contenido_id,))
     conexion.commit()

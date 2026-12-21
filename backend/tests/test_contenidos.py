@@ -220,20 +220,52 @@ def test_borrar_borra_el_fichero(cliente, tmp_path):
     assert not any(tmp_path.rglob("*.pdf"))
 
 
+def usar_en_pasos(contenido_id: int, cuantos: int) -> list[str]:
+    """Pone el contenido en los primeros pasos que no tienen ninguno."""
+    with conectar() as conexion:
+        filas = conexion.execute(
+            "UPDATE paso SET contenido_id = %s WHERE id IN"
+            " (SELECT id FROM paso WHERE contenido_id IS NULL ORDER BY id LIMIT %s)"
+            " RETURNING nombre",
+            (contenido_id, cuantos),
+        ).fetchall()
+    return [f[0] for f in filas]
+
+
 def test_no_se_borra_si_lo_usa_un_paso(cliente):
     contenido = crear_documento(cliente).json()
-    with conectar() as conexion:
-        paso = conexion.execute(
-            "UPDATE paso SET contenido_id = %s"
-            " WHERE id = (SELECT min(id) FROM paso WHERE contenido_id IS NULL)"
-            " RETURNING nombre",
-            (contenido["id"],),
-        ).fetchone()
+    usar_en_pasos(contenido["id"], 1)
 
     r = cliente.delete(f"/api/contenidos/{contenido['id']}")
     assert r.status_code == 409
-    assert paso[0] in r.json()["detail"]
+    assert "1 paso" in r.json()["detail"]
     assert cliente.get(f"/api/contenidos/{contenido['id']}").status_code == 200
+
+
+def test_pasos_que_lo_usan_agrupados_por_fase(cliente):
+    contenido = crear_documento(cliente).json()
+    assert cliente.get(f"/api/contenidos/{contenido['id']}/pasos").json() == []
+
+    nombres = usar_en_pasos(contenido["id"], 12)
+    assert cliente.get(f"/api/contenidos/{contenido['id']}").json()["pasos"] == 12
+
+    fases = cliente.get(f"/api/contenidos/{contenido['id']}/pasos").json()
+    pasos = [p["nombre"] for f in fases for p in f["pasos"]]
+    assert sorted(pasos) == sorted(nombres)
+    assert len(fases) < 12  # varios pasos de la misma fase van juntos
+    assert all(
+        f["perfiles"] for f in fases
+    )  # las fases de prueba están en algún perfil
+    for fase in fases:
+        ordenes = [p["orden"] for p in fase["pasos"]]
+        assert ordenes == sorted(ordenes)
+
+
+def test_el_listado_dice_en_cuantos_pasos_se_usa(cliente):
+    contenidos = {c["titulo"]: c for c in cliente.get("/api/contenidos").json()}
+    # En los datos de prueba, el vídeo de bienvenida está en un paso.
+    assert contenidos["Cómo funciona el acompañamiento"]["pasos"] == 1
+    assert contenidos["Web del Teaching Council"]["pasos"] >= 1
 
 
 # --- Almacenamiento -----------------------------------------------------------

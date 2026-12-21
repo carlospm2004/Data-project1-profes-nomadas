@@ -1,4 +1,10 @@
-// Llamadas a la API de países (backend/app/paises.py).
+// Llamadas a la API de países (backend/app/paises.py y GET /api/paises).
+
+import { pedir } from './peticiones.ts'
+
+export type Pais = { id: number; codigo_iso: string; nombre: string }
+
+export const listarPaises = (): Promise<Pais[]> => pedir('/api/paises')
 
 export type EstadoClienta = 'activa' | 'pausada' | 'colocada' | 'baja'
 

@@ -1,11 +1,79 @@
+/* Variables del diseño (DESIGN.md, sección 9). Los componentes usan siempre
+   var(--pn-...), nunca un color escrito a mano. */
+:root {
+  /* Marca */
+  --pn-rojo: #e94a4a;
+  --pn-crema: #f4f3eb;
+  --pn-blanco: #ffffff;
+  --pn-lila: #dfbcdb;
+  --pn-amarillo: #f7e8c7;
+  --pn-verde: #768f75;
+  --pn-naranja: #ff751f;
+  --pn-azul: #c9d7e5;
+  --pn-gris: #706b5c;
+
+  /* Apoyo para que el texto se lea bien */
+  --pn-texto: #2e2b26;
+  --pn-rojo-oscuro: #c5383a;
+  --pn-verde-oscuro: #4f6b4e;
+  --pn-naranja-oscuro: #a84800;
+  --pn-borde: #e6e1d6;
+
+  /* Formas */
+  --pn-radio-tarjeta: 16px;
+  --pn-radio-campo: 8px;
+  --pn-radio-redondo: 999px;
+
+  /* Tipografía */
+  --pn-fuente-titulos: system-ui, 'Segoe UI', sans-serif;
+  --pn-fuente-texto: system-ui, 'Segoe UI', sans-serif;
+}
+
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+
 body {
   margin: 0;
-  background: #fbf8f2;
-  color: #3b3735;
-  font-family: system-ui, 'Segoe UI', sans-serif;
+  background: var(--pn-crema);
+  color: var(--pn-texto);
+  font-family: var(--pn-fuente-texto);
+  font-size: 16px;
   line-height: 1.5;
 }
 
+h1,
+h2,
+h3 {
+  margin: 0;
+  font-family: var(--pn-fuente-titulos);
+  font-weight: 800;
+  line-height: 1.2;
+}
+
+h1 {
+  font-size: 28px;
+}
+
+h2 {
+  font-size: 20px;
+}
+
+h3 {
+  font-size: 16px;
+}
+
+p {
+  margin: 0;
+}
+
 a {
-  color: #b3262b;
+  color: var(--pn-rojo-oscuro);
+}
+
+:focus-visible {
+  outline: 2px solid var(--pn-rojo-oscuro);
+  outline-offset: 2px;
 }

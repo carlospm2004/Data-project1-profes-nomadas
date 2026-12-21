@@ -22,16 +22,17 @@ En desarrollo, Vite envía al backend todo lo que empieza por `/api` (lo configu
 ```text
 src/
 ├── main.tsx       Arranque: activa el router y pinta App
-├── App.tsx        Menú y lista de rutas (qué pantalla va con cada dirección)
-├── App.css        Estilos del menú, las tablas y los formularios
-├── index.css      Estilos generales
-├── api/           Llamadas a la API, por tema (contenidos.ts)
-├── componentes/   Piezas que usan varias pantallas (UsosContenido.tsx)
+├── App.tsx        Menú lateral y lista de rutas (qué pantalla va con cada dirección)
+├── App.css        Estilos de la estructura: menú lateral y páginas
+├── index.css      Variables del diseño (colores, formas, fuentes) y estilos generales
+├── estilos/       Estilos comunes: componentes.css (tarjetas, botones, tablas…) y formularios.css
+├── api/           Llamadas a la API, por tema (contenidos.ts, paises.ts)
+├── componentes/   Piezas que usan varias pantallas (UsosContenido.tsx, IconoTipo.tsx)
 └── paginas/       Una pantalla por archivo
-    ├── Inicio.tsx
+    ├── Inicio.tsx                Resumen con los números principales (con Inicio.css)
     ├── Contenidos.tsx            Listado de contenidos
     ├── ContenidoFormulario.tsx   Alta y edición de un contenido
-    ├── Paises.tsx
+    ├── Paises.tsx                Destinos, clientas y recorridos (con Paises.css)
     └── NoEncontrada.tsx
 ```
 
@@ -40,8 +41,9 @@ src/
 1. Crea su archivo en `src/paginas/`, por ejemplo `Clientas.tsx`.
 2. Añade su ruta en `App.tsx`: `<Route path="/clientas" element={<Clientas />} />`.
 3. Añade el enlace en el menú de `App.tsx`: `<NavLink to="/clientas">Clientas</NavLink>`.
+4. Sigue el [`DESIGN.md`](../DESIGN.md): cabecera de página, contenido en tarjetas y colores con `var(--pn-...)`.
 
-`Paises.tsx` sirve de ejemplo de pantalla que pide datos a la API, con los estados de cargando, error y datos.
+`Paises.tsx` sirve de ejemplo de pantalla que pide datos a la API, con los estados de cargando, error y sin datos, y con el diseño aplicado.
 
 ## Comprobaciones del CI
 

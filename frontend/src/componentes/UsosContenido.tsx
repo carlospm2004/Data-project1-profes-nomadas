@@ -15,16 +15,25 @@ function UsosContenido({ contenidoId }: { contenidoId: number }) {
       .catch(() => setError(true))
   }, [contenidoId])
 
-  if (error) return <p role="alert">No se ha podido cargar dónde se usa.</p>
-  if (!fases) return <p>Cargando…</p>
-  if (fases.length === 0) return <p>No se usa en ningún paso.</p>
+  if (error)
+    return (
+      <p className="alerta" role="alert">
+        No se ha podido cargar dónde se usa.
+      </p>
+    )
+  if (!fases) return <p className="nota">Cargando…</p>
+  if (fases.length === 0) return <p className="nota">No se usa en ningún paso.</p>
 
   return (
     <ul className="usos">
       {fases.map((fase) => (
         <li key={fase.id}>
-          <strong>{fase.nombre}</strong>
-          {fase.pais && <span className="etiqueta">{fase.pais}</span>}
+          <div className="usos-fase">
+            <strong>{fase.nombre}</strong>
+            <span className={fase.pais ? 'etiqueta azul' : 'etiqueta'}>
+              {fase.pais ?? 'Todos los países'}
+            </span>
+          </div>
           <p className="nota">
             {fase.perfiles.length > 0
               ? `En ${fase.perfiles.length === 1 ? 'el perfil' : 'los perfiles'}: ${fase.perfiles.join(', ')}`

@@ -12,6 +12,16 @@ export type Contenido = {
   duracion_seg: number | null
   fecha_subida: string
   tiene_fichero: boolean
+  pasos: number // en cuántos pasos se usa
+}
+
+/** Una fase con los pasos que usan un contenido y los perfiles que la llevan. */
+export type FaseQueLoUsa = {
+  id: number
+  nombre: string
+  pais: string | null
+  perfiles: string[]
+  pasos: { id: number; nombre: string; orden: number }[]
 }
 
 export const NOMBRE_TIPO: Record<TipoContenido, string> = {
@@ -75,6 +85,15 @@ export function editarContenido(id: number, datos: FormData): Promise<Contenido>
 
 export function borrarContenido(id: number): Promise<void> {
   return pedir(`/api/contenidos/${id}`, { method: 'DELETE' })
+}
+
+export function pasosQueLoUsan(id: number): Promise<FaseQueLoUsa[]> {
+  return pedir(`/api/contenidos/${id}/pasos`)
+}
+
+/** "1 paso", "3 pasos". */
+export function contarPasos(pasos: number): string {
+  return pasos === 1 ? '1 paso' : `${pasos} pasos`
 }
 
 export function urlFichero(id: number): string {

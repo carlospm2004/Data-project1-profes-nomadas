@@ -154,3 +154,57 @@
   align-items: center;
   gap: 16px;
 }
+
+/* "16 pasos ▾" en una sola línea */
+.sin-cortes {
+  white-space: nowrap;
+}
+
+.boton-enlace:disabled {
+  color: #9b928a;
+  text-decoration: none;
+  cursor: not-allowed;
+}
+
+.nota {
+  margin: 2px 0 6px;
+  color: #6b625a;
+  font-size: 0.9rem;
+}
+
+.etiqueta {
+  margin-left: 8px;
+  padding: 1px 8px;
+  border-radius: 999px;
+  background: #f4eef4;
+  font-size: 0.8rem;
+}
+
+/* Fila con la lista de pasos que usan un contenido, debajo de su fila */
+.fila-desplegada td {
+  background: #fcfaf7;
+}
+
+/* Lista de fases y sus pasos: cada fase es un bloque separado */
+.usos {
+  display: grid;
+  gap: 12px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.usos > li {
+  padding-left: 12px;
+  border-left: 3px solid #dfc3df;
+}
+
+.usos ol {
+  margin: 0;
+  padding-left: 24px;
+}
+
+.seccion {
+  margin-top: 32px;
+  max-width: 560px;
+}

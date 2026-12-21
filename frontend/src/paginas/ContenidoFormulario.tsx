@@ -2,6 +2,7 @@ import { type FormEvent, useEffect, useState } from 'react'
 import { Link, useNavigate, useParams } from 'react-router'
 import {
   type Contenido,
+  contarPasos,
   crearContenido,
   editarContenido,
   FORMATOS,
@@ -13,6 +14,7 @@ import {
   urlFichero,
   verContenido,
 } from '../api/contenidos.ts'
+import UsosContenido from '../componentes/UsosContenido.tsx'
 
 /** Alta (/contenidos/nuevo) y edición (/contenidos/:id) de un contenido. */
 function ContenidoFormulario() {
@@ -156,6 +158,13 @@ function ContenidoFormulario() {
           <Link to="/contenidos">Cancelar</Link>
         </div>
       </form>
+
+      {actual && (
+        <section className="seccion">
+          <h2>Dónde se usa{actual.pasos > 0 && ` (${contarPasos(actual.pasos)})`}</h2>
+          <UsosContenido contenidoId={actual.id} />
+        </section>
+      )}
     </>
   )
 }

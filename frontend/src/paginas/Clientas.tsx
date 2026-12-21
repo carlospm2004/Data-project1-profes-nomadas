@@ -1,6 +1,8 @@
 import { useEffect, useState } from 'react'
 import { type Clienta, listarClientas } from '../api/clientas.ts'
 
+import AsignarPerfil from '../componentes/AsignarPerfil.tsx'
+
 const estados = {
   activa: { texto: 'Activa', color: 'verde' },
   pausada: { texto: 'En pausa', color: 'amarilla' },
@@ -11,6 +13,16 @@ const estados = {
 function Clientas() {
   const [clientas, setClientas] = useState<Clienta[] | null>(null)
   const [error, setError] = useState(false)
+
+  const [seleccion, setSeleccion] = useState<Clienta | null>(null)
+  const [aviso, setAviso] = useState('')
+
+  function actualizarPerfil(perfil: string, tareas: number) {
+    if (!seleccion) return
+    setClientas((lista) => lista?.map((c) => c.id === seleccion.id ? { ...c, perfil } : c) ?? null)
+    setSeleccion(null)
+    setAviso(`Perfil asignado. ${tareas === 1 ? 'Se creó una tarea.' : `Se crearon ${tareas} tareas.`}`)
+  }
 
   useEffect(() => {
     let vigente = true
@@ -58,6 +70,10 @@ function Clientas() {
             </div>
           </section>
 
+          {aviso && <p role="status" className="tarjeta">{aviso}</p>}
+          {seleccion && (
+            <AsignarPerfil clienta={seleccion} cerrar={() => setSeleccion(null)} guardar={actualizarPerfil} />
+          )}
           <div className="tarjeta tabla-envoltorio">
             <table className="tabla" aria-label="Listado de clientas">
               <thead>
@@ -78,7 +94,14 @@ function Clientas() {
                       <td><span className={`etiqueta ${estado.color}`}>{estado.texto}</span></td>
                       <td>{c.programa}</td>
                       <td>{c.destino}</td>
-                      <td>{c.perfil ?? 'Sin perfil activo'}</td>
+                      <td>
+                        {c.perfil ?? (
+                          <button className="boton boton-pequeno" type="button"
+                            onClick={() => { setAviso(''); setSeleccion(c) }}>
+                            Asignar perfil
+                          </button>
+                        )}
+                      </td>
                     </tr>
                   )
                 })}

@@ -36,6 +36,7 @@ def cliente(tmp_path, monkeypatch):
             (PREFIJO + "%",),
         )
         conexion.execute("DELETE FROM contenido WHERE titulo LIKE %s", (PREFIJO + "%",))
+        conexion.execute("DELETE FROM perfil WHERE nombre LIKE %s", (PREFIJO + "%",))
         conexion.execute(
             "DELETE FROM paso WHERE nombre LIKE %s OR fase_id IN"
             " (SELECT id FROM fase WHERE nombre LIKE %s)",

@@ -25,6 +25,7 @@ Antes de comenzar una tarea, consulta:
 - `docs/modelo-de-datos/diagrama.md`: diagrama entidad-relación.
 - `docs/modelo-de-datos/diccionario.md`: diccionario de datos.
 - `docs/modelo-de-datos/orden-de-insercion.md`: dependencias y orden de inserción de las tablas.
+- `DESIGN.md`: guía visual del frontend (colores, tipografía, componentes y estados).
 
 La documentación del modelo de datos se genera automáticamente a partir de PostgreSQL y no debe editarse manualmente.
 
@@ -117,6 +118,7 @@ Durante la implementación:
 
 ### Frontend
 
+- Sigue `DESIGN.md` en cualquier pantalla o componente nuevo.
 - Utiliza TypeScript y componentes reutilizables.
 - Consume los datos a través de la API del backend.
 - Gestiona correctamente los estados de carga y error.

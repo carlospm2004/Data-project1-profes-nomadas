@@ -4,12 +4,13 @@ import psycopg
 from fastapi import Depends, FastAPI
 from pydantic import BaseModel
 
-from app import contenidos, paises
+from app import contenidos, fases, paises
 from app.db import obtener_conexion
 
 app = FastAPI(title="API Profes Nómadas")
 app.include_router(contenidos.router)
 app.include_router(paises.router)
+app.include_router(fases.router)
 
 Conexion = Annotated[psycopg.Connection, Depends(obtener_conexion)]
 

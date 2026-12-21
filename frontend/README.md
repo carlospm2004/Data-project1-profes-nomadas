@@ -25,13 +25,17 @@ src/
 ├── App.tsx        Menú lateral y lista de rutas (qué pantalla va con cada dirección)
 ├── App.css        Estilos de la estructura: menú lateral y páginas
 ├── index.css      Variables del diseño (colores, formas, fuentes) y estilos generales
-├── estilos/       Estilos comunes: componentes.css (tarjetas, botones, tablas…) y formularios.css
-├── api/           Llamadas a la API, por tema (contenidos.ts, paises.ts)
-├── componentes/   Piezas que usan varias pantallas (UsosContenido.tsx, IconoTipo.tsx)
+├── estilos/       Estilos comunes: componentes.css (tarjetas, botones, tablas…), formularios.css y recorridos.css (fases, pasos y perfiles)
+├── api/           Llamadas a la API, por tema (contenidos.ts, fases.ts, perfiles.ts, paises.ts) y peticiones.ts, común a todas
+├── componentes/   Piezas que usan varias pantallas (UsosContenido.tsx, IconoTipo.tsx, PasoFormulario.tsx)
 └── paginas/       Una pantalla por archivo
     ├── Inicio.tsx                Resumen con los números principales (con Inicio.css)
     ├── Contenidos.tsx            Listado de contenidos
     ├── ContenidoFormulario.tsx   Alta y edición de un contenido
+    ├── Fases.tsx                 Listado de fases
+    ├── FaseFormulario.tsx        Alta y edición de una fase con sus pasos
+    ├── Perfiles.tsx              Listado de perfiles
+    ├── PerfilFormulario.tsx      Alta y edición de un perfil con sus fases
     ├── Paises.tsx                Destinos, clientas y recorridos (con Paises.css)
     └── NoEncontrada.tsx
 ```

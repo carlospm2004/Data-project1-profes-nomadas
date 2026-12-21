@@ -4,6 +4,7 @@ import './estilos/componentes.css'
 import './estilos/formularios.css'
 import './estilos/recorridos.css'
 import './App.css'
+import Clientas from './paginas/Clientas.tsx'
 import ContenidoFormulario from './paginas/ContenidoFormulario.tsx'
 import Contenidos from './paginas/Contenidos.tsx'
 import FaseFormulario from './paginas/FaseFormulario.tsx'
@@ -44,6 +45,9 @@ function App() {
           <NavLink to="/" end>
             <span aria-hidden="true">🏠</span> Inicio
           </NavLink>
+          <NavLink to="/clientas">
+            <span aria-hidden="true">👥</span> Clientas
+          </NavLink>
           <NavLink to="/contenidos">
             <span aria-hidden="true">🎬</span> Contenidos
           </NavLink>
@@ -62,6 +66,7 @@ function App() {
       <main className="contenido">
         <Routes>
           <Route path="/" element={<Inicio />} />
+          <Route path="/clientas" element={<Clientas />} />
           <Route path="/contenidos" element={<Contenidos />} />
           <Route path="/contenidos/nuevo" element={<ContenidoFormulario />} />
           <Route path="/contenidos/:id" element={<ContenidoFormulario />} />

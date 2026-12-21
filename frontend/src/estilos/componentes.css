@@ -1,0 +1,411 @@
+/* Piezas comunes: tarjetas, botones, etiquetas, tablas y avisos según DESIGN.md. Los colores salen de las variables de index.css. */
+
+/* --- Tarjetas -------------------------------------------------------------- */
+
+.tarjeta {
+  padding: 20px;
+  background: var(--pn-blanco);
+  border: 1px solid var(--pn-borde);
+  border-radius: var(--pn-radio-tarjeta);
+}
+
+.tarjeta > h2 + * {
+  margin-top: 12px;
+}
+
+.subtitulo-tarjeta {
+  margin-top: 4px;
+  color: var(--pn-gris);
+  font-size: 14px;
+}
+
+.subtitulo-tarjeta + .filtros {
+  margin-top: 12px;
+}
+
+.rejilla {
+  display: grid;
+  gap: 16px;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 360px), 1fr));
+}
+
+/* Tarjetas de resumen: una etiqueta y un número grande */
+.resumen {
+  display: grid;
+  gap: 16px;
+  grid-template-columns: repeat(auto-fit, minmax(170px, 1fr));
+}
+
+.dato {
+  display: grid;
+  gap: 4px;
+  padding: 16px 20px;
+  background: var(--pn-blanco);
+  border: 1px solid var(--pn-borde);
+  border-radius: var(--pn-radio-tarjeta);
+  color: inherit;
+  text-decoration: none;
+}
+
+a.dato:hover {
+  border-color: var(--pn-lila);
+}
+
+.dato span {
+  color: var(--pn-gris);
+  font-size: 14px;
+}
+
+.dato strong {
+  font-family: var(--pn-fuente-titulos);
+  font-size: 32px;
+  font-weight: 800;
+  line-height: 1.1;
+}
+
+.dato.destacado strong {
+  color: var(--pn-rojo);
+}
+
+.dato small {
+  color: var(--pn-gris);
+  font-size: 13px;
+}
+
+/* --- Botones --------------------------------------------------------------- */
+
+.boton,
+.boton-secundario {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 10px 20px;
+  border-radius: var(--pn-radio-redondo);
+  font: inherit;
+  font-weight: 700;
+  text-decoration: none;
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.boton {
+  border: none;
+  background: var(--pn-rojo-oscuro);
+  color: var(--pn-blanco);
+}
+
+.boton:hover {
+  filter: brightness(0.92);
+}
+
+.boton:disabled {
+  opacity: 0.6;
+  cursor: wait;
+}
+
+.boton-secundario {
+  border: 1.5px solid var(--pn-texto);
+  background: var(--pn-blanco);
+  color: var(--pn-texto);
+}
+
+.boton-secundario:hover {
+  background: var(--pn-crema);
+}
+
+.boton-pequeno {
+  padding: 6px 14px;
+  font-size: 14px;
+}
+
+/* Botón que se ve como un enlace (para acciones dentro de una tabla) */
+.boton-enlace {
+  padding: 0;
+  border: none;
+  background: none;
+  color: var(--pn-rojo-oscuro);
+  font: inherit;
+  font-weight: 600;
+  text-decoration: none;
+  cursor: pointer;
+}
+
+.boton-enlace:hover {
+  text-decoration: underline;
+}
+
+.boton-enlace:disabled {
+  color: var(--pn-gris);
+  font-weight: 400;
+  text-decoration: none;
+  cursor: not-allowed;
+}
+
+/* --- Etiquetas (chips) ----------------------------------------------------- */
+
+.etiqueta {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 2px 10px;
+  border-radius: var(--pn-radio-redondo);
+  background: var(--pn-crema);
+  color: var(--pn-texto);
+  font-size: 13px;
+  font-weight: 700;
+  white-space: nowrap;
+}
+
+.etiqueta.lila {
+  background: var(--pn-lila);
+}
+
+.etiqueta.amarilla {
+  background: var(--pn-amarillo);
+}
+
+.etiqueta.azul {
+  background: var(--pn-azul);
+}
+
+.etiqueta.verde {
+  background: #e3eae2;
+  color: var(--pn-verde-oscuro);
+}
+
+.etiqueta.gris {
+  color: var(--pn-gris);
+  font-weight: 400;
+}
+
+/* Filtro con chips: uno activo a la vez */
+.filtros {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.filtros button {
+  padding: 6px 14px;
+  border: 1px solid var(--pn-borde);
+  border-radius: var(--pn-radio-redondo);
+  background: var(--pn-blanco);
+  color: var(--pn-texto);
+  font: inherit;
+  font-size: 14px;
+  cursor: pointer;
+}
+
+.filtros button:hover {
+  background: var(--pn-crema);
+}
+
+.filtros button[aria-pressed='true'] {
+  border-color: var(--pn-lila);
+  background: var(--pn-lila);
+  color: var(--pn-rojo-oscuro);
+  font-weight: 700;
+}
+
+/* --- Tablas ---------------------------------------------------------------- */
+
+.tabla-envoltorio {
+  overflow-x: auto;
+}
+
+.tabla {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 15px;
+}
+
+.tabla th {
+  padding: 8px 12px;
+  border-bottom: 1px solid var(--pn-borde);
+  color: var(--pn-gris);
+  font-size: 13px;
+  font-weight: 600;
+  text-align: left;
+}
+
+.tabla td {
+  padding: 12px;
+  border-bottom: 1px solid var(--pn-borde);
+  vertical-align: middle;
+}
+
+.tabla tbody tr:last-child td {
+  border-bottom: none;
+}
+
+.tabla tbody tr:hover td {
+  background: #faf9f4;
+}
+
+.tabla .numero {
+  text-align: right;
+}
+
+/* Título de un contenido con su icono */
+.titulo-con-icono {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.titulo-con-icono a {
+  color: var(--pn-texto);
+  font-weight: 600;
+  text-decoration: none;
+}
+
+.titulo-con-icono a:hover {
+  color: var(--pn-rojo-oscuro);
+  text-decoration: underline;
+}
+
+.icono {
+  display: inline-grid;
+  place-items: center;
+  flex: none;
+  width: 36px;
+  height: 36px;
+  border-radius: 10px;
+  font-size: 18px;
+}
+
+.icono.video {
+  background: var(--pn-lila);
+}
+
+.icono.documento {
+  background: var(--pn-amarillo);
+}
+
+.icono.enlace {
+  background: var(--pn-azul);
+}
+
+/* Las URL largas se parten para no ensanchar la tabla */
+.detalle {
+  color: var(--pn-gris);
+  font-size: 14px;
+  overflow-wrap: anywhere;
+}
+
+.acciones {
+  white-space: nowrap;
+  text-align: right;
+}
+
+.acciones > * + * {
+  margin-left: 16px;
+}
+
+/* Fila con la lista de pasos que usan un contenido, debajo de su fila */
+.tabla tbody tr.fila-desplegada td,
+.tabla tbody tr.fila-desplegada:hover td {
+  padding: 4px 12px 20px 60px;
+  background: var(--pn-blanco);
+}
+
+/* --- Avisos y estados ------------------------------------------------------ */
+
+.alerta {
+  padding: 12px 16px;
+  border: 1px solid #f0c4c5;
+  border-radius: var(--pn-radio-campo);
+  background: #fdf0f0;
+  color: var(--pn-rojo-oscuro);
+}
+
+.aviso {
+  padding: 16px 20px;
+  border-radius: var(--pn-radio-tarjeta);
+  background: var(--pn-amarillo);
+}
+
+.estado {
+  padding: 32px 20px;
+  color: var(--pn-gris);
+  text-align: center;
+}
+
+.estado.error {
+  color: var(--pn-rojo-oscuro);
+}
+
+.nota {
+  color: var(--pn-gris);
+  font-size: 14px;
+}
+
+/* --- Dónde se usa un contenido -------------------------------------------- */
+
+.usos {
+  display: grid;
+  gap: 16px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.usos > li {
+  padding-left: 14px;
+  border-left: 3px solid var(--pn-lila);
+}
+
+.usos-fase {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+.usos ol {
+  margin: 6px 0 0;
+  padding-left: 22px;
+}
+
+/* --- Utilidades ------------------------------------------------------------ */
+
+/* Etiqueta que se puede pulsar ("3 pasos ▾") */
+.chip-boton {
+  border: none;
+  font-family: inherit;
+  cursor: pointer;
+}
+
+.chip-boton:hover {
+  filter: brightness(0.95);
+}
+
+.recuento {
+  margin: 0 0 8px;
+}
+
+/* Texto solo para lectores de pantalla */
+.visualmente-oculto {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+.texto-normal {
+  font-weight: 400;
+}
+
+.usos-envoltorio {
+  margin-top: 16px;
+}
+
+.estado h1 {
+  color: var(--pn-texto);
+}
+
+.estado > * + * {
+  margin-top: 12px;
+}

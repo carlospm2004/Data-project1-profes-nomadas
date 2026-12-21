@@ -1,210 +1,147 @@
-.cabecera {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 12px 32px;
-  padding: 12px 24px;
-  background: #fff;
-  border-bottom: 1px solid #e6dfd5;
+/* Estructura de la webapp (menú lateral y páginas) según DESIGN.md. Los colores salen de las variables de index.css. */
+
+/* --- Estructura: menú lateral y contenido ---------------------------------- */
+
+.app {
+  display: grid;
+  grid-template-columns: 220px 1fr;
+  min-height: 100vh;
 }
 
-.marca {
-  color: #b3262b;
-  font-size: 1.125rem;
-  font-weight: 700;
+.lateral {
+  display: flex;
+  flex-direction: column;
+  gap: 24px;
+  min-height: 100vh;
+  padding: 24px 12px;
+  background: var(--pn-blanco);
+  border-right: 1px solid var(--pn-borde);
+}
+
+.logo {
+  display: block;
+  padding: 0 12px;
+  color: var(--pn-rojo);
+  font-family: var(--pn-fuente-titulos);
+  font-size: 22px;
+  font-weight: 800;
+  line-height: 1.1;
+  text-decoration: none;
+}
+
+.logo small {
+  display: block;
+  margin-top: 4px;
+  color: var(--pn-gris);
+  font-family: var(--pn-fuente-texto);
+  font-size: 13px;
+  font-weight: 400;
 }
 
 .menu {
-  display: flex;
-  gap: 8px;
+  display: grid;
+  gap: 4px;
 }
 
 .menu a {
-  padding: 6px 14px;
-  border-radius: 8px;
-  color: inherit;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 8px 12px;
+  border-radius: var(--pn-radio-campo);
+  color: var(--pn-texto);
   text-decoration: none;
 }
 
 .menu a:hover {
-  background: #f4eef4;
+  background: var(--pn-crema);
 }
 
 /* React Router pone la clase "active" al enlace de la página actual */
 .menu a.active {
-  background: #dfc3df;
-  font-weight: 600;
+  background: var(--pn-lila);
+  color: var(--pn-rojo-oscuro);
+  font-weight: 700;
+}
+
+.lateral .menu-abrir {
+  display: none;
 }
 
 .contenido {
-  max-width: 960px;
-  margin: 0 auto;
-  padding: 24px;
-}
-
-.tabla {
   width: 100%;
-  border-collapse: collapse;
-  background: #fff;
+  max-width: 1200px;
+  padding: 32px 24px 48px;
 }
 
-.tabla th,
-.tabla td {
-  padding: 10px 14px;
-  border: 1px solid #e6dfd5;
-  text-align: left;
+/* En el móvil el menú lateral se convierte en una barra arriba con un botón */
+@media (max-width: 767px) {
+  .app {
+    grid-template-columns: 1fr;
+  }
+
+  .lateral {
+    position: static;
+    flex-direction: row;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    min-height: 0;
+    padding: 12px 16px;
+    border-right: none;
+    border-bottom: 1px solid var(--pn-borde);
+  }
+
+  .logo {
+    padding: 0;
+  }
+
+  .lateral .menu-abrir {
+    display: inline-flex;
+  }
+
+  .menu {
+    display: none;
+    width: 100%;
+  }
+
+  .menu.abierto {
+    display: grid;
+  }
+
+  .contenido {
+    padding: 24px 16px 40px;
+  }
 }
 
-/* Las URL largas se parten para no ensanchar la tabla */
-.tabla .detalle {
-  overflow-wrap: anywhere;
+/* --- Cabecera de página ---------------------------------------------------- */
+
+.pagina {
+  display: grid;
+  gap: 24px;
 }
 
-.tabla th {
-  background: #f4eef4;
-}
-
-/* Título de página con un botón a la derecha */
-.titulo-con-accion {
+.cabecera-pagina {
   display: flex;
   flex-wrap: wrap;
-  align-items: center;
+  align-items: flex-end;
   justify-content: space-between;
-  gap: 12px;
-}
-
-.boton {
-  display: inline-block;
-  padding: 8px 16px;
-  border: none;
-  border-radius: 8px;
-  background: #b3262b;
-  color: #fff;
-  font: inherit;
-  font-weight: 600;
-  text-decoration: none;
-  cursor: pointer;
-}
-
-.boton:disabled {
-  opacity: 0.6;
-  cursor: wait;
-}
-
-/* Botón que se ve como un enlace (para acciones dentro de una tabla) */
-.boton-enlace {
-  padding: 0;
-  border: none;
-  background: none;
-  color: #b3262b;
-  font: inherit;
-  text-decoration: underline;
-  cursor: pointer;
-}
-
-/* Enlaces y botones de una fila, sin partirse en dos líneas */
-.acciones {
-  white-space: nowrap;
-}
-
-.acciones > * + * {
-  margin-left: 16px;
-}
-
-.filtro {
-  display: inline-block;
-  margin-bottom: 16px;
-}
-
-.alerta {
-  padding: 10px 14px;
-  border: 1px solid #e8b4b6;
-  border-radius: 8px;
-  background: #fbeaea;
-}
-
-.formulario {
-  display: grid;
-  gap: 16px;
-  max-width: 560px;
-}
-
-.formulario label {
-  display: grid;
-  gap: 6px;
-  font-weight: 600;
-}
-
-.formulario input,
-.formulario select {
-  padding: 8px 10px;
-  border: 1px solid #d6cdc1;
-  border-radius: 8px;
-  font: inherit;
-  font-weight: 400;
-}
-
-.formulario small {
-  color: #6b625a;
-  font-weight: 400;
-}
-
-.botones {
-  display: flex;
-  align-items: center;
   gap: 16px;
 }
 
-/* "16 pasos ▾" en una sola línea */
-.sin-cortes {
-  white-space: nowrap;
+.cabecera-pagina p {
+  margin-top: 6px;
+  color: var(--pn-gris);
 }
 
-.boton-enlace:disabled {
-  color: #9b928a;
+.volver {
+  display: inline-block;
+  margin-bottom: 8px;
+  color: var(--pn-gris);
+  font-size: 14px;
   text-decoration: none;
-  cursor: not-allowed;
 }
 
-.nota {
-  margin: 2px 0 6px;
-  color: #6b625a;
-  font-size: 0.9rem;
-}
-
-.etiqueta {
-  margin-left: 8px;
-  padding: 1px 8px;
-  border-radius: 999px;
-  background: #f4eef4;
-  font-size: 0.8rem;
-}
-
-/* Fila con la lista de pasos que usan un contenido, debajo de su fila */
-.fila-desplegada td {
-  background: #fcfaf7;
-}
-
-/* Lista de fases y sus pasos: cada fase es un bloque separado */
-.usos {
-  display: grid;
-  gap: 12px;
-  margin: 0;
-  padding: 0;
-  list-style: none;
-}
-
-.usos > li {
-  padding-left: 12px;
-  border-left: 3px solid #dfc3df;
-}
-
-.usos ol {
-  margin: 0;
-  padding-left: 24px;
-}
-
-.seccion {
-  margin-top: 32px;
-  max-width: 560px;
+.volver:hover {
+  color: var(--pn-rojo-oscuro);
 }

@@ -1,0 +1,127 @@
+/* Formularios según DESIGN.md. Los colores salen de las variables de index.css. */
+
+/* --- Formularios ----------------------------------------------------------- */
+
+.formulario {
+  display: grid;
+  gap: 20px;
+}
+
+.formulario > label,
+.campo {
+  display: grid;
+  gap: 6px;
+  font-weight: 700;
+}
+
+.formulario input:not([type='file']),
+.formulario select {
+  padding: 10px 12px;
+  border: 1px solid var(--pn-borde);
+  border-radius: var(--pn-radio-campo);
+  background: var(--pn-blanco);
+  color: var(--pn-texto);
+  font: inherit;
+  font-weight: 400;
+}
+
+.formulario input:focus,
+.formulario select:focus {
+  border-color: var(--pn-rojo-oscuro);
+  outline: none;
+}
+
+.formulario input[type='file'] {
+  padding: 16px;
+  border: 1.5px dashed var(--pn-borde);
+  border-radius: var(--pn-radio-campo);
+  background: #faf9f4;
+  font: inherit;
+  font-weight: 400;
+}
+
+.formulario small {
+  color: var(--pn-gris);
+  font-size: 13px;
+  font-weight: 400;
+}
+
+/* Selector del tipo de contenido con tres opciones grandes */
+.selector-tipo {
+  display: grid;
+  gap: 12px;
+  grid-template-columns: repeat(3, 1fr);
+  margin: 0;
+  padding: 0;
+  border: none;
+}
+
+.selector-tipo legend {
+  margin-bottom: 6px;
+  padding: 0;
+  font-weight: 700;
+}
+
+.selector-tipo label {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 12px;
+  border: 1.5px solid var(--pn-borde);
+  border-radius: var(--pn-radio-campo);
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.selector-tipo label:has(input:checked) {
+  border-color: var(--pn-rojo-oscuro);
+  background: #fdf3f3;
+}
+
+.selector-tipo input {
+  position: absolute;
+  opacity: 0;
+}
+
+.selector-tipo label:has(input:focus-visible) {
+  outline: 2px solid var(--pn-rojo-oscuro);
+  outline-offset: 2px;
+}
+
+@media (max-width: 520px) {
+  .selector-tipo {
+    grid-template-columns: 1fr;
+  }
+}
+
+.fichero-actual {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 12px;
+  padding: 12px 16px;
+  border-radius: var(--pn-radio-campo);
+  background: var(--pn-crema);
+}
+
+.botones {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 12px;
+  padding-top: 4px;
+}
+
+/* Formulario a la izquierda y "Dónde se usa" a la derecha */
+.dos-columnas {
+  display: grid;
+  gap: 16px;
+  grid-template-columns: minmax(0, 3fr) minmax(0, 2fr);
+  align-items: start;
+}
+
+@media (max-width: 1023px) {
+  .dos-columnas {
+    grid-template-columns: 1fr;
+  }
+}

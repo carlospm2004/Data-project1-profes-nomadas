@@ -1,4 +1,7 @@
-import { NavLink, Route, Routes } from 'react-router'
+import { useState } from 'react'
+import { Link, NavLink, Route, Routes, useLocation } from 'react-router'
+import './estilos/componentes.css'
+import './estilos/formularios.css'
 import './App.css'
 import ContenidoFormulario from './paginas/ContenidoFormulario.tsx'
 import Contenidos from './paginas/Contenidos.tsx'
@@ -7,18 +10,43 @@ import NoEncontrada from './paginas/NoEncontrada.tsx'
 import Paises from './paginas/Paises.tsx'
 
 function App() {
+  // En el móvil el menú se abre con un botón y se cierra al cambiar de página.
+  const { pathname } = useLocation()
+  const [menu, setMenu] = useState({ abierto: false, en: pathname })
+  const menuAbierto = menu.abierto && menu.en === pathname
+
   return (
-    <>
-      <header className="cabecera">
-        <span className="marca">Profes Nómadas</span>
-        <nav className="menu" aria-label="Menú principal">
+    <div className="app">
+      <aside className="lateral">
+        <Link className="logo" to="/">
+          Profes ★ Nómadas
+          <small>Panel del equipo</small>
+        </Link>
+        <button
+          type="button"
+          className="boton-secundario boton-pequeno menu-abrir"
+          aria-expanded={menuAbierto}
+          aria-controls="menu-principal"
+          onClick={() => setMenu({ abierto: !menuAbierto, en: pathname })}
+        >
+          {menuAbierto ? 'Cerrar' : 'Menú'}
+        </button>
+        <nav
+          id="menu-principal"
+          className={menuAbierto ? 'menu abierto' : 'menu'}
+          aria-label="Menú principal"
+        >
           <NavLink to="/" end>
-            Inicio
+            <span aria-hidden="true">🏠</span> Inicio
           </NavLink>
-          <NavLink to="/contenidos">Contenidos</NavLink>
-          <NavLink to="/paises">Países</NavLink>
+          <NavLink to="/contenidos">
+            <span aria-hidden="true">🎬</span> Contenidos
+          </NavLink>
+          <NavLink to="/paises">
+            <span aria-hidden="true">🌍</span> Países
+          </NavLink>
         </nav>
-      </header>
+      </aside>
 
       <main className="contenido">
         <Routes>
@@ -30,7 +58,7 @@ function App() {
           <Route path="*" element={<NoEncontrada />} />
         </Routes>
       </main>
-    </>
+    </div>
   )
 }
 

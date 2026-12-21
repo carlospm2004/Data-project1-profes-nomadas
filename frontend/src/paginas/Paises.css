@@ -1,0 +1,222 @@
+/* Pantalla de Países según DESIGN.md. Los colores salen de las variables de index.css. */
+
+/* --- Países ---------------------------------------------------------------- */
+
+.pais {
+  display: grid;
+  gap: 20px;
+  align-content: start;
+}
+
+.pais-cabecera {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+}
+
+.codigo-pais {
+  display: inline-grid;
+  place-items: center;
+  flex: none;
+  width: 48px;
+  height: 48px;
+  border-radius: 14px;
+  background: var(--pn-lila);
+  color: var(--pn-rojo-oscuro);
+  font-family: var(--pn-fuente-titulos);
+  font-size: 16px;
+  font-weight: 800;
+}
+
+.pais-cabecera p {
+  margin-top: 2px;
+  color: var(--pn-gris);
+  font-size: 14px;
+}
+
+/* Clientas por estado: cuatro casillas pequeñas */
+.estados {
+  display: grid;
+  gap: 8px;
+  grid-template-columns: repeat(4, 1fr);
+  margin: 0;
+}
+
+.estados div {
+  min-width: 0;
+  padding: 8px;
+  border-radius: var(--pn-radio-campo);
+  background: var(--pn-crema);
+}
+
+.estados dt {
+  overflow: hidden;
+  color: var(--pn-gris);
+  font-size: 12px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.estados dd {
+  margin: 0;
+  font-family: var(--pn-fuente-titulos);
+  font-size: 22px;
+  font-weight: 800;
+}
+
+.estados .activa dd {
+  color: var(--pn-verde-oscuro);
+}
+
+@media (max-width: 420px) {
+  .estados {
+    grid-template-columns: repeat(2, 1fr);
+  }
+}
+
+/* Barra con el reparto de clientas por estado */
+.reparto {
+  display: flex;
+  height: 8px;
+  overflow: hidden;
+  border-radius: var(--pn-radio-redondo);
+  background: var(--pn-crema);
+}
+
+.reparto span {
+  height: 100%;
+}
+
+.reparto .activa {
+  background: var(--pn-verde);
+}
+
+.reparto .pausada {
+  background: #e9cf8f;
+}
+
+.reparto .colocada {
+  background: var(--pn-lila);
+}
+
+.reparto .baja {
+  background: #cfc9bb;
+}
+
+/* Recorridos (perfiles) de un país */
+.recorridos {
+  display: grid;
+  gap: 10px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.recorrido {
+  border: 1px solid var(--pn-borde);
+  border-radius: 12px;
+}
+
+.recorrido summary {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 12px;
+  padding: 12px 14px;
+  list-style: none;
+  cursor: pointer;
+}
+
+.recorrido summary::-webkit-details-marker {
+  display: none;
+}
+
+.recorrido summary::after {
+  content: '▾';
+  margin-left: auto;
+  color: var(--pn-gris);
+}
+
+.recorrido[open] summary::after {
+  content: '▴';
+}
+
+.recorrido summary:hover {
+  background: #faf9f4;
+  border-radius: 12px;
+}
+
+.recorrido-nombre {
+  font-weight: 700;
+}
+
+/* Fases de un recorrido, en orden, como una línea de puntos */
+.fases {
+  display: grid;
+  margin: 0;
+  padding: 4px 14px 14px;
+  list-style: none;
+}
+
+.fases li {
+  position: relative;
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 6px 0 6px 28px;
+  font-size: 14px;
+}
+
+.fases li::before {
+  content: attr(data-orden);
+  position: absolute;
+  top: 6px;
+  left: 0;
+  display: grid;
+  place-items: center;
+  width: 20px;
+  height: 20px;
+  border-radius: 50%;
+  background: var(--pn-rojo-oscuro);
+  color: var(--pn-blanco);
+  font-size: 11px;
+  font-weight: 700;
+}
+
+/* Línea que une los puntos */
+.fases li:not(:last-child)::after {
+  content: '';
+  position: absolute;
+  top: 26px;
+  bottom: -6px;
+  left: 9px;
+  width: 2px;
+  background: var(--pn-borde);
+}
+
+.fases .pasos {
+  color: var(--pn-gris);
+  white-space: nowrap;
+}
+
+.sin-recorridos {
+  padding: 12px 14px;
+  border-radius: 12px;
+  background: var(--pn-crema);
+  color: var(--pn-gris);
+  font-size: 14px;
+}
+
+.reparto {
+  margin-top: 10px;
+}
+
+.recorridos,
+.sin-recorridos {
+  margin-top: 8px;
+}
+
+.sin-fases {
+  padding: 0 14px 14px;
+}

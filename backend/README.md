@@ -27,6 +27,7 @@ Si el contenedor `api` de Docker está encendido, ocupa el puerto 8000: apágalo
 |---|---|
 | `GET /api/health` | `{"status": "ok"}` si la API está encendida |
 | `GET /api/paises` | Los países de la tabla `pais` |
+| `GET /api/paises/resumen` | Cada país con sus clientas de destino (por estado), las que vienen de él y sus recorridos con las fases en orden |
 | `GET /api/contenidos?tipo=` | Los contenidos (vídeos, documentos y enlaces), con en cuántos pasos se usa cada uno |
 | `GET /api/contenidos/{id}` | Un contenido |
 | `POST /api/contenidos` | Alta de un contenido (formulario: un enlace lleva `url_externa`; un vídeo o un documento, su `fichero`) |
@@ -50,6 +51,7 @@ La documentación completa se genera sola en http://localhost:8000/docs.
 app/
 ├── main.py             La aplicación y sus endpoints sencillos
 ├── contenidos.py       API de contenidos (un router aparte)
+├── paises.py           Resumen de cada país para la pantalla de Países
 ├── almacenamiento.py   Guardar, abrir y borrar ficheros
 └── db.py               Conexión con la base de datos
 tests/                  Tests de la API con pytest

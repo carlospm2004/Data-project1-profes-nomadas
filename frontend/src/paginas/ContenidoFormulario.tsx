@@ -14,6 +14,7 @@ import {
   urlFichero,
   verContenido,
 } from '../api/contenidos.ts'
+import IconoTipo from '../componentes/IconoTipo.tsx'
 import UsosContenido from '../componentes/UsosContenido.tsx'
 
 /** Alta (/contenidos/nuevo) y edición (/contenidos/:id) de un contenido. */
@@ -68,104 +69,154 @@ function ContenidoFormulario() {
     }
   }
 
+  const volver = (
+    <Link className="volver" to="/contenidos">
+      ← Contenidos
+    </Link>
+  )
+
   if (!esNuevo && !actual) {
-    return error ? <p role="alert">{error}</p> : <p>Cargando…</p>
+    return (
+      <div className="pagina">
+        <div>{volver}</div>
+        {error ? (
+          <div className="tarjeta estado error" role="alert">
+            {error}
+          </div>
+        ) : (
+          <div className="tarjeta estado">Cargando…</div>
+        )}
+      </div>
+    )
   }
 
   return (
-    <>
-      <h1>{esNuevo ? 'Añadir contenido' : 'Editar contenido'}</h1>
-
-      <form className="formulario" onSubmit={guardar}>
-        <label>
-          Tipo
-          {esNuevo ? (
-            <select
-              value={tipo}
-              onChange={(e) => {
-                setTipo(e.target.value as TipoContenido)
-                setFichero(null)
-              }}
-            >
-              {Object.entries(NOMBRE_TIPO).map(([valor, nombre]) => (
-                <option key={valor} value={valor}>
-                  {nombre}
-                </option>
-              ))}
-            </select>
-          ) : (
-            <span>{NOMBRE_TIPO[tipo]}</span>
-          )}
-        </label>
-
-        <label>
-          Título
-          <input required value={titulo} onChange={(e) => setTitulo(e.target.value)} />
-        </label>
-
-        {tipo === 'enlace' ? (
-          <label>
-            URL
-            <input
-              required
-              type="url"
-              placeholder="https://…"
-              value={url}
-              onChange={(e) => setUrl(e.target.value)}
-            />
-          </label>
-        ) : (
-          <label>
-            {esNuevo ? 'Fichero' : 'Sustituir el fichero (opcional)'}
-            <input
-              // Al cambiar de tipo se vacía el fichero elegido.
-              key={tipo}
-              type="file"
-              required={esNuevo}
-              accept={FORMATOS[tipo]}
-              onChange={(e) => setFichero(e.target.files?.[0] ?? null)}
-            />
-            <small>
-              {tipo === 'video' ? 'Solo MP4; la duración se lee del vídeo.' : 'PDF, Word, PNG o JPG.'}{' '}
-              Máximo {MAXIMO_MB} MB.
-            </small>
-          </label>
-        )}
-
-        {actual?.tiene_fichero && (
+    <div className="pagina">
+      <header className="cabecera-pagina">
+        <div>
+          {volver}
+          <h1>{esNuevo ? 'Añadir contenido' : 'Editar contenido'}</h1>
           <p>
-            Fichero actual:{' '}
-            <a href={urlFichero(actual.id)} target="_blank" rel="noreferrer">
-              ver
-            </a>{' '}
-            ({[formatearDuracion(actual.duracion_seg), formatearTamano(actual.tamano_bytes)]
-              .filter(Boolean)
-              .join(' · ')}
-            )
+            {esNuevo
+              ? 'Sube un vídeo o un documento, o guarda un enlace, para usarlo en los pasos.'
+              : 'Cambia el título o sustituye el fichero. El tipo no se puede cambiar.'}
           </p>
-        )}
-
-        {error && (
-          <p className="alerta" role="alert">
-            {error}
-          </p>
-        )}
-
-        <div className="botones">
-          <button type="submit" className="boton" disabled={guardando}>
-            {guardando ? 'Guardando…' : 'Guardar'}
-          </button>
-          <Link to="/contenidos">Cancelar</Link>
         </div>
-      </form>
+      </header>
 
-      {actual && (
-        <section className="seccion">
-          <h2>Dónde se usa{actual.pasos > 0 && ` (${contarPasos(actual.pasos)})`}</h2>
-          <UsosContenido contenidoId={actual.id} />
-        </section>
-      )}
-    </>
+      <div className="dos-columnas">
+        <form className="tarjeta formulario" onSubmit={guardar}>
+          {esNuevo ? (
+            <fieldset className="selector-tipo">
+              <legend>Tipo</legend>
+              {(Object.entries(NOMBRE_TIPO) as [TipoContenido, string][]).map(([valor, nombre]) => (
+                <label key={valor}>
+                  <input
+                    type="radio"
+                    name="tipo"
+                    value={valor}
+                    checked={tipo === valor}
+                    onChange={() => {
+                      setTipo(valor)
+                      setFichero(null)
+                    }}
+                  />
+                  <IconoTipo tipo={valor} />
+                  {nombre}
+                </label>
+              ))}
+            </fieldset>
+          ) : (
+            <div className="campo">
+              Tipo
+              <div className="titulo-con-icono">
+                <IconoTipo tipo={tipo} />
+                <span className="texto-normal">{NOMBRE_TIPO[tipo]}</span>
+              </div>
+            </div>
+          )}
+
+          <label>
+            Título
+            <input required value={titulo} onChange={(e) => setTitulo(e.target.value)} />
+          </label>
+
+          {tipo === 'enlace' ? (
+            <label>
+              URL
+              <input
+                required
+                type="url"
+                placeholder="https://…"
+                value={url}
+                onChange={(e) => setUrl(e.target.value)}
+              />
+            </label>
+          ) : (
+            <label>
+              {esNuevo ? 'Fichero' : 'Sustituir el fichero (opcional)'}
+              <input
+                // Al cambiar de tipo se vacía el fichero elegido.
+                key={tipo}
+                type="file"
+                required={esNuevo}
+                accept={FORMATOS[tipo]}
+                onChange={(e) => setFichero(e.target.files?.[0] ?? null)}
+              />
+              <small>
+                {tipo === 'video' ? 'Solo MP4; la duración se lee del vídeo.' : 'PDF, Word, PNG o JPG.'}{' '}
+                Máximo {MAXIMO_MB} MB.
+              </small>
+            </label>
+          )}
+
+          {actual?.tiene_fichero && (
+            <div className="fichero-actual">
+              <span className="nota">Fichero actual</span>
+              <strong>
+                {[formatearDuracion(actual.duracion_seg), formatearTamano(actual.tamano_bytes)]
+                  .filter(Boolean)
+                  .join(' · ')}
+              </strong>
+              <a className="boton-enlace" href={urlFichero(actual.id)} target="_blank" rel="noreferrer">
+                Ver
+              </a>
+            </div>
+          )}
+
+          {error && (
+            <p className="alerta" role="alert">
+              {error}
+            </p>
+          )}
+
+          <div className="botones">
+            <button type="submit" className="boton" disabled={guardando}>
+              {guardando ? 'Guardando…' : 'Guardar'}
+            </button>
+            <Link className="boton-secundario" to="/contenidos">
+              Cancelar
+            </Link>
+          </div>
+        </form>
+
+        {actual && (
+          <section className="tarjeta">
+            <h2>Dónde se usa</h2>
+            <p className="subtitulo-tarjeta">
+              {actual.pasos > 0
+                ? `En ${contarPasos(actual.pasos)}. Mientras se use, no se puede borrar.`
+                : 'Todavía no está en ningún paso.'}
+            </p>
+            {actual.pasos > 0 && (
+              <div className="usos-envoltorio">
+                <UsosContenido contenidoId={actual.id} />
+              </div>
+            )}
+          </section>
+        )}
+      </div>
+    </div>
   )
 }
 

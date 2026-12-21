@@ -99,12 +99,41 @@ def test_no_se_mezclan_fases_de_otro_pais(cliente):
 
 def test_cambiar_las_fases(cliente):
     perfil = crear(cliente, fases=[{"fase_id": fase_de(None), "orden": 1}])
-    r = cliente.put(
-        f"/api/perfiles/{perfil['id']}/fases",
+    r = cliente.patch(
+        f"/api/perfiles/{perfil['id']}",
         json={"fases": [{"fase_id": fase_de(IRLANDA), "orden": 1}]},
     )
     assert r.status_code == 200
     assert [f["id"] for f in r.json()["fases"]] == [fase_de(IRLANDA)]
+
+
+def test_cambiar_destino_y_fases_a_la_vez(cliente):
+    perfil = crear(cliente, fases=[{"fase_id": fase_de(IRLANDA), "orden": 1}])
+    r = cliente.patch(
+        f"/api/perfiles/{perfil['id']}",
+        json={
+            "pais_destino_id": NORUEGA,
+            "fases": [{"fase_id": fase_de(NORUEGA), "orden": 1}],
+        },
+    )
+    assert r.status_code == 200
+    assert r.json()["destino"] == "Noruega"
+    assert [f["id"] for f in r.json()["fases"]] == [fase_de(NORUEGA)]
+
+
+def test_si_algo_falla_no_se_cambia_nada(cliente):
+    perfil = crear(cliente, fases=[{"fase_id": fase_de(None), "orden": 1}])
+    r = cliente.patch(
+        f"/api/perfiles/{perfil['id']}",
+        json={
+            "nombre": PREFIJO + "Otro",
+            "fases": [{"fase_id": fase_de(NORUEGA), "orden": 1}],
+        },
+    )
+    assert r.status_code == 422
+    despues = cliente.get(f"/api/perfiles/{perfil['id']}").json()
+    assert despues["nombre"] == PREFIJO + "Perfil"
+    assert [f["id"] for f in despues["fases"]] == [fase_de(None)]
 
 
 def test_desactivar_y_editar(cliente):
@@ -121,6 +150,8 @@ def test_desactivar_y_editar(cliente):
 
 def test_campos_obligatorios_no_se_vacian(cliente):
     perfil = crear(cliente)
+    url = f"/api/perfiles/{perfil['id']}"
+    assert cliente.patch(url, json={"fases": None}).status_code == 422
     assert (
         cliente.patch(
             f"/api/perfiles/{perfil['id']}", json={"activo": None}

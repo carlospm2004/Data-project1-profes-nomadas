@@ -123,3 +123,33 @@
 .tabla td.sin-cortes {
   white-space: nowrap;
 }
+
+/* Número de orden de una fase dentro de un perfil */
+.formulario input.orden-fase {
+  flex: none;
+  width: 64px;
+  text-align: center;
+  font-weight: 800;
+}
+
+/* Desplegable y botón para añadir una fase al perfil */
+.anadir-fase {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+}
+
+.anadir-fase select {
+  flex: 1;
+  min-width: 200px;
+}
+
+/* Fila de un perfil desactivado */
+.tabla tr.apagada td {
+  color: var(--pn-gris);
+}
+
+/* Primera columna de una tabla, que no se estrecha tanto que se lea mal */
+.tabla td.principal {
+  min-width: 220px;
+}

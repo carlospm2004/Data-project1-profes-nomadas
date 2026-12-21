@@ -90,10 +90,7 @@ class PerfilCambios(BaseModel):
     pais_origen_id: int | None = None
     pais_destino_id: int | None = None
     activo: bool | None = None
-
-
-class FasesDelPerfil(BaseModel):
-    fases: list[FaseElegida]
+    fases: list[FaseElegida] | None = None  # si viene, sustituye a las que tiene
 
 
 def error(codigo: int, mensaje: str) -> HTTPException:
@@ -219,34 +216,39 @@ def crear_perfil(datos: PerfilNuevo, conexion: Conexion) -> Perfil:
 
 @router.patch("/api/perfiles/{perfil_id}")
 def editar_perfil(perfil_id: int, datos: PerfilCambios, conexion: Conexion) -> Perfil:
-    """Solo cambia lo que viene en la petición. Para desactivarlo: {"activo": false}."""
+    """Solo cambia lo que viene en la petición, todo a la vez.
+
+    Para desactivarlo: {"activo": false}. Si vienen "fases", sustituyen a las
+    que tiene; tienen que valer para el destino con el que queda el perfil.
+    """
     actual = buscar(conexion, perfil_id)
-    valores = {
-        c: getattr(datos, c)
-        for c in PerfilCambios.model_fields
-        if c in datos.model_fields_set
-    }
+    columnas = [c for c in PerfilCambios.model_fields if c != "fases"]
+    valores = {c: getattr(datos, c) for c in columnas if c in datos.model_fields_set}
     if "nombre" in valores:
         valores["nombre"] = validar_nombre(valores["nombre"])
     if "descripcion" in valores:
         valores["descripcion"] = (valores["descripcion"] or "").strip() or None
     vacios = [c for c, v in valores.items() if v is None and c != "descripcion"]
+    if "fases" in datos.model_fields_set and datos.fases is None:
+        vacios.append("fases")
     if vacios:
         raise error(
             status.HTTP_422_UNPROCESSABLE_CONTENT,
             f"«{vacios[0]}» no puede estar vacío.",
         )
-    if (
-        valores.get("pais_destino_id", actual["pais_destino_id"])
-        != actual["pais_destino_id"]
-    ):
-        # Las fases que ya tiene tienen que valer para el destino nuevo.
-        fases = conexion.execute(
+
+    destino = valores.get("pais_destino_id", actual["pais_destino_id"])
+    fases = datos.fases
+    if fases is None:
+        filas = conexion.execute(
             "SELECT fase_id, orden FROM perfil_fase WHERE perfil_id = %s", (perfil_id,)
         ).fetchall()
-        validar_fases(
-            conexion, [FaseElegida(**f) for f in fases], valores["pais_destino_id"]
-        )
+        fases_que_valen = [FaseElegida(**f) for f in filas]
+    else:
+        fases_que_valen = fases
+    if fases is not None or destino != actual["pais_destino_id"]:
+        validar_fases(conexion, fases_que_valen, destino)
+
     if valores:
         # Los nombres de columna salen del modelo, nunca de la petición.
         asignaciones = ", ".join(f"{c} = %({c})s" for c in valores)
@@ -257,16 +259,8 @@ def editar_perfil(perfil_id: int, datos: PerfilCambios, conexion: Conexion) -> P
             )
         except psycopg.errors.ForeignKeyViolation:
             raise pais_o_programa_no_existe(conexion) from None
-        conexion.commit()
-    return ver_perfil(perfil_id, conexion)
-
-
-@router.put("/api/perfiles/{perfil_id}/fases")
-def cambiar_fases(perfil_id: int, datos: FasesDelPerfil, conexion: Conexion) -> Perfil:
-    """Sustituye las fases del perfil por las que vienen, con su orden."""
-    perfil = buscar(conexion, perfil_id)
-    validar_fases(conexion, datos.fases, perfil["pais_destino_id"])
-    guardar_fases(conexion, perfil_id, datos.fases)
+    if fases is not None:
+        guardar_fases(conexion, perfil_id, fases)
     conexion.commit()
     return ver_perfil(perfil_id, conexion)
 

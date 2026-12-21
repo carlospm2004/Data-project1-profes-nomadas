@@ -16,7 +16,8 @@ from fastapi.testclient import TestClient
 load_dotenv(Path(__file__).resolve().parents[2] / ".env")
 os.environ.setdefault("POSTGRES_HOST", "localhost")
 
-# Todo lo que creen los tests lleva este prefijo en el título, para borrarlo al acabar.
+# Todo lo que creen los tests lleva este prefijo en el título o el nombre,
+# para borrarlo al acabar.
 PREFIJO = "[test] "
 
 
@@ -35,6 +36,13 @@ def cliente(tmp_path, monkeypatch):
             (PREFIJO + "%",),
         )
         conexion.execute("DELETE FROM contenido WHERE titulo LIKE %s", (PREFIJO + "%",))
+        conexion.execute("DELETE FROM perfil WHERE nombre LIKE %s", (PREFIJO + "%",))
+        conexion.execute(
+            "DELETE FROM paso WHERE nombre LIKE %s OR fase_id IN"
+            " (SELECT id FROM fase WHERE nombre LIKE %s)",
+            (PREFIJO + "%", PREFIJO + "%"),
+        )
+        conexion.execute("DELETE FROM fase WHERE nombre LIKE %s", (PREFIJO + "%",))
 
 
 def conectar() -> psycopg.Connection:

@@ -2,12 +2,17 @@ import { useState } from 'react'
 import { Link, NavLink, Route, Routes, useLocation } from 'react-router'
 import './estilos/componentes.css'
 import './estilos/formularios.css'
+import './estilos/recorridos.css'
 import './App.css'
 import ContenidoFormulario from './paginas/ContenidoFormulario.tsx'
 import Contenidos from './paginas/Contenidos.tsx'
+import FaseFormulario from './paginas/FaseFormulario.tsx'
+import Fases from './paginas/Fases.tsx'
 import Inicio from './paginas/Inicio.tsx'
 import NoEncontrada from './paginas/NoEncontrada.tsx'
 import Paises from './paginas/Paises.tsx'
+import PerfilFormulario from './paginas/PerfilFormulario.tsx'
+import Perfiles from './paginas/Perfiles.tsx'
 
 function App() {
   // En el móvil el menú se abre con un botón y se cierra al cambiar de página.
@@ -42,6 +47,12 @@ function App() {
           <NavLink to="/contenidos">
             <span aria-hidden="true">🎬</span> Contenidos
           </NavLink>
+          <NavLink to="/fases">
+            <span aria-hidden="true">🧩</span> Fases
+          </NavLink>
+          <NavLink to="/perfiles">
+            <span aria-hidden="true">🧭</span> Perfiles
+          </NavLink>
           <NavLink to="/paises">
             <span aria-hidden="true">🌍</span> Países
           </NavLink>
@@ -54,6 +65,12 @@ function App() {
           <Route path="/contenidos" element={<Contenidos />} />
           <Route path="/contenidos/nuevo" element={<ContenidoFormulario />} />
           <Route path="/contenidos/:id" element={<ContenidoFormulario />} />
+          <Route path="/fases" element={<Fases />} />
+          <Route path="/fases/nueva" element={<FaseFormulario />} />
+          <Route path="/fases/:id" element={<FaseFormulario />} />
+          <Route path="/perfiles" element={<Perfiles />} />
+          <Route path="/perfiles/nuevo" element={<PerfilFormulario />} />
+          <Route path="/perfiles/:id" element={<PerfilFormulario />} />
           <Route path="/paises" element={<Paises />} />
           <Route path="*" element={<NoEncontrada />} />
         </Routes>

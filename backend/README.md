@@ -35,8 +35,28 @@ Si el contenedor `api` de Docker está encendido, ocupa el puerto 8000: apágalo
 | `DELETE /api/contenidos/{id}` | Borrarlo con su fichero; `409` si lo usa algún paso |
 | `GET /api/contenidos/{id}/pasos` | Dónde se usa, agrupado por fase |
 | `GET /api/contenidos/{id}/fichero` | El fichero, para verlo en el navegador |
+| `GET /api/fases` | Las fases, con cuántos pasos tienen y en cuántos perfiles se usan |
+| `GET /api/fases/{id}` | Una fase con sus pasos en orden y los perfiles que la usan |
+| `POST /api/fases` · `PATCH /api/fases/{id}` | Alta y edición de una fase (nombre, descripción y país; sin país es común) |
+| `DELETE /api/fases/{id}` | Borrarla con sus pasos; `409` si la usa algún perfil o sus pasos los tienen clientas |
+| `POST /api/fases/{id}/pasos` | Paso nuevo, al final de la fase |
+| `PATCH /api/pasos/{id}` · `DELETE /api/pasos/{id}` | Editar o borrar un paso; `409` al borrar si lo tienen clientas |
+| `PUT /api/fases/{id}/orden` | Reordenar los pasos (todos sus ids en el orden nuevo) |
+| `GET /api/hitos` | Los hitos, para elegirlos en los pasos |
+| `GET /api/perfiles` | Los perfiles, con sus fases y clientas activas; primero los activos |
+| `GET /api/perfiles/{id}` | Un perfil con sus fases en orden |
+| `POST /api/perfiles` | Alta de un perfil con sus fases |
+| `PATCH /api/perfiles/{id}` | Cambiar sus datos, sus fases o desactivarlo (`{"activo": false}`), todo a la vez |
+| `DELETE /api/perfiles/{id}` | Borrarlo; `409` si lo ha tenido alguna clienta (entonces se desactiva) |
+| `GET /api/programas` | Los programas, para elegirlos en los perfiles |
 
 La documentación completa se genera sola en http://localhost:8000/docs.
+
+## Fases, pasos y perfiles
+
+- Una **fase** se puede usar en varios perfiles: cambiarla la cambia en todos.
+- En un **perfil**, dos fases con el mismo número de orden van a la vez. Solo admite fases comunes o de su país de destino.
+- Lo que ya usan las clientas no se borra (`409`): un paso con tareas, una fase que lleva algún perfil o un perfil que ha tenido alguna clienta. Un perfil se desactiva para que no se asigne más.
 
 ## Ficheros de los contenidos
 
@@ -52,6 +72,8 @@ app/
 ├── main.py             La aplicación y sus endpoints sencillos
 ├── contenidos.py       API de contenidos (un router aparte)
 ├── paises.py           Resumen de cada país para la pantalla de Países
+├── fases.py            API de fases, pasos e hitos
+├── perfiles.py         API de perfiles y programas
 ├── almacenamiento.py   Guardar, abrir y borrar ficheros
 └── db.py               Conexión con la base de datos
 tests/                  Tests de la API con pytest

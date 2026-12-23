@@ -55,6 +55,15 @@ El equipo de Profes Nómadas podrá gestionar los recorridos, realizar el seguim
 - Identificación de los pasos en los que se producen los abandonos.
 - Tiempo medio de finalización de los recorridos.
 
+### Roles
+
+La aplicación tendrá dos roles:
+
+- **`admin`:** todas las personas que trabajan en Profes Nómadas, con los mismos derechos. Acceden al portal de administración.
+- **`clienta`:** cada clienta. Accede solo al portal del cliente y a su propia información.
+
+Decidido el 2026-12-23. Sustituye a los tres roles previstos al principio (`admin`, `equipo` y `clienta`).
+
 ### Funcionalidades fuera del alcance inicial
 
 - Integración y gestión del correo electrónico desde la WebApp.
@@ -76,7 +85,6 @@ Se priorizan las funcionalidades relacionadas con la gestión y el seguimiento d
 
 ## Cuestiones pendientes
 
-- Confirmar con la empresa los roles y permisos necesarios dentro del portal de administración.
 - Confirmar el CRM utilizado, los datos disponibles y el mecanismo de integración.
 - Definir cómo se aplicarán las modificaciones de los recorridos a los clientes que ya los tengan asignados.
 

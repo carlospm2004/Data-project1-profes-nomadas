@@ -355,7 +355,7 @@ def generar_orden(tablas: dict[str, dict]) -> str:
         "El mismo orden, contado como lo hace la empresa:",
         "",
         "1. **Catálogos:** países, programas e hitos.",
-        "2. **El equipo:** los usuarios admin y equipo.",
+        "2. **El equipo:** los usuarios admin.",
         "3. **La plantilla de recorridos:** contenidos, fases, pasos (con su hito si lo",
         "   tienen), FAQ y perfiles, y qué fases lleva cada perfil.",
         "4. **El alta de una clienta:** su usuario (si ya tiene login), la clienta y su",

@@ -61,7 +61,7 @@ Cuentas de acceso: equipo y clientas. Sin contraseñas.
 |---|---|---|---|---|---|
 | `id` | integer | no | `identidad` | PK | Identificador del usuario. |
 | `auth_uid` | text | no |  | UQ | Identificador del usuario en Identity Platform. |
-| `rol` | text | no |  |  | Qué puede hacer en la app: admin, equipo o clienta. |
+| `rol` | text | no |  |  | Qué puede hacer en la app: admin (todo el equipo, con los mismos derechos) o clienta. |
 | `nombre` | text | sí |  |  | Nombre de la persona del equipo; vacío en las clientas. |
 | `activo` | boolean | no | `true` |  | Si puede entrar en la app; para quitar acceso sin borrar el usuario. |
 | `ultimo_acceso` | timestamp with time zone | sí |  |  | Última vez que entró en la app. |
@@ -70,7 +70,7 @@ Cuentas de acceso: equipo y clientas. Sin contraseñas.
 **Reglas:**
 
 - `((rol = 'clienta') AND (nombre IS NULL)) OR ((rol <> 'clienta') AND (nombre IS NOT NULL))`
-- `rol ∈ {'admin', 'equipo', 'clienta'}`
+- `rol ∈ {'admin', 'clienta'}`
 
 ### cliente
 

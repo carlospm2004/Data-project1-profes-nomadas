@@ -9,7 +9,7 @@
    - `docs/` para documentación
    - `chore/` para configuración
 3. Haz commits pequeños y frecuentes, y referencia la issue (`Refs #N`).
-4. Abre una PR hacia `develop` y rellena la plantilla. `main` solo recibe promociones desde `develop`.
+4. Abre una PR hacia `develop` y rellena la plantilla. `main` solo recibe promociones desde `develop`; el CI falla si la PR viene de otra rama.
 5. Para mergear, el CI tiene que estar en verde y la PR necesita aprobaciones de code owners:
    - PR a `develop`: una aprobación.
    - PR a `main` (promoción desde `develop`): dos aprobaciones.
@@ -22,7 +22,7 @@ Cada job detecta primero si existe el código que tiene que revisar. Si no exist
 
 | Job | Qué comprueba | Cuándo se ejecuta |
 |---|---|---|
-| `actionlint` | Que los workflows de GitHub Actions son válidos | Siempre |
+| `actionlint` | Que los workflows de GitHub Actions son válidos y que las PR a `main` vienen de `develop` | Siempre; lo de `main`, solo en las PR a `main` |
 | `secrets` | Que no hay secretos (claves, tokens, contraseñas) en ningún commit del historial, con gitleaks | Siempre |
 | `ficheros` | Que no hay ficheros `.csv`, `.xlsx` ni `.env` (salvo `.env.example`) en ningún commit del historial | Siempre |
 | `format` | Linter y formato de Python con ruff | Si hay ficheros `.py` en `backend/` o `data/` |

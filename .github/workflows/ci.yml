@@ -59,6 +59,17 @@ jobs:
       - name: Ejecutar actionlint
         run: |
           "${RUNNER_TEMP}/actionlint" -color
+      # Va en este job porque ya es obligatorio para mezclar en main.
+      - name: Comprobar que a main solo se llega desde develop
+        if: github.event_name == 'pull_request' && github.base_ref == 'main'
+        env:
+          RAMA: ${{ github.head_ref }}
+          REPO: ${{ github.event.pull_request.head.repo.full_name }}
+        run: |
+          if [ "$RAMA" != "develop" ] || [ "$REPO" != "$GITHUB_REPOSITORY" ]; then
+            echo "::error::A main solo se llega desde develop. Cambia el destino de la PR a develop; después, ciérrala y vuelve a abrirla para repetir el CI."
+            exit 1
+          fi
 
   secrets:
     name: Secretos en el código (gitleaks)

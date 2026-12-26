@@ -9,6 +9,8 @@ Se basa en dos fuentes de la empresa:
 
 > **Importante:** la referencia visual es el prototipo de la empresa, **no** las pantallas que hay ahora en el código (Inicio y Países). Esas pantallas son del esqueleto: solo sirven para comprobar que el frontend, la API y la base de datos se comunican. No tienen diseño y no se deben copiar.
 
+El resultado de aplicar esta guía a cada pantalla está en el [mockup](docs/mockup/README.md): 21 capturas con la issue de cada una.
+
 Si una pantalla necesita algo que no está aquí, se usa lo más parecido de esta guía y se propone añadirlo en una PR. No se inventan colores, fuentes ni componentes nuevos por cuenta propia.
 
 ---
@@ -104,46 +106,50 @@ La presentación de la marca usa dos fuentes:
 ### Panel del equipo (escritorio)
 
 ```
-┌───────────────┬──────────────────────────────────────────────┐
-│ Profes ★      │  Título de la página                         │
-│ nómadas       │  Subtítulo en gris                           │
-│               │                                              │
-│ ▌Resumen      │  ┌────────┐ ┌────────┐ ┌────────┐ ┌────────┐ │
-│  Bandeja      │  │ Número │ │ Número │ │ Número │ │ Número │ │
-│  Expedientes  │  └────────┘ └────────┘ └────────┘ └────────┘ │
-│  Tareas       │                                              │
-│  Directorio   │  ┌──────────────────────────────────────────┐│
-│  Contenido    │  │ Tarjeta con tabla                        ││
-│  Datos al día │  └──────────────────────────────────────────┘│
-└───────────────┴──────────────────────────────────────────────┘
+┌──────────────────────────────────────────────────────────────┐
+│ Profes ★ Nómadas │ Panel del equipo  Ver como profe (L) Laura│
+├──────────┬───────────────────────────────────────────────────┤
+│   (▦)    │  Título de la página                              │
+│ Resumen  │  Subtítulo en gris                                │
+│          │                                                   │
+│    ☺     │  ┌────────┐ ┌────────┐ ┌────────┐ ┌────────┐      │
+│ Clientas │  │ Número │ │ Número │ │ Número │ │ Número │      │
+│ ──────── │  └────────┘ └────────┘ └────────┘ └────────┘      │
+│    ⇄     │  ┌───────────────────────────────────────────┐    │
+│  Fases   │  │ Tarjeta con tabla                         │    │
+│    …     │  └───────────────────────────────────────────┘    │
+└──────────┴───────────────────────────────────────────────────┘
 ```
 
-- Menú lateral fijo, de 220 px, fondo blanco y logotipo arriba.
-- La opción activa lleva fondo `--pn-lila`, texto `--pn-rojo-oscuro` y negrita.
+- Barra fija arriba, de 68 px y fondo blanco: logotipo, nombre de la zona, botón para cambiar de vista y persona que ha entrado.
+- Menú lateral fijo, de 116 px y fondo blanco. Cada opción es un icono de línea con su nombre debajo.
+- La opción activa lleva una píldora `--pn-lila` detrás del icono.
 - Contenido con un ancho máximo de 1200 px.
 
 ### Portal de la clienta (móvil)
 
 ```
 ┌──────────────────────────┐
-│ Hola, Lucía · Crèche     │  ← cabecera con degradado rojo → lila
-│ Fase 4 de 7 · Busco...   │
-│ ▬ ▬ ▬ ▬ ▭ ▭ ▭            │  ← progreso por fases
+│ Profes ★ Nómadas    Ver… │  ← barra blanca con el logotipo
 ├──────────────────────────┤
+│ ┌──────────────────────┐ │
+│ │ Hola, Lucía          │ │  ← tarjeta de viaje, en todas las pantallas:
+│ │ Fase 2 de 6 ▬ ▬ ▭ ▭  │ │    el saludo, la fase y el progreso
+│ └──────────────────────┘ │
 │ ┌──────────────────────┐ │
 │ │ ¿Voy bien?           │ │  ← tarjetas una debajo de otra
 │ └──────────────────────┘ │
-│ ┌──────────────────────┐ │
-│ │ Tu próximo paso  [→] │ │
-│ └──────────────────────┘ │
 ├──────────────────────────┤
-│ Proceso  Aula  Papeles … │  ← barra de navegación inferior
+│ Inicio  Proceso  Aula  … │  ← barra de navegación inferior
 └──────────────────────────┘
 ```
 
 - Una sola columna, ancho máximo de 480 px.
-- Cabecera con el saludo, la fase actual y la barra de progreso por fases.
-- Barra de navegación fija abajo, con un máximo de 5 opciones. La activa, en `--pn-rojo-oscuro`.
+- Barra fija arriba, de 56 px y fondo blanco: logotipo y botón para cambiar de vista.
+- Todas las pantallas empiezan con la tarjeta de viaje: cabecera azul con el programa, el saludo, el trayecto y el sello del país; debajo, la fase actual y la barra de progreso por fases.
+- Barra de navegación fija abajo, con un máximo de 5 opciones: icono de línea y nombre. La activa, con una píldora `--pn-lila` detrás del icono.
+
+Los iconos son de línea, como en el [mockup](docs/mockup/README.md).
 
 ### Tamaños de pantalla
 
@@ -323,4 +329,3 @@ Reglas:
 
 - Licencia web de las fuentes Hagrid y Object Sans.
 - Logotipo en SVG (el texto «nómadas» va en letra manuscrita y no se debe imitar).
-- Iconos de la barra de navegación del móvil.

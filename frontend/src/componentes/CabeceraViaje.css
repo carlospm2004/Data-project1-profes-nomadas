@@ -1,0 +1,105 @@
+/* Tarjeta de viaje: cabecera de color con el sello y corte de billete. */
+
+.tarjeta-viaje {
+  position: relative;
+  padding: 0;
+  overflow: hidden;
+}
+
+.viaje {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  min-height: 144px;
+  padding: 0 26px;
+  background: var(--pn-azul);
+}
+
+.viaje h2 {
+  margin: 6px 0 5px;
+}
+
+.trayecto {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  font-weight: 600;
+}
+
+.trayecto img {
+  width: 92px;
+}
+
+.sello {
+  flex: none;
+  width: 146px;
+}
+
+/* Línea de puntos con una muesca a cada lado, como un billete */
+.corte {
+  position: relative;
+  height: 1px;
+  margin: 0 14px;
+  border-top: 2px dashed var(--pn-borde);
+}
+
+.corte::before,
+.corte::after {
+  content: '';
+  position: absolute;
+  top: -14px;
+  width: 24px;
+  height: 24px;
+  border: 1px solid var(--pn-borde);
+  border-radius: 50%;
+  background: var(--pn-crema);
+}
+
+.corte::before {
+  left: -28px;
+}
+
+.corte::after {
+  right: -28px;
+}
+
+.datos-perfil {
+  padding: 24px;
+}
+
+.portal .viaje {
+  min-height: 118px;
+  padding: 0 12px 0 18px;
+}
+
+.portal .viaje h1 {
+  margin: 4px 0;
+}
+
+.portal .trayecto {
+  gap: 7px;
+  font-size: 15px;
+}
+
+.portal .trayecto img {
+  width: 67px;
+}
+
+.portal .sello {
+  width: 114px;
+}
+
+@media (max-width: 767px) {
+  .contenido .viaje {
+    padding: 12px 18px;
+  }
+
+  .contenido .sello {
+    width: 114px;
+  }
+
+  .contenido .trayecto img {
+    width: 56px;
+  }
+}

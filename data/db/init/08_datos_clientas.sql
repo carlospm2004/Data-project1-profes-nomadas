@@ -9,9 +9,9 @@
 -- Equipo
 -- -----------------------------------------------------------------------------
 INSERT INTO usuario (auth_uid, rol, nombre, ultimo_acceso) VALUES
-    ('demo-admin-1',  'admin',  'Laura',  now() - interval '2 hours'),
-    ('demo-equipo-1', 'equipo', 'Carles', now() - interval '1 day'),
-    ('demo-equipo-2', 'equipo', 'Marta',  now() - interval '3 days');
+    ('demo-admin-1', 'admin', 'Laura',  now() - interval '2 hours'),
+    ('demo-admin-2', 'admin', 'Carles', now() - interval '1 day'),
+    ('demo-admin-3', 'admin', 'Marta',  now() - interval '3 days');
 
 -- -----------------------------------------------------------------------------
 -- Ficha de cada clienta de prueba. Tabla temporal: solo existe mientras se

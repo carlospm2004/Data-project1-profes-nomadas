@@ -79,7 +79,7 @@ La documentación completa del modelo está en [`docs/modelo-de-datos/`](../docs
 |---|---|
 | Países | Irlanda y Noruega como destino; España como origen |
 | Perfiles | Crèche, Primaria y Secundaria de España a Irlanda, y Primaria de España a Noruega |
-| Equipo | Laura (admin), Carles y Marta |
+| Equipo | Laura, Carles y Marta (admin) |
 | Clientas | 12, en distintas situaciones: al día, con retraso, paradas, pausada, colocada, recién llegada y una baja anonimizada |
 | Histórico | 100 profes inventadas (`Profe D001`…), con la estructura del CSV de la empresa |
 

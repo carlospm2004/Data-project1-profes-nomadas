@@ -136,12 +136,17 @@ class Tarea(BaseModel):
 class FaseRecorrido(BaseModel):
     id: int
     nombre: str
+    # Las fases paralelas comparten número. Vacío si el perfil ya no la lleva.
+    orden: int | None
     tareas: list[Tarea]
 
 
 class Recorrido(BaseModel):
     nombre: str | None
     apellidos: str | None
+    programa: str
+    origen: str
+    destino: str
     perfil: str | None
     fecha_inicio: date | None
     fecha_fin: date | None
@@ -152,9 +157,14 @@ class Recorrido(BaseModel):
 def ver_recorrido(cliente_id: int, conexion: Conexion) -> Recorrido:
     ficha = conexion.execute(
         """
-        SELECT cc.nombre, cc.apellidos, pf.nombre AS perfil, a.fecha_inicio,
+        SELECT cc.nombre, cc.apellidos, pr.nombre AS programa,
+               po.nombre AS origen, pd.nombre AS destino,
+               pf.nombre AS perfil, a.fecha_inicio,
                a.fecha_fin, a.id AS asignacion_id, a.perfil_id
         FROM cliente c
+        JOIN programa pr ON pr.id = c.programa_id
+        JOIN pais po ON po.id = c.pais_origen_id
+        JOIN pais pd ON pd.id = c.pais_destino_id
         LEFT JOIN cliente_contacto cc ON cc.cliente_id = c.id
         LEFT JOIN asignacion a ON a.cliente_id = c.id
         LEFT JOIN perfil pf ON pf.id = a.perfil_id
@@ -170,7 +180,7 @@ def ver_recorrido(cliente_id: int, conexion: Conexion) -> Recorrido:
     # Las tareas asignadas se conservan aunque el perfil cambie de fases.
     filas = conexion.execute(
         """
-        SELECT f.id AS fase_id, f.nombre AS fase, t.id, p.nombre, t.estado,
+        SELECT f.id AS fase_id, f.nombre AS fase, pf.orden, t.id, p.nombre, t.estado,
                t.fecha_inicio, t.fecha_fin,
                CASE WHEN t.estado = 'en_curso' AND t.fecha_inicio IS NOT NULL
                     THEN coalesce(%s::date, current_date) - t.fecha_inicio
@@ -188,7 +198,12 @@ def ver_recorrido(cliente_id: int, conexion: Conexion) -> Recorrido:
     for fila in filas:
         if not fases or fases[-1].id != fila["fase_id"]:
             fases.append(
-                FaseRecorrido(id=fila["fase_id"], nombre=fila["fase"], tareas=[])
+                FaseRecorrido(
+                    id=fila["fase_id"],
+                    nombre=fila["fase"],
+                    orden=fila["orden"],
+                    tareas=[],
+                )
             )
         fases[-1].tareas.append(Tarea(**fila))
     return Recorrido(**ficha, fases=fases)

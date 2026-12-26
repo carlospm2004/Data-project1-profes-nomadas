@@ -29,6 +29,7 @@ Si el contenedor `api` de Docker está encendido, ocupa el puerto 8000: apágalo
 | `GET /api/clientas/{cliente_id}/perfiles` | Perfiles compatibles activos con su número de pasos. Solo incluye perfiles con pasos. |
 | `POST /api/clientas/{cliente_id}/asignaciones` | Recibe `{"perfil_id": 3}` y devuelve `asignacion_id` y `tareas_generadas` (201). Requiere un perfil activo con pasos del mismo programa, origen y destino. Si ya hay una asignación activa devuelve 409. |
 | `GET /api/clientas/{cliente_id}/recorrido` | Tareas por fase con estado y fechas de la asignación activa o la última cerrada. Sin asignaciones devuelve perfil nulo y fases vacías. |
+| `PATCH /api/tareas/{id}` | Cambiar el estado de una tarea. Recibe `{"estado": "hecha", "fecha": "2026-12-20"}` (la fecha es opcional: sin ella, hoy) y devuelve la tarea con sus fechas y `posteriores_afectadas`. `404` si no existe; `409` si el cambio no está permitido, la frena un paso bloqueante o el recorrido está cerrado; `422` si el estado o la fecha no son válidos |
 | `GET /api/clientas` | Clientas con su nombre, apellidos, estado, programa, destino y perfil activo. Sin contacto o perfil activo, los campos correspondientes valen `null`. |
 | `GET /api/paises` | Los países de la tabla `pais` |
 | `GET /api/paises/resumen` | Cada país con sus clientas de destino (por estado), las que vienen de él y sus recorridos con las fases en orden |
@@ -62,6 +63,24 @@ La documentación completa se genera sola en http://localhost:8000/docs.
 - En un **perfil**, dos fases con el mismo número de orden van a la vez. Solo admite fases comunes o de su país de destino.
 - Lo que ya usan las clientas no se borra (`409`): un paso con tareas, una fase que lleva algún perfil o un perfil que ha tenido alguna clienta. Un perfil se desactiva para que no se asigne más.
 
+## Tareas
+
+Una tarea es un paso del recorrido de una clienta. Hay que empezarla antes de completarla, para guardar siempre las dos fechas.
+
+| De | A | Qué pasa con las fechas |
+|---|---|---|
+| `pendiente` | `en_curso` | Guarda la de inicio |
+| `en_curso` | `hecha` | Guarda la de fin y cuándo se registró; conserva la de inicio |
+| `pendiente` o `en_curso` | `omitida` | Quedan vacías |
+| `hecha` | `en_curso` | Borra la de fin y la de registro; conserva la de inicio |
+| `en_curso`, `hecha` u `omitida` | `pendiente` | Quedan vacías |
+
+- **Fecha:** solo se envía al empezar o al completar. No puede ser futura, ni la de fin anterior a la de inicio.
+- **Pasos bloqueantes:** hasta que se complete u omita, un paso bloqueante no deja empezar ni completar los pasos posteriores de su fase ni los de las fases siguientes. No frena las fases que van en paralelo. Una tarea frenada sí se puede omitir o deshacer. Si se quita una fase del perfil, sus pasos dejan de frenar.
+- **Deshacer un paso bloqueante:** no cambia los pasos posteriores. La respuesta trae en `posteriores_afectadas` los que ya estaban en curso o hechos; en los demás cambios va vacía.
+- **Recorrido cerrado:** si la asignación tiene fecha de fin, sus tareas no se pueden cambiar.
+- **Pendiente:** omitir y deshacer serán solo del admin; se comprobará cuando haya login.
+
 ## Ficheros de los contenidos
 
 - **Dónde se guardan:** en la carpeta de `ALMACENAMIENTO_DIR` (en Docker, el volumen `ficheros`). En la base de datos solo va su clave (`contenido.ruta_bucket`), que será la ruta en el bucket de Cloud Storage; cuando llegue, solo cambia `almacenamiento.py`.
@@ -76,6 +95,7 @@ app/
 ├── main.py             La aplicación y sus endpoints sencillos
 ├── contenidos.py       API de contenidos (un router aparte)
 ├── clientas.py         Listado de clientas y perfil activo
+├── tareas.py           Empezar, completar, omitir y deshacer tareas
 ├── paises.py           Resumen de cada país para la pantalla de Países
 ├── fases.py            API de fases, pasos e hitos
 ├── perfiles.py         API de perfiles y programas

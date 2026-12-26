@@ -1,320 +1,78 @@
+"""Tests del seguimiento de tareas, con un perfil de prueba propio.
+
+Fases del perfil (B y C van en paralelo):
+    A: A1, A2 (bloqueante), A3  →  B: B1, B2, B3  y  C: C1  →  D: D1
+
+El recorrido empezó hace 30 días. En los tests, una tarea se escribe como
+(estado, inicio, fin), con las fechas en días respecto a hoy: -5 es hace 5 días.
+"""
+
+from datetime import date, timedelta
+from types import SimpleNamespace
+
 import pytest
 
 from tests.conftest import PREFIJO, conectar
 
-
-@pytest.fixture
-def clienta_con_recorrido(cliente):
-    """Clienta temporal con el perfil de crèche asignado; se borra al acabar."""
-    with conectar() as db:
-        perfil_id, programa, origen, destino = db.execute(
-            "SELECT id, programa_id, pais_origen_id, pais_destino_id FROM perfil "
-            "WHERE nombre = 'Crèche · España → Irlanda'"
-        ).fetchone()
-        cliente_id = db.execute(
-            "INSERT INTO cliente (programa_id, pais_origen_id, pais_destino_id) "
-            "VALUES (%s, %s, %s) RETURNING id",
-            (programa, origen, destino),
-        ).fetchone()[0]
-
-    try:
-        respuesta = cliente.post(
-            f"/api/clientas/{cliente_id}/asignaciones", json={"perfil_id": perfil_id}
-        )
-        assert respuesta.status_code == 201
-        yield cliente_id
-    finally:
-        with conectar() as db:
-            # Al borrar la asignación se borran también sus tareas.
-            db.execute("DELETE FROM asignacion WHERE cliente_id = %s", (cliente_id,))
-            db.execute("DELETE FROM cliente WHERE id = %s", (cliente_id,))
-
-
-def tareas_del_recorrido(cliente, cliente_id):
-    recorrido = cliente.get(f"/api/clientas/{cliente_id}/recorrido").json()
-    return [tarea for fase in recorrido["fases"] for tarea in fase["tareas"]]
-
-
-def test_empezar_tarea(cliente, clienta_con_recorrido):
-    primera, *resto = tareas_del_recorrido(cliente, clienta_con_recorrido)
-    respuesta = cliente.patch(
-        f"/api/tareas/{primera['id']}", json={"estado": "en_curso"}
-    )
-    assert respuesta.status_code == 200
-    with conectar() as db:
-        hoy = db.execute("SELECT current_date").fetchone()[0].isoformat()
-    assert respuesta.json() == {
-        "id": primera["id"],
-        "estado": "en_curso",
-        "fecha_inicio": hoy,
-        "fecha_fin": None,
-        "fecha_registro": None,
-        "posteriores_afectadas": [],
-    }
-
-    # El cambio se ve en el recorrido y no afecta a las demás tareas.
-    empezada, *demas = tareas_del_recorrido(cliente, clienta_con_recorrido)
-    assert empezada["id"] == primera["id"]
-    assert empezada["estado"] == "en_curso"
-    assert empezada["fecha_inicio"] == hoy
-    assert demas == resto
-
-
-def test_empezar_tarea_inexistente(cliente):
-    respuesta = cliente.patch("/api/tareas/0", json={"estado": "en_curso"})
-    assert respuesta.status_code == 404
-    assert respuesta.json()["detail"] == "No se encontró la tarea."
-
-
-def test_estado_no_valido(cliente, clienta_con_recorrido):
-    tarea = tareas_del_recorrido(cliente, clienta_con_recorrido)[0]
-    respuesta = cliente.patch(
-        f"/api/tareas/{tarea['id']}", json={"estado": "inventado"}
-    )
-    assert respuesta.status_code == 422
-    assert tareas_del_recorrido(cliente, clienta_con_recorrido)[0] == tarea
-
-
-def dia(dias):
-    """Fecha a tantos días de hoy, según la base de datos."""
-    with conectar() as db:
-        return db.execute("SELECT current_date + %s::int", (dias,)).fetchone()[0]
-
-
-def buscar_tarea(cliente, cliente_id, nombre):
-    tareas = tareas_del_recorrido(cliente, cliente_id)
-    return next(tarea["id"] for tarea in tareas if tarea["nombre"] == nombre)
-
-
-def preparar_tarea(cliente, cliente_id, estado, nombre="Empieza con nosotras"):
-    """Deja una tarea en ese estado: empezó hace 5 días y acabó hace 2."""
-    tarea_id = buscar_tarea(cliente, cliente_id, nombre)
-    inicio = dia(-5) if estado in ("en_curso", "hecha") else None
-    fin = dia(-2) if estado == "hecha" else None
-    with conectar() as db:
-        db.execute(
-            "UPDATE tarea_cliente SET estado = %s, fecha_inicio = %s, fecha_fin = %s,"
-            " fecha_registro = %s WHERE id = %s",
-            (estado, inicio, fin, fin, tarea_id),
-        )
-    return tarea_id
-
-
-def leer_tarea(tarea_id):
-    with conectar() as db:
-        return db.execute(
-            "SELECT estado, fecha_inicio, fecha_fin, fecha_registro"
-            " FROM tarea_cliente WHERE id = %s",
-            (tarea_id,),
-        ).fetchone()
-
-
-# Inicio y fin son los días respecto a hoy que deben quedar guardados.
-@pytest.mark.parametrize(
-    ("actual", "nuevo", "dias", "inicio", "fin"),
-    [
-        ("pendiente", "en_curso", None, 0, None),
-        ("pendiente", "en_curso", -1, -1, None),
-        ("en_curso", "hecha", None, -5, 0),
-        ("en_curso", "hecha", -1, -5, -1),
-        ("en_curso", "hecha", -5, -5, -5),  # empezada y acabada el mismo día
-        ("pendiente", "omitida", None, None, None),
-        ("en_curso", "omitida", None, None, None),
-        ("hecha", "en_curso", None, -5, None),
-        ("en_curso", "pendiente", None, None, None),
-        ("hecha", "pendiente", None, None, None),
-        ("omitida", "pendiente", None, None, None),
-    ],
-)
-def test_cambios_permitidos(
-    cliente, clienta_con_recorrido, actual, nuevo, dias, inicio, fin
-):
-    tarea_id = preparar_tarea(cliente, clienta_con_recorrido, actual)
-    cuerpo = {"estado": nuevo}
-    if dias is not None:
-        cuerpo["fecha"] = dia(dias).isoformat()
-    respuesta = cliente.patch(f"/api/tareas/{tarea_id}", json=cuerpo)
-    assert respuesta.status_code == 200
-
-    fecha_inicio = None if inicio is None else dia(inicio).isoformat()
-    fecha_fin = None if fin is None else dia(fin).isoformat()
-    datos = respuesta.json()
-    en_recorrido = tareas_del_recorrido(cliente, clienta_con_recorrido)[0]
-    for tarea in (datos, en_recorrido):
-        assert tarea["id"] == tarea_id
-        assert tarea["estado"] == nuevo
-        assert tarea["fecha_inicio"] == fecha_inicio
-        assert tarea["fecha_fin"] == fecha_fin
-    # Solo una tarea hecha tiene fecha de registro.
-    assert (datos["fecha_registro"] is not None) == (nuevo == "hecha")
-
-
-@pytest.mark.parametrize(
-    ("actual", "nuevo", "mensaje"),
-    [
-        ("pendiente", "pendiente", "La tarea ya está pendiente."),
-        ("pendiente", "hecha", "Primero hay que empezar la tarea."),
-        ("en_curso", "en_curso", "La tarea ya está en curso."),
-        ("hecha", "hecha", "La tarea ya está hecha."),
-        ("hecha", "omitida", "No se puede pasar de «hecha» a «omitida»."),
-        ("omitida", "omitida", "La tarea ya está omitida."),
-        ("omitida", "en_curso", "No se puede pasar de «omitida» a «en curso»."),
-        ("omitida", "hecha", "No se puede pasar de «omitida» a «hecha»."),
-    ],
-)
-def test_cambios_no_permitidos(cliente, clienta_con_recorrido, actual, nuevo, mensaje):
-    tarea_id = preparar_tarea(cliente, clienta_con_recorrido, actual)
-    antes = leer_tarea(tarea_id)
-    respuesta = cliente.patch(f"/api/tareas/{tarea_id}", json={"estado": nuevo})
-    assert respuesta.status_code == 409
-    assert respuesta.json()["detail"] == mensaje
-    assert leer_tarea(tarea_id) == antes
-
-
-def test_corregir_la_fecha_de_fin(cliente, clienta_con_recorrido):
-    tarea_id = preparar_tarea(cliente, clienta_con_recorrido, "en_curso")
-    url = f"/api/tareas/{tarea_id}"
-    buena = dia(-3).isoformat()
-    assert cliente.patch(url, json={"estado": "hecha"}).status_code == 200
-    assert cliente.patch(url, json={"estado": "en_curso"}).status_code == 200
-    respuesta = cliente.patch(url, json={"estado": "hecha", "fecha": buena})
-    assert respuesta.status_code == 200
-    assert respuesta.json()["fecha_inicio"] == dia(-5).isoformat()
-    assert respuesta.json()["fecha_fin"] == buena
-
-
-# Días de hoy a la fecha enviada, y el error que debe dar.
-@pytest.mark.parametrize(
-    ("actual", "nuevo", "dias", "mensaje"),
-    [
-        ("pendiente", "en_curso", 1, "La fecha no puede ser futura."),
-        ("en_curso", "hecha", 1, "La fecha no puede ser futura."),
-        ("en_curso", "hecha", -6, "La fecha de fin no puede ser anterior al inicio"),
-        ("pendiente", "omitida", -1, "La fecha solo se indica al empezar"),
-        ("en_curso", "omitida", -1, "La fecha solo se indica al empezar"),
-        ("hecha", "en_curso", -1, "La fecha solo se indica al empezar"),
-        ("en_curso", "pendiente", -1, "La fecha solo se indica al empezar"),
-        ("hecha", "pendiente", -1, "La fecha solo se indica al empezar"),
-        ("omitida", "pendiente", -1, "La fecha solo se indica al empezar"),
-    ],
-)
-def test_fechas_no_validas(
-    cliente, clienta_con_recorrido, actual, nuevo, dias, mensaje
-):
-    tarea_id = preparar_tarea(cliente, clienta_con_recorrido, actual)
-    antes = leer_tarea(tarea_id)
-    respuesta = cliente.patch(
-        f"/api/tareas/{tarea_id}",
-        json={"estado": nuevo, "fecha": dia(dias).isoformat()},
-    )
-    assert respuesta.status_code == 422
-    assert respuesta.json()["detail"].startswith(mensaje)
-    if dias == -6:
-        assert f"{dia(-5):%d/%m/%Y}" in respuesta.json()["detail"]
-    assert leer_tarea(tarea_id) == antes
-
-
-def cerrar_recorrido(cliente_id):
-    # La aplicación todavía no permite cerrarlo, así que se hace por SQL.
-    with conectar() as db:
-        db.execute(
-            "UPDATE asignacion SET fecha_fin = current_date WHERE cliente_id = %s",
-            (cliente_id,),
-        )
-
-
-# Con el recorrido abierto, todos estos cambios serían válidos.
-@pytest.mark.parametrize(
-    ("actual", "nuevo"),
-    [
-        ("pendiente", "en_curso"),
-        ("en_curso", "hecha"),
-        ("pendiente", "omitida"),
-        ("hecha", "en_curso"),
-        ("hecha", "pendiente"),
-    ],
-)
-def test_recorrido_cerrado(cliente, clienta_con_recorrido, actual, nuevo):
-    tarea_id = preparar_tarea(cliente, clienta_con_recorrido, actual)
-    cerrar_recorrido(clienta_con_recorrido)
-    antes = leer_tarea(tarea_id)
-    respuesta = cliente.patch(f"/api/tareas/{tarea_id}", json={"estado": nuevo})
-    assert respuesta.status_code == 409
-    assert (
-        respuesta.json()["detail"]
-        == "El recorrido está cerrado y no se puede modificar."
-    )
-    assert leer_tarea(tarea_id) == antes
-
-
-def test_un_recorrido_cerrado_no_bloquea_el_nuevo(cliente, clienta_con_recorrido):
-    antigua = tareas_del_recorrido(cliente, clienta_con_recorrido)[0]["id"]
-    cerrar_recorrido(clienta_con_recorrido)
-    with conectar() as db:
-        perfil_id = db.execute(
-            "SELECT perfil_id FROM asignacion WHERE cliente_id = %s",
-            (clienta_con_recorrido,),
-        ).fetchone()[0]
-    asignar = cliente.post(
-        f"/api/clientas/{clienta_con_recorrido}/asignaciones",
-        json={"perfil_id": perfil_id},
-    )
-    assert asignar.status_code == 201
-
-    nueva = tareas_del_recorrido(cliente, clienta_con_recorrido)[0]["id"]
-    assert nueva != antigua
-    empezar = {"estado": "en_curso"}
-    assert cliente.patch(f"/api/tareas/{nueva}", json=empezar).status_code == 200
-    assert cliente.patch(f"/api/tareas/{antigua}", json=empezar).status_code == 409
-
-
-# Pasos bloqueantes. En el perfil de crèche lo son REVISION (fase 2) y PAPELES
-# (fase 4, que va en paralelo con la mudanza).
-REVISION = "Revisamos tu CV y tu carta"
-PAPELES = "Presenta los papeles"
-FRENADA_POR_REVISION = f"Antes hay que completar «{REVISION}» (fase «CV y carta»)."
+FASES = {
+    "A": (1, ["A1", "A2", "A3"]),
+    "B": (2, ["B1", "B2", "B3"]),
+    "C": (2, ["C1"]),
+    "D": (3, ["D1"]),
+}
+AL_EMPEZAR = {"A1": ("en_curso", -30, None)}
+FASE_A_HECHA = {
+    "A1": ("hecha", -30, -25),
+    "A2": ("hecha", -25, -20),
+    "A3": ("hecha", -20, -10),
+}
 
 
 @pytest.fixture
-def recorrido_temporal(cliente):
-    """Clienta con un perfil de prueba: una fase con un bloqueante en medio y otra."""
+def recorrido(cliente):
+    """Clienta temporal con el perfil de prueba asignado; se borra al acabar."""
+    fases = {}
     with conectar() as db:
-        perfil_id, programa, origen, destino = db.execute(
+        perfil_id, *datos = db.execute(
             "INSERT INTO perfil (nombre, programa_id, pais_origen_id, pais_destino_id)"
             " SELECT %s, programa_id, pais_origen_id, pais_destino_id FROM perfil"
             " WHERE nombre = 'Crèche · España → Irlanda'"
             " RETURNING id, programa_id, pais_origen_id, pais_destino_id",
             (PREFIJO + "Perfil",),
         ).fetchone()
-        fases = []
-        for orden, pasos in enumerate((["Antes", "Bloqueante", "Después"], ["Final"])):
-            fase_id = db.execute(
+        for letra, (orden, pasos) in FASES.items():
+            fases[letra] = db.execute(
                 "INSERT INTO fase (nombre) VALUES (%s) RETURNING id",
-                (f"{PREFIJO}Fase {orden + 1}",),
+                (PREFIJO + letra,),
             ).fetchone()[0]
-            fases.append(fase_id)
             db.execute(
                 "INSERT INTO perfil_fase (perfil_id, fase_id, orden) VALUES (%s, %s, %s)",
-                (perfil_id, fase_id, orden + 1),
+                (perfil_id, fases[letra], orden),
             )
-            for posicion, nombre in enumerate(pasos):
+            for posicion, nombre in enumerate(pasos, start=1):
                 db.execute(
                     "INSERT INTO paso (fase_id, orden, nombre, tipo, depende_de, bloqueante)"
                     " VALUES (%s, %s, %s, 'marcar', 'profe', %s)",
-                    (fase_id, posicion + 1, PREFIJO + nombre, nombre == "Bloqueante"),
+                    (fases[letra], posicion, PREFIJO + nombre, nombre == "A2"),
                 )
         cliente_id = db.execute(
-            "INSERT INTO cliente (programa_id, pais_origen_id, pais_destino_id) "
-            "VALUES (%s, %s, %s) RETURNING id",
-            (programa, origen, destino),
+            "INSERT INTO cliente (programa_id, pais_origen_id, pais_destino_id)"
+            " VALUES (%s, %s, %s) RETURNING id",
+            datos,
         ).fetchone()[0]
 
+    datos = SimpleNamespace(
+        api=cliente, cliente_id=cliente_id, perfil_id=perfil_id, fases=fases
+    )
     try:
-        respuesta = cliente.post(
-            f"/api/clientas/{cliente_id}/asignaciones", json={"perfil_id": perfil_id}
-        )
-        assert respuesta.status_code == 201
-        yield cliente_id, fases[0]
+        asignar(datos)
+        with conectar() as db:
+            db.execute(
+                "UPDATE asignacion SET fecha_inicio = current_date - 30 WHERE id = %s",
+                (datos.asignacion_id,),
+            )
+        poner(datos, AL_EMPEZAR)
+        yield datos
     finally:
         # El perfil, las fases y los pasos los borra la fixture «cliente».
         with conectar() as db:
@@ -322,141 +80,347 @@ def recorrido_temporal(cliente):
             db.execute("DELETE FROM cliente WHERE id = %s", (cliente_id,))
 
 
-@pytest.mark.parametrize(
-    ("actual", "nuevo"), [("pendiente", "en_curso"), ("en_curso", "hecha")]
-)
-@pytest.mark.parametrize(
-    "paso", ["Ver el vídeo sobre las crèches", "Saca tu número fiscal (PPS)"]
-)
-def test_un_bloqueante_frena_las_fases_posteriores(
-    cliente, clienta_con_recorrido, paso, actual, nuevo
-):
-    # Al último paso lo frenan los dos bloqueantes: el mensaje nombra el primero.
-    tarea_id = preparar_tarea(cliente, clienta_con_recorrido, actual, paso)
-    antes = leer_tarea(tarea_id)
-    respuesta = cliente.patch(f"/api/tareas/{tarea_id}", json={"estado": nuevo})
-    assert respuesta.status_code == 409
-    assert respuesta.json()["detail"] == FRENADA_POR_REVISION
-    assert leer_tarea(tarea_id) == antes
-
-
-@pytest.mark.parametrize("paso", ["Subir tu carta", REVISION])
-def test_no_frena_los_pasos_anteriores_ni_a_si_mismo(
-    cliente, clienta_con_recorrido, paso
-):
-    url = f"/api/tareas/{buscar_tarea(cliente, clienta_con_recorrido, paso)}"
-    assert cliente.patch(url, json={"estado": "en_curso"}).status_code == 200
-    assert cliente.patch(url, json={"estado": "hecha"}).status_code == 200
-
-
-def test_frena_los_pasos_posteriores_de_su_fase(cliente, recorrido_temporal):
-    cliente_id, _ = recorrido_temporal
-    empezar = {"estado": "en_curso"}
-    antes = buscar_tarea(cliente, cliente_id, PREFIJO + "Antes")
-    despues = buscar_tarea(cliente, cliente_id, PREFIJO + "Después")
-    assert cliente.patch(f"/api/tareas/{antes}", json=empezar).status_code == 200
-    respuesta = cliente.patch(f"/api/tareas/{despues}", json=empezar)
-    assert respuesta.status_code == 409
-    assert (
-        respuesta.json()["detail"]
-        == "Antes hay que completar «[test] Bloqueante» (fase «[test] Fase 1»)."
+def asignar(recorrido):
+    respuesta = recorrido.api.post(
+        f"/api/clientas/{recorrido.cliente_id}/asignaciones",
+        json={"perfil_id": recorrido.perfil_id},
     )
-
-
-def test_no_frena_la_fase_paralela_y_si_la_siguiente(cliente, clienta_con_recorrido):
-    preparar_tarea(cliente, clienta_con_recorrido, "hecha", REVISION)
-    paralela = buscar_tarea(cliente, clienta_con_recorrido, "Busca piso")
-    siguiente = buscar_tarea(
-        cliente, clienta_con_recorrido, "Saca tu número fiscal (PPS)"
-    )
-    empezar = {"estado": "en_curso"}
-    assert cliente.patch(f"/api/tareas/{paralela}", json=empezar).status_code == 200
-    respuesta = cliente.patch(f"/api/tareas/{siguiente}", json=empezar)
-    assert respuesta.status_code == 409
-    assert (
-        respuesta.json()["detail"]
-        == f"Antes hay que completar «{PAPELES}» (fase «Oferta y papeles»)."
-    )
-
-
-@pytest.mark.parametrize("final", ["hecha", "omitida"])
-def test_deja_de_frenar_al_terminarlo(cliente, clienta_con_recorrido, final):
-    bloqueante = preparar_tarea(cliente, clienta_con_recorrido, "en_curso", REVISION)
-    siguiente = buscar_tarea(
-        cliente, clienta_con_recorrido, "Ver el vídeo sobre las crèches"
-    )
-    url, empezar = f"/api/tareas/{siguiente}", {"estado": "en_curso"}
-    assert cliente.patch(url, json=empezar).status_code == 409
-    terminar = cliente.patch(f"/api/tareas/{bloqueante}", json={"estado": final})
-    assert terminar.status_code == 200
-    assert cliente.patch(url, json=empezar).status_code == 200
-
-
-def test_deja_de_frenar_si_se_quita_su_fase_del_perfil(cliente, recorrido_temporal):
-    cliente_id, fase_id = recorrido_temporal
-    final = buscar_tarea(cliente, cliente_id, PREFIJO + "Final")
-    url, empezar = f"/api/tareas/{final}", {"estado": "en_curso"}
-    assert cliente.patch(url, json=empezar).status_code == 409
+    assert respuesta.status_code == 201
+    recorrido.asignacion_id = respuesta.json()["asignacion_id"]
     with conectar() as db:
-        db.execute("DELETE FROM perfil_fase WHERE fase_id = %s", (fase_id,))
-    assert cliente.patch(url, json=empezar).status_code == 200
+        filas = db.execute(
+            "SELECT p.nombre, t.id FROM tarea_cliente t JOIN paso p ON p.id = t.paso_id"
+            " WHERE t.asignacion_id = %s",
+            (recorrido.asignacion_id,),
+        ).fetchall()
+    recorrido.ids = {nombre.removeprefix(PREFIJO): id_ for nombre, id_ in filas}
+
+
+def poner(recorrido, tareas):
+    """Deja esas tareas como se indica y todas las demás pendientes."""
+    with conectar() as db:
+        for nombre, tarea_id in recorrido.ids.items():
+            estado, inicio, fin = tareas.get(nombre, ("pendiente", None, None))
+            db.execute(
+                "UPDATE tarea_cliente SET estado = %s,"
+                " fecha_inicio = current_date + %s::int, fecha_fin = current_date + %s::int,"
+                " fecha_registro = CASE WHEN %s = 'hecha' THEN now() END WHERE id = %s",
+                (estado, inicio, fin, estado, tarea_id),
+            )
+
+
+def leer(recorrido):
+    """Las tareas que no están pendientes, escritas igual que en `poner`."""
+    with conectar() as db:
+        filas = db.execute(
+            "SELECT p.nombre, t.estado, t.fecha_inicio - current_date,"
+            " t.fecha_fin - current_date, t.fecha_registro IS NOT NULL"
+            " FROM tarea_cliente t JOIN paso p ON p.id = t.paso_id"
+            " WHERE t.asignacion_id = %s",
+            (recorrido.asignacion_id,),
+        ).fetchall()
+    tareas = {}
+    for nombre, estado, inicio, fin, registrada in filas:
+        assert registrada == (estado == "hecha")
+        if estado == "pendiente":
+            assert inicio is None and fin is None
+        else:
+            tareas[nombre.removeprefix(PREFIJO)] = (estado, inicio, fin)
+    return tareas
+
+
+def dia(dias):
+    with conectar() as db:
+        hoy: date = db.execute("SELECT current_date").fetchone()[0]
+    return hoy + timedelta(days=dias)
+
+
+def cambiar(recorrido, nombre, estado, dias=None):
+    cuerpo = {"estado": estado}
+    if dias is not None:
+        cuerpo["fecha"] = dia(dias).isoformat()
+    return recorrido.api.patch(f"/api/tareas/{recorrido.ids[nombre]}", json=cuerpo)
+
+
+def comprobar_error(recorrido, respuesta, codigo, mensaje, antes):
+    assert respuesta.status_code == codigo
+    assert respuesta.json()["detail"] == mensaje
+    assert leer(recorrido) == antes
+
+
+def test_al_asignar_empieza_un_paso_por_cada_fase_paralela(recorrido):
+    with conectar() as db:
+        db.execute(
+            "UPDATE asignacion SET fecha_fin = current_date WHERE id = %s",
+            (recorrido.asignacion_id,),
+        )
+        db.execute(
+            "UPDATE perfil_fase SET orden = 1 WHERE fase_id = %s",
+            (recorrido.fases["C"],),
+        )
+    # El recorrido anterior está cerrado, pero el nuevo funciona con normalidad.
+    asignar(recorrido)
+    assert leer(recorrido) == {"A1": ("en_curso", 0, None), "C1": ("en_curso", 0, None)}
+    assert cambiar(recorrido, "A1", "hecha").status_code == 200
+
+
+def test_completar_devuelve_la_tarea_y_se_ve_en_el_recorrido(recorrido):
+    respuesta = cambiar(recorrido, "A1", "hecha", -10)
+    assert respuesta.status_code == 200
+    datos = respuesta.json()
+    assert datos.pop("fecha_registro") is not None
+    assert datos == {
+        "id": recorrido.ids["A1"],
+        "estado": "hecha",
+        "fecha_inicio": dia(-30).isoformat(),
+        "fecha_fin": dia(-10).isoformat(),
+        "posteriores_afectadas": [],
+    }
+    url = f"/api/clientas/{recorrido.cliente_id}/recorrido"
+    primera, segunda, *_ = recorrido.api.get(url).json()["fases"][0]["tareas"]
+    assert (primera["estado"], primera["fecha_fin"]) == ("hecha", dia(-10).isoformat())
+    assert segunda["estado"] == "en_curso"
+    assert segunda["fecha_inicio"] == dia(-10).isoformat()
+
+
+# antes: cómo está el recorrido. despues: lo que cambia respecto a antes; None
+# significa que la tarea vuelve a estar pendiente.
+B_Y_C = {**FASE_A_HECHA, "B1": ("en_curso", -10, None), "C1": ("en_curso", -10, None)}
+B2_Y_C = {**B_Y_C, "B1": ("hecha", -10, -6), "B2": ("en_curso", -6, None)}
+FALTA_B3 = {
+    **FASE_A_HECHA,
+    "B1": ("hecha", -10, -8),
+    "B2": ("hecha", -8, -7),
+    "B3": ("en_curso", -7, None),
+    "C1": ("hecha", -10, -2),
+}
+FALTA_D1 = {**FALTA_B3, "B3": ("hecha", -7, -5), "D1": ("en_curso", -2, None)}
+A2_ADELANTADA = {**AL_EMPEZAR, "A2": ("hecha", -30, -5)}
+A2_EN_CURSO = {"A1": ("hecha", -30, -20), "A2": ("en_curso", -20, None)}
+A3_EN_CURSO = {**A2_EN_CURSO, "A2": ("hecha", -20, -9), "A3": ("en_curso", -9, None)}
+A1_OMITIDA = {"A1": ("omitida", None, None), "A2": ("en_curso", -4, None)}
+CAMBIOS = {
+    "completar sin fecha usa hoy": (
+        *(AL_EMPEZAR, "A1", "hecha", None),
+        {"A1": ("hecha", -30, 0), "A2": ("en_curso", 0, None)},
+    ),
+    "al acabar una fase empiezan las dos paralelas": (
+        *(A3_EN_CURSO, "A3", "hecha", -3),
+        {
+            "A3": ("hecha", -9, -3),
+            "B1": ("en_curso", -3, None),
+            "C1": ("en_curso", -3, None),
+        },
+    ),
+    "completar en una paralela no toca la otra": (
+        *(B_Y_C, "B1", "hecha", -6),
+        {"B1": ("hecha", -10, -6), "B2": ("en_curso", -6, None)},
+    ),
+    "la fase siguiente espera a todas las paralelas": (
+        *(B2_Y_C, "C1", "hecha", -3),
+        {"C1": ("hecha", -10, -3)},
+    ),
+    "y empieza el día en que acabó la última": (
+        *(FALTA_B3, "B3", "hecha", -5),
+        {"B3": ("hecha", -7, -5), "D1": ("en_curso", -2, None)},
+    ),
+    "el último paso no tiene siguiente": (
+        *(FALTA_D1, "D1", "hecha", None),
+        {"D1": ("hecha", -2, 0)},
+    ),
+    "omitir hace avanzar desde hoy": (
+        *(AL_EMPEZAR, "A1", "omitida", None),
+        {"A1": ("omitida", None, None), "A2": ("en_curso", 0, None)},
+    ),
+    "omitir una tarea frenada": (
+        *(AL_EMPEZAR, "D1", "omitida", None),
+        {"D1": ("omitida", None, None)},
+    ),
+    "adelantarse usa el inicio de la que está en curso": (
+        *(AL_EMPEZAR, "A2", "hecha", -5),
+        {"A2": ("hecha", -30, -5)},
+    ),
+    "adelantarse mira primero su fase": (
+        *(B2_Y_C, "B3", "hecha", None),
+        {"B3": ("hecha", -6, 0)},
+    ),
+    "adelantarse a otra fase usa el inicio más antiguo": (
+        *(B2_Y_C, "D1", "hecha", None),
+        {"D1": ("hecha", -10, 0)},
+    ),
+    "el recorrido salta lo ya hecho": (
+        *(A2_ADELANTADA, "A1", "hecha", -10),
+        {"A1": ("hecha", -30, -10), "A3": ("en_curso", -5, None)},
+    ),
+    "deshacer devuelve el siguiente a pendiente": (
+        *(A2_EN_CURSO, "A1", "pendiente", None),
+        {"A1": ("en_curso", -30, None), "A2": None},
+    ),
+    "deshacer no toca las hechas": (
+        *(A3_EN_CURSO, "A1", "pendiente", None),
+        {"A1": ("en_curso", -30, None), "A3": None},
+    ),
+    "deshacer devuelve las dos paralelas a pendiente": (
+        *(B_Y_C, "A3", "pendiente", None),
+        {"A3": ("en_curso", -20, None), "B1": None, "C1": None},
+    ),
+    "deshacer en una paralela no toca la otra": (
+        *(B2_Y_C, "B1", "pendiente", None),
+        {"B1": ("en_curso", -10, None), "B2": None},
+    ),
+    "deshacer una adelantada la deja pendiente": (
+        *(A2_ADELANTADA, "A2", "pendiente", None),
+        {"A2": None},
+    ),
+    "deshacer una omitida": (
+        *(A1_OMITIDA, "A1", "pendiente", None),
+        {"A1": ("en_curso", -30, None), "A2": None},
+    ),
+}
 
 
 @pytest.mark.parametrize(
-    ("actual", "nuevo"),
+    ("antes", "nombre", "estado", "dias", "despues"), CAMBIOS.values(), ids=CAMBIOS
+)
+def test_cambios(recorrido, antes, nombre, estado, dias, despues):
+    poner(recorrido, antes)
+    respuesta = cambiar(recorrido, nombre, estado, dias)
+    assert respuesta.status_code == 200
+    esperado = {**antes, **despues}
+    assert leer(recorrido) == {n: t for n, t in esperado.items() if t}
+    # La respuesta trae el estado final, no el que se pidió.
+    final = esperado[nombre] or ("pendiente", None, None)
+    assert respuesta.json()["estado"] == final[0]
+
+
+def test_corregir_una_fecha_de_fin_cambia_el_inicio_de_la_siguiente(recorrido):
+    assert cambiar(recorrido, "A1", "hecha").status_code == 200
+    assert cambiar(recorrido, "A1", "pendiente").status_code == 200
+    assert leer(recorrido) == AL_EMPEZAR
+    assert cambiar(recorrido, "A1", "hecha", -20).status_code == 200
+    assert leer(recorrido) == A2_EN_CURSO
+
+
+@pytest.mark.parametrize("nombre", ["A3", "B1", "D1"])
+def test_un_bloqueante_frena_todo_lo_que_va_detras(recorrido, nombre):
+    poner(recorrido, A2_EN_CURSO)
+    respuesta = cambiar(recorrido, nombre, "hecha")
+    mensaje = "Antes hay que completar «[test] A2» (fase «[test] A»)."
+    comprobar_error(recorrido, respuesta, 409, mensaje, A2_EN_CURSO)
+
+
+def test_un_bloqueante_no_frena_la_fase_paralela(recorrido):
+    with conectar() as db:
+        db.execute(
+            "UPDATE paso SET bloqueante = true WHERE fase_id = %s",
+            (recorrido.fases["C"],),
+        )
+    poner(recorrido, B2_Y_C)
+    mensaje = "Antes hay que completar «[test] C1» (fase «[test] C»)."
+    comprobar_error(recorrido, cambiar(recorrido, "D1", "hecha"), 409, mensaje, B2_Y_C)
+    assert cambiar(recorrido, "B3", "hecha").status_code == 200
+
+
+def test_una_fase_quitada_del_perfil_no_frena(recorrido):
+    with conectar() as db:
+        db.execute(
+            "DELETE FROM perfil_fase WHERE fase_id = %s", (recorrido.fases["A"],)
+        )
+    # No hay nada en curso en el resto del perfil: cuenta el inicio del recorrido.
+    assert cambiar(recorrido, "B1", "hecha", -8).status_code == 200
+    assert leer(recorrido) == {
+        **AL_EMPEZAR,
+        "B1": ("hecha", -30, -8),
+        "B2": ("en_curso", -8, None),
+        "C1": ("en_curso", -30, None),
+    }
+
+
+@pytest.mark.parametrize("estado", ["hecha", "omitida"])
+def test_deshacer_un_bloqueante_avisa_de_las_posteriores_hechas(recorrido, estado):
+    a2 = FASE_A_HECHA["A2"] if estado == "hecha" else ("omitida", None, None)
+    poner(recorrido, {**B2_Y_C, "A2": a2})
+    respuesta = cambiar(recorrido, "A2", "pendiente")
+    assert respuesta.status_code == 200
+    assert respuesta.json()["posteriores_afectadas"] == [
+        {"id": recorrido.ids[nombre], "nombre": PREFIJO + nombre, "estado": "hecha"}
+        for nombre in ("A3", "B1")
+    ]
+    # Las hechas siguen igual; B2 y C1, que estaban en curso, vuelven a pendiente.
+    assert leer(recorrido) == {
+        **FASE_A_HECHA,
+        "A2": ("en_curso", -25, None),
+        "B1": ("hecha", -10, -6),
+    }
+
+
+@pytest.mark.parametrize(
+    ("nombre", "estado", "mensaje"),
     [
-        ("pendiente", "omitida"),
-        ("en_curso", "omitida"),
-        ("en_curso", "pendiente"),
-        ("hecha", "en_curso"),
-        ("hecha", "pendiente"),
-        ("omitida", "pendiente"),
+        ("A3", "pendiente", "La tarea ya está pendiente."),
+        ("A2", "pendiente", "No se puede pasar de «en curso» a «pendiente»."),
+        ("A1", "hecha", "La tarea ya está hecha."),
+        ("A1", "omitida", "No se puede pasar de «hecha» a «omitida»."),
+        ("D1", "omitida", "La tarea ya está omitida."),
+        ("D1", "hecha", "No se puede pasar de «omitida» a «hecha»."),
     ],
 )
-def test_una_tarea_frenada_se_puede_omitir_y_deshacer(
-    cliente, clienta_con_recorrido, actual, nuevo
-):
-    tarea_id = preparar_tarea(cliente, clienta_con_recorrido, actual, "Busca piso")
-    respuesta = cliente.patch(f"/api/tareas/{tarea_id}", json={"estado": nuevo})
-    assert respuesta.status_code == 200
-    assert respuesta.json()["estado"] == nuevo
+def test_cambios_no_permitidos(recorrido, nombre, estado, mensaje):
+    antes = {**A2_EN_CURSO, "D1": ("omitida", None, None)}
+    poner(recorrido, antes)
+    comprobar_error(recorrido, cambiar(recorrido, nombre, estado), 409, mensaje, antes)
+
+
+SOLO_AL_COMPLETAR = "La fecha solo se indica al completar una tarea."
 
 
 @pytest.mark.parametrize(
-    ("actual", "nuevo"),
-    [("hecha", "en_curso"), ("hecha", "pendiente"), ("omitida", "pendiente")],
+    ("nombre", "estado", "dias", "mensaje"),
+    [
+        ("A2", "hecha", 1, "La fecha no puede ser futura."),
+        ("A2", "hecha", -21, "La fecha de fin no puede ser anterior al inicio"),
+        ("A2", "omitida", -1, SOLO_AL_COMPLETAR),
+        ("A3", "omitida", -1, SOLO_AL_COMPLETAR),
+        ("A1", "pendiente", -1, SOLO_AL_COMPLETAR),
+    ],
 )
-def test_deshacer_un_bloqueante_avisa_de_las_posteriores(
-    cliente, clienta_con_recorrido, actual, nuevo
-):
-    bloqueante = preparar_tarea(cliente, clienta_con_recorrido, actual, REVISION)
-    # Un paso anterior y otro omitido, que no deben salir en el aviso.
-    preparar_tarea(cliente, clienta_con_recorrido, "hecha", "Subir tu CV")
-    preparar_tarea(cliente, clienta_con_recorrido, "omitida", "Ensayo de entrevista")
-    esperadas = []
-    for nombre, estado in (
-        ("Ver el vídeo sobre las crèches", "hecha"),
-        ("Primer contacto con crèches", "en_curso"),
-        ("Busca piso", "en_curso"),
-    ):
-        tarea_id = preparar_tarea(cliente, clienta_con_recorrido, estado, nombre)
-        esperadas.append({"id": tarea_id, "nombre": nombre, "estado": estado})
-    antes = [leer_tarea(tarea["id"]) for tarea in esperadas]
-
-    respuesta = cliente.patch(f"/api/tareas/{bloqueante}", json={"estado": nuevo})
-    assert respuesta.status_code == 200
-    assert respuesta.json()["posteriores_afectadas"] == esperadas
-    assert [leer_tarea(tarea["id"]) for tarea in esperadas] == antes
-
-    # La que estaba en curso no se puede completar hasta terminar el bloqueante.
-    completar = cliente.patch(f"/api/tareas/{tarea_id}", json={"estado": "hecha"})
-    assert completar.status_code == 409
-    assert completar.json()["detail"] == FRENADA_POR_REVISION
+def test_fechas_no_validas(recorrido, nombre, estado, dias, mensaje):
+    poner(recorrido, A2_EN_CURSO)
+    if dias == -21:
+        mensaje += f" ({dia(-20):%d/%m/%Y})."
+    respuesta = cambiar(recorrido, nombre, estado, dias)
+    comprobar_error(recorrido, respuesta, 422, mensaje, A2_EN_CURSO)
 
 
-def test_deshacer_un_paso_normal_no_avisa(cliente, clienta_con_recorrido):
-    tarea_id = preparar_tarea(cliente, clienta_con_recorrido, "hecha", "Subir tu CV")
-    preparar_tarea(cliente, clienta_con_recorrido, "hecha", "Subir tu carta")
-    respuesta = cliente.patch(f"/api/tareas/{tarea_id}", json={"estado": "en_curso"})
-    assert respuesta.status_code == 200
-    assert respuesta.json()["posteriores_afectadas"] == []
+def test_adelantarse_con_un_fin_anterior_al_inicio(recorrido):
+    mensaje = f"La fecha de fin no puede ser anterior al inicio ({dia(-30):%d/%m/%Y})."
+    respuesta = cambiar(recorrido, "A2", "hecha", -31)
+    comprobar_error(recorrido, respuesta, 422, mensaje, AL_EMPEZAR)
+
+
+@pytest.mark.parametrize("estado", ["en_curso", "inventado"])
+def test_estado_no_valido(recorrido, estado):
+    # «en_curso» tampoco se puede pedir: lo pone la aplicación.
+    assert cambiar(recorrido, "A2", estado).status_code == 422
+    assert leer(recorrido) == AL_EMPEZAR
+
+
+def test_tarea_inexistente(cliente):
+    respuesta = cliente.patch("/api/tareas/0", json={"estado": "hecha"})
+    assert respuesta.status_code == 404
+    assert respuesta.json()["detail"] == "No se encontró la tarea."
+
+
+@pytest.mark.parametrize(
+    ("nombre", "estado"), [("A2", "hecha"), ("A2", "omitida"), ("A1", "pendiente")]
+)
+def test_recorrido_cerrado(recorrido, nombre, estado):
+    poner(recorrido, A2_EN_CURSO)
+    with conectar() as db:
+        db.execute(
+            "UPDATE asignacion SET fecha_fin = current_date WHERE id = %s",
+            (recorrido.asignacion_id,),
+        )
+    mensaje = "El recorrido está cerrado y no se puede modificar."
+    respuesta = cambiar(recorrido, nombre, estado)
+    comprobar_error(recorrido, respuesta, 409, mensaje, A2_EN_CURSO)

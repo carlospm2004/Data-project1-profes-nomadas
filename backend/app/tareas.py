@@ -1,4 +1,7 @@
-"""Seguimiento de las tareas del recorrido de una clienta."""
+"""Seguimiento de las tareas del recorrido de una clienta.
+
+Nadie pulsa «empezar»: las tareas se ponen en curso solas cuando les toca.
+"""
 
 from datetime import date, datetime
 from typing import Annotated, Literal
@@ -12,19 +15,19 @@ from app.db import obtener_conexion
 router = APIRouter(tags=["tareas"])
 Conexion = Annotated[psycopg.Connection, Depends(obtener_conexion)]
 
-# A qué estados puede pasar una tarea desde cada estado.
+# Qué se puede pedir desde cada estado. «pendiente» es deshacer.
 # Omitir y deshacer serán solo del admin: se comprobará cuando haya login.
 CAMBIOS_PERMITIDOS = {
-    "pendiente": ["en_curso", "omitida"],
-    "en_curso": ["hecha", "omitida", "pendiente"],
-    "hecha": ["en_curso", "pendiente"],
+    "pendiente": ["hecha", "omitida"],
+    "en_curso": ["hecha", "omitida"],
+    "hecha": ["pendiente"],
     "omitida": ["pendiente"],
 }
 
 
 class CambioTarea(BaseModel):
-    estado: Literal["pendiente", "en_curso", "hecha", "omitida"]
-    # Día real en que empezó o terminó la tarea; si no llega, es hoy.
+    estado: Literal["pendiente", "hecha", "omitida"]
+    # Día real en que se completó la tarea; si no llega, es hoy.
     fecha: date | None = None
 
 
@@ -40,7 +43,7 @@ class TareaActualizada(BaseModel):
     fecha_inicio: date | None
     fecha_fin: date | None
     fecha_registro: datetime | None
-    # Al deshacer un paso bloqueante: las tareas posteriores ya empezadas o hechas.
+    # Al deshacer un paso bloqueante: las tareas posteriores que siguen hechas.
     posteriores_afectadas: list[TareaAfectada]
 
 
@@ -51,8 +54,10 @@ def leer_recorrido(conexion: psycopg.Connection, asignacion_id: int) -> list[dic
     """
     return conexion.execute(
         """
-        SELECT t.id, t.estado, p.nombre, p.orden, p.bloqueante,
-               p.fase_id, f.nombre AS fase, pf.orden AS orden_fase
+        SELECT t.id, t.estado, t.fecha_inicio, t.fecha_fin,
+               p.nombre, p.orden, p.bloqueante,
+               p.fase_id, f.nombre AS fase, pf.orden AS orden_fase,
+               a.fecha_inicio AS inicio_recorrido
         FROM tarea_cliente t
         JOIN asignacion a ON a.id = t.asignacion_id
         JOIN paso p ON p.id = t.paso_id
@@ -63,6 +68,10 @@ def leer_recorrido(conexion: psycopg.Connection, asignacion_id: int) -> list[dic
         """,
         (asignacion_id,),
     ).fetchall()
+
+
+def sin_terminar(tarea: dict) -> bool:
+    return tarea["estado"] in ("pendiente", "en_curso")
 
 
 def va_despues(tarea: dict, otra: dict) -> bool:
@@ -76,25 +85,75 @@ def va_despues(tarea: dict, otra: dict) -> bool:
     return tarea["orden_fase"] > otra["orden_fase"]
 
 
+def le_toca(tarea: dict, recorrido: list[dict]) -> bool:
+    """A una tarea le toca cuando no queda ninguna sin terminar antes que ella."""
+    return not any(sin_terminar(otra) and va_despues(tarea, otra) for otra in recorrido)
+
+
+def calcular_inicio(tarea: dict, recorrido: list[dict]) -> date:
+    """El día en que se terminó lo anterior o, si no hay nada, el del recorrido."""
+    fines = [
+        otra["fecha_fin"]
+        for otra in recorrido
+        if otra["fecha_fin"] and va_despues(tarea, otra)
+    ]
+    return max([tarea["inicio_recorrido"], *fines])
+
+
+def recolocar_recorrido(
+    conexion: psycopg.Connection, asignacion_id: int, inicio: date | None = None
+) -> None:
+    """Pone en curso las tareas a las que les toca y devuelve a pendiente las demás.
+
+    Con fases en paralelo hay una en curso por fase. Las hechas y las omitidas no se
+    tocan. `inicio` es el día en que empiezan las nuevas; si no llega, se calcula.
+    """
+    recorrido = leer_recorrido(conexion, asignacion_id)
+    for tarea in recorrido:
+        toca = le_toca(tarea, recorrido)
+        if tarea["estado"] == "pendiente" and toca:
+            conexion.execute(
+                "UPDATE tarea_cliente SET estado = 'en_curso', fecha_inicio = %s WHERE id = %s",
+                (inicio or calcular_inicio(tarea, recorrido), tarea["id"]),
+            )
+        elif tarea["estado"] == "en_curso" and not toca:
+            conexion.execute(
+                "UPDATE tarea_cliente SET estado = 'pendiente', fecha_inicio = NULL WHERE id = %s",
+                (tarea["id"],),
+            )
+
+
+def inicio_al_adelantarse(tarea: dict, recorrido: list[dict]) -> date:
+    """Inicio de una tarea que se completa antes de que le toque.
+
+    Es el de la tarea en curso de su fase; si no hay, el más antiguo de las que
+    estén en curso; y si no hay ninguna, el del recorrido.
+    """
+    en_curso = [t for t in recorrido if t["estado"] == "en_curso" and t["fecha_inicio"]]
+    de_su_fase = [t for t in en_curso if t["fase_id"] == tarea["fase_id"]]
+    inicios = [t["fecha_inicio"] for t in de_su_fase or en_curso]
+    return min(inicios, default=tarea["inicio_recorrido"])
+
+
 def buscar_bloqueante(recorrido: list[dict], tarea_id: int) -> dict | None:
     """El primer paso bloqueante sin terminar que frena la tarea, si lo hay."""
     for tarea in recorrido:
         if tarea["id"] == tarea_id:
             for otra in recorrido:
-                sin_terminar = otra["estado"] not in ("hecha", "omitida")
-                if otra["bloqueante"] and sin_terminar and va_despues(tarea, otra):
+                frena = otra["bloqueante"] and sin_terminar(otra)
+                if frena and va_despues(tarea, otra):
                     return otra
     return None
 
 
 def buscar_afectadas(recorrido: list[dict], tarea_id: int) -> list[dict]:
-    """Las tareas empezadas o hechas que van después de un paso bloqueante."""
+    """Las tareas hechas que van después de un paso bloqueante."""
     for tarea in recorrido:
         if tarea["id"] == tarea_id and tarea["bloqueante"]:
             return [
                 otra
                 for otra in recorrido
-                if otra["estado"] in ("en_curso", "hecha") and va_despues(otra, tarea)
+                if otra["estado"] == "hecha" and va_despues(otra, tarea)
             ]
     return []
 
@@ -104,17 +163,19 @@ def cambiar_tarea(
     tarea_id: int, datos: CambioTarea, conexion: Conexion
 ) -> TareaActualizada:
     with conexion.transaction():
-        # El bloqueo reserva la tarea y su asignación: nadie puede cambiar la tarea
-        # ni cerrar el recorrido hasta que terminemos.
+        # El bloqueo reserva la tarea y su asignación: nadie puede cambiar otra tarea
+        # del recorrido ni cerrarlo hasta que terminemos.
         tarea = conexion.execute(
             """
-            SELECT t.estado, t.fecha_inicio, t.asignacion_id,
+            SELECT t.estado, t.fecha_inicio, t.asignacion_id, p.fase_id,
+                   a.fecha_inicio AS inicio_recorrido,
                    a.fecha_fin AS recorrido_cerrado,
                    current_date AS hoy, now() AS ahora
             FROM tarea_cliente t
             JOIN asignacion a ON a.id = t.asignacion_id
+            JOIN paso p ON p.id = t.paso_id
             WHERE t.id = %s
-            FOR UPDATE
+            FOR UPDATE OF t, a
             """,
             (tarea_id,),
         ).fetchone()
@@ -127,19 +188,15 @@ def cambiar_tarea(
 
         actual, nuevo = tarea["estado"], datos.estado
         if nuevo == actual:
-            raise HTTPException(409, f"La tarea ya está {actual.replace('_', ' ')}.")
-        if actual == "pendiente" and nuevo == "hecha":
-            raise HTTPException(409, "Primero hay que empezar la tarea.")
+            raise HTTPException(409, f"La tarea ya está {actual}.")
         if nuevo not in CAMBIOS_PERMITIDOS[actual]:
             raise HTTPException(
                 409,
                 f"No se puede pasar de «{actual}» a «{nuevo}».".replace("_", " "),
             )
 
-        empezar = actual == "pendiente" and nuevo == "en_curso"
-        completar = nuevo == "hecha"
         recorrido = leer_recorrido(conexion, tarea["asignacion_id"])
-        if empezar or completar:
+        if nuevo == "hecha":
             bloqueante = buscar_bloqueante(recorrido, tarea_id)
             if bloqueante:
                 raise HTTPException(
@@ -147,41 +204,48 @@ def cambiar_tarea(
                     f"Antes hay que completar «{bloqueante['nombre']}» "
                     f"(fase «{bloqueante['fase']}»).",
                 )
+        elif datos.fecha:
+            raise HTTPException(422, "La fecha solo se indica al completar una tarea.")
 
-        if datos.fecha and not (empezar or completar):
-            raise HTTPException(
-                422, "La fecha solo se indica al empezar o al completar una tarea."
-            )
-        fecha = datos.fecha or tarea["hoy"]
-        if fecha > tarea["hoy"]:
-            raise HTTPException(422, "La fecha no puede ser futura.")
-
-        # Al omitir o volver a pendiente, las tres fechas se quedan vacías.
+        # Al omitir, las tres fechas se quedan vacías.
         inicio = fin = registro = None
-        if empezar:
-            inicio = fecha
-        elif completar:
-            inicio, fin, registro = tarea["fecha_inicio"], fecha, tarea["ahora"]
-            if inicio and fin < inicio:
+        if nuevo == "hecha":
+            inicio = tarea["fecha_inicio"] or inicio_al_adelantarse(tarea, recorrido)
+            fin, registro = datos.fecha or tarea["hoy"], tarea["ahora"]
+            if fin > tarea["hoy"]:
+                raise HTTPException(422, "La fecha no puede ser futura.")
+            if fin < inicio:
                 raise HTTPException(
                     422,
                     f"La fecha de fin no puede ser anterior al inicio ({inicio:%d/%m/%Y}).",
                 )
-        elif nuevo == "en_curso":  # Estaba hecha: se deshace solo el final.
-            inicio = tarea["fecha_inicio"]
+        elif actual == "hecha":
+            # Al deshacer vuelve a estar en curso desde el mismo día; si no le toca,
+            # recolocar_recorrido la deja pendiente.
+            nuevo, inicio = "en_curso", tarea["fecha_inicio"]
 
-        # Deshacer un bloqueante no cambia los pasos posteriores: solo avisa de ellos.
-        afectadas = []
-        if actual in ("hecha", "omitida"):
-            afectadas = buscar_afectadas(recorrido, tarea_id)
-
-        actualizada = conexion.execute(
+        conexion.execute(
             """
             UPDATE tarea_cliente
             SET estado = %s, fecha_inicio = %s, fecha_fin = %s, fecha_registro = %s
             WHERE id = %s
-            RETURNING id, estado, fecha_inicio, fecha_fin, fecha_registro
             """,
             (nuevo, inicio, fin, registro, tarea_id),
+        )
+        # Un paso omitido no tiene fecha de fin: lo siguiente empieza hoy.
+        recolocar_recorrido(
+            conexion,
+            tarea["asignacion_id"],
+            inicio=tarea["hoy"] if nuevo == "omitida" else None,
+        )
+
+        actualizada = conexion.execute(
+            "SELECT id, estado, fecha_inicio, fecha_fin, fecha_registro "
+            "FROM tarea_cliente WHERE id = %s",
+            (tarea_id,),
         ).fetchone()
+        # Deshacer un bloqueante no toca las posteriores ya hechas: solo avisa de ellas.
+        afectadas = []
+        if actual in ("hecha", "omitida"):
+            afectadas = buscar_afectadas(recorrido, tarea_id)
         return TareaActualizada(**actualizada, posteriores_afectadas=afectadas)

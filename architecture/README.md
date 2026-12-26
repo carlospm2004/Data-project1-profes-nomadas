@@ -2,7 +2,7 @@
 
 Cómo está hecha la webapp de Profes Nómadas: qué partes tiene, cómo se comunican y dónde se ejecuta cada una.
 
-En todos los diagramas:
+En los diagramas 1, 2 y 4:
 
 - **Fondo verde y línea continua:** ya funciona.
 - **Fondo amarillo y borde discontinuo:** previsto, todavía no está hecho.
@@ -26,11 +26,8 @@ flowchart TB
         ficheros[("Ficheros<br/>vídeos y documentos")]
     end
 
-    subgraph externos["Servicios externos"]
-        direction TB
-        login["Identity Platform<br/>inicio de sesión"]
-        crm["CRM de la empresa<br/>por confirmar"]
-    end
+    login["Identity Platform<br/>inicio de sesión · Google Cloud"]
+    crm["CRM de la empresa<br/>externo · por confirmar"]
 
     equipo --> panel
     clienta -.-> portal
@@ -38,7 +35,10 @@ flowchart TB
     portal -.-> api
     api --> bd
     api --> ficheros
-    api -.-> externos
+    panel -.->|"inicia sesión"| login
+    portal -.->|"inicia sesión"| login
+    api -.->|"comprueba quién es"| login
+    api -..-> crm
 
     classDef hecho fill:#dfe8df,stroke:#4f6b4e,color:#2e2b26
     classDef previsto fill:#f7e8c7,stroke:#a84800,color:#2e2b26,stroke-dasharray:5 5
@@ -150,7 +150,9 @@ flowchart TB
     registro -.-> back
     terraform -.->|"crea los recursos"| gcp
 
+    classDef hecho fill:#dfe8df,stroke:#4f6b4e,color:#2e2b26
     classDef previsto fill:#f7e8c7,stroke:#a84800,color:#2e2b26,stroke-dasharray:5 5
+    class actions hecho
     class front,back,sql,gcs,idp,secretos,registro,terraform previsto
 ```
 

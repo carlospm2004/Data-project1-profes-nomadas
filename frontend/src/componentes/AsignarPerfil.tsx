@@ -1,7 +1,8 @@
-import { useEffect, useRef, useState, type FormEvent } from 'react'
+import { useEffect, useState, type FormEvent } from 'react'
 import { asignarPerfil, perfilesDisponibles, type Clienta, type PerfilDisponible } from '../api/clientas.ts'
 import { ErrorApi } from '../api/peticiones.ts'
-import './AsignarPerfil.css'
+import { conMayuscula } from '../formato.ts'
+import Ventana from './Ventana.tsx'
 
 type Props = {
   clienta: Clienta
@@ -10,7 +11,6 @@ type Props = {
 }
 
 export default function AsignarPerfil({ clienta, cerrar, guardar }: Props) {
-  const dialogo = useRef<HTMLDialogElement>(null)
   const [perfiles, setPerfiles] = useState<PerfilDisponible[] | null>(null)
   const [id, setId] = useState('')
   const [enviando, setEnviando] = useState(false)
@@ -18,15 +18,12 @@ export default function AsignarPerfil({ clienta, cerrar, guardar }: Props) {
   const elegido = perfiles?.find((p) => p.id === Number(id))
 
   useEffect(() => {
-    const modal = dialogo.current!
-    modal.showModal()
     let vigente = true
     perfilesDisponibles(clienta.id)
       .then((datos) => vigente && setPerfiles(datos))
       .catch(() => vigente && setError('No se han podido cargar los perfiles.'))
     return () => {
       vigente = false
-      modal.close()
     }
   }, [clienta.id])
 
@@ -45,11 +42,9 @@ export default function AsignarPerfil({ clienta, cerrar, guardar }: Props) {
   }
 
   return (
-    <dialog ref={dialogo} className="tarjeta asignar-perfil" aria-labelledby="titulo-asignar"
-      onCancel={(e) => enviando ? e.preventDefault() : cerrar()}>
+    <Ventana titulo="Asignar perfil" cerrar={cerrar} bloqueada={enviando}>
       <form className="formulario" onSubmit={confirmar}>
-        <h2 id="titulo-asignar">Asignar perfil</h2>
-        <p>{clienta.nombre ?? 'Sin nombre'} {clienta.apellidos} · {clienta.programa} · {clienta.destino}</p>
+        <p>{clienta.nombre ?? 'Sin nombre'} {clienta.apellidos} · {conMayuscula(clienta.programa)} · {clienta.destino}</p>
         {!perfiles && !error && <p role="status">Buscando perfiles compatibles…</p>}
         {perfiles?.length === 0 && <p>No hay perfiles activos con pasos para este programa, origen y destino.</p>}
         {perfiles && perfiles.length > 0 && (
@@ -63,13 +58,13 @@ export default function AsignarPerfil({ clienta, cerrar, guardar }: Props) {
           </label>
         )}
         {error && <p role="alert" className="alerta">{error}</p>}
-        <div className="botones-asignar">
+        <div className="botones">
           <button type="button" className="boton-secundario" disabled={enviando} onClick={cerrar}>Cancelar</button>
           <button type="submit" className="boton" disabled={!elegido || enviando}>
             {enviando ? 'Asignando…' : 'Confirmar asignación'}
           </button>
         </div>
       </form>
-    </dialog>
+    </Ventana>
   )
 }

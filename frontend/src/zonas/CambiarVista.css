@@ -1,0 +1,39 @@
+.cambiar-vista {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 8px 0;
+  font-size: 14px;
+  font-weight: 700;
+  text-decoration: none;
+  white-space: nowrap;
+}
+
+.cambiar-vista:hover {
+  text-decoration: underline;
+}
+
+.cambiar-vista .icono-linea {
+  width: 18px;
+  height: 18px;
+}
+
+/* En móviles estrechos se compacta para que quepa junto al logotipo y el menú */
+@media (max-width: 380px) {
+  .cambiar-vista {
+    font-size: 13px;
+  }
+
+  .cambiar-vista .icono-linea {
+    display: none;
+  }
+
+  .barra .logo,
+  .portal-barra .logo {
+    font-size: 16px;
+  }
+
+  .app .barra {
+    gap: 4px;
+  }
+}

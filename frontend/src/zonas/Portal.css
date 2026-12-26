@@ -1,0 +1,78 @@
+/* Estructura del portal de la profe (barra, página y menú inferior) según DESIGN.md, sección 5.
+   El logotipo usa la clase .logo de Panel.css. */
+
+.portal {
+  max-width: 480px;
+  min-height: 100vh;
+  margin: 0 auto;
+}
+
+.portal-barra {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  height: 56px;
+  padding: 0 16px;
+  background: var(--pn-blanco);
+  border-bottom: 1px solid var(--pn-borde);
+}
+
+/* El hueco de abajo evita que el menú fijo tape el final de la página */
+.portal-contenido {
+  display: grid;
+  gap: 12px;
+  padding: 12px 16px 96px;
+}
+
+.portal-menu {
+  position: fixed;
+  bottom: 0;
+  z-index: 1;
+  display: grid;
+  grid-template-columns: repeat(5, 1fr);
+  width: 100%;
+  max-width: 480px;
+  height: 74px;
+  padding: 0 5px;
+  background: var(--pn-blanco);
+  border-top: 1px solid var(--pn-borde);
+}
+
+.portal-menu a {
+  display: grid;
+  align-content: center;
+  justify-items: center;
+  gap: 2px;
+  color: var(--pn-gris);
+  font-size: 13px;
+  font-weight: 550;
+  text-decoration: none;
+}
+
+.portal-menu a .icono-linea {
+  width: 56px;
+  height: 34px;
+  padding: 7px 0;
+  border-radius: var(--pn-radio-redondo);
+}
+
+/* React Router pone la clase "active" al enlace de la página actual */
+.portal-menu a.active {
+  color: var(--pn-texto);
+  font-weight: 750;
+}
+
+.portal-menu a.active .icono-linea {
+  background: var(--pn-lila);
+}
+
+/* Fase actual y avance, debajo de la cabecera azul */
+.fase-actual {
+  display: grid;
+  gap: 10px;
+  padding: 14px 18px;
+}

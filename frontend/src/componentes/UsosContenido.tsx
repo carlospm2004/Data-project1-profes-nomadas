@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react'
 import { type FaseQueLoUsa, pasosQueLoUsan } from '../api/contenidos.ts'
+import Etiqueta from './Etiqueta.tsx'
 
 /**
  * Dónde se usa un contenido, agrupado por fase. Así se lee bien aunque esté
@@ -30,9 +31,7 @@ function UsosContenido({ contenidoId }: { contenidoId: number }) {
         <li key={fase.id}>
           <div className="usos-fase">
             <strong>{fase.nombre}</strong>
-            <span className={fase.pais ? 'etiqueta azul' : 'etiqueta'}>
-              {fase.pais ?? 'Todos los países'}
-            </span>
+            <Etiqueta color={fase.pais ? 'azul' : 'crema'}>{fase.pais ?? 'Todos los países'}</Etiqueta>
           </div>
           <p className="nota">
             {fase.perfiles.length > 0

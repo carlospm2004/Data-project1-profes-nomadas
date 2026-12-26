@@ -14,7 +14,9 @@ import {
   urlFichero,
   verContenido,
 } from '../api/contenidos.ts'
+import Icono from '../componentes/Icono.tsx'
 import IconoTipo from '../componentes/IconoTipo.tsx'
+import { Cargando, MensajeError } from '../componentes/Mensajes.tsx'
 import UsosContenido from '../componentes/UsosContenido.tsx'
 
 /** Alta (/contenidos/nuevo) y edición (/contenidos/:id) de un contenido. */
@@ -70,8 +72,8 @@ function ContenidoFormulario() {
   }
 
   const volver = (
-    <Link className="volver" to="/contenidos">
-      ← Contenidos
+    <Link className="enlace volver" to="/contenidos">
+      <Icono nombre="volver" /> Volver a contenidos
     </Link>
   )
 
@@ -79,13 +81,7 @@ function ContenidoFormulario() {
     return (
       <div className="pagina">
         <div>{volver}</div>
-        {error ? (
-          <div className="tarjeta estado error" role="alert">
-            {error}
-          </div>
-        ) : (
-          <div className="tarjeta estado">Cargando…</div>
-        )}
+        {error ? <MensajeError>{error}</MensajeError> : <Cargando />}
       </div>
     )
   }
@@ -104,7 +100,7 @@ function ContenidoFormulario() {
         </div>
       </header>
 
-      <div className="dos-columnas">
+      <div className="rejilla">
         <form className="tarjeta formulario" onSubmit={guardar}>
           {esNuevo ? (
             <fieldset className="selector-tipo">
@@ -129,9 +125,9 @@ function ContenidoFormulario() {
           ) : (
             <div className="campo">
               Tipo
-              <div className="titulo-con-icono">
+              <div className="con-icono">
                 <IconoTipo tipo={tipo} />
-                <span className="texto-normal">{NOMBRE_TIPO[tipo]}</span>
+                {NOMBRE_TIPO[tipo]}
               </div>
             </div>
           )}
@@ -178,7 +174,7 @@ function ContenidoFormulario() {
                   .filter(Boolean)
                   .join(' · ')}
               </strong>
-              <a className="boton-enlace" href={urlFichero(actual.id)} target="_blank" rel="noreferrer">
+              <a className="enlace" href={urlFichero(actual.id)} target="_blank" rel="noreferrer">
                 Ver
               </a>
             </div>
@@ -191,28 +187,26 @@ function ContenidoFormulario() {
           )}
 
           <div className="botones">
-            <button type="submit" className="boton" disabled={guardando}>
-              {guardando ? 'Guardando…' : 'Guardar'}
-            </button>
             <Link className="boton-secundario" to="/contenidos">
               Cancelar
             </Link>
+            <button type="submit" className="boton" disabled={guardando}>
+              <Icono nombre="hecho" /> {guardando ? 'Guardando…' : 'Guardar'}
+            </button>
           </div>
         </form>
 
         {actual && (
           <section className="tarjeta">
-            <h2>Dónde se usa</h2>
-            <p className="subtitulo-tarjeta">
+            <div className="titulo-tarjeta">
+              <h2>Dónde se usa</h2>
+            </div>
+            <p className="nota">
               {actual.pasos > 0
                 ? `En ${contarPasos(actual.pasos)}. Mientras se use, no se puede borrar.`
                 : 'Todavía no está en ningún paso.'}
             </p>
-            {actual.pasos > 0 && (
-              <div className="usos-envoltorio">
-                <UsosContenido contenidoId={actual.id} />
-              </div>
-            )}
+            {actual.pasos > 0 && <UsosContenido contenidoId={actual.id} />}
           </section>
         )}
       </div>

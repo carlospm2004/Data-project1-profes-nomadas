@@ -51,7 +51,7 @@ function PasoFormulario({ paso, contenidos, hitos, onGuardar, onCancelar }: Prop
   }
 
   return (
-    <form className="formulario paso-formulario" onSubmit={guardar}>
+    <form className="formulario" onSubmit={guardar}>
       <label>
         Nombre del paso
         <input
@@ -130,7 +130,7 @@ function PasoFormulario({ paso, contenidos, hitos, onGuardar, onCancelar }: Prop
           checked={bloqueante}
           onChange={(e) => setBloqueante(e.target.checked)}
         />
-        Bloqueante: no se puede seguir hasta hacerlo
+        Imprescindible: no se puede seguir hasta hacerlo
       </label>
 
       {error && (
@@ -140,11 +140,11 @@ function PasoFormulario({ paso, contenidos, hitos, onGuardar, onCancelar }: Prop
       )}
 
       <div className="botones">
-        <button type="submit" className="boton boton-pequeno" disabled={guardando}>
-          {guardando ? 'Guardando…' : paso ? 'Guardar el paso' : 'Añadir el paso'}
-        </button>
-        <button type="button" className="boton-secundario boton-pequeno" onClick={onCancelar}>
+        <button type="button" className="boton-secundario" onClick={onCancelar}>
           Cancelar
+        </button>
+        <button type="submit" className="boton" disabled={guardando}>
+          {guardando ? 'Guardando…' : paso ? 'Guardar el paso' : 'Añadir el paso'}
         </button>
       </div>
     </form>

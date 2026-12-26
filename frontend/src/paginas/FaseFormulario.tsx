@@ -15,10 +15,20 @@ import {
   NOMBRE_DEPENDE_DE,
   NOMBRE_TIPO_PASO,
   ordenarPasos,
+  type Paso,
+  type TipoPaso,
   verFase,
 } from '../api/fases.ts'
-import { listarPaises, type Pais } from '../api/paises.ts'
+import { contarClientas, listarPaises, type Pais } from '../api/paises.ts'
+import Confirmar from '../componentes/Confirmar.tsx'
+import Etiqueta from '../componentes/Etiqueta.tsx'
+import Icono, { type NombreIcono } from '../componentes/Icono.tsx'
+import { Aviso, Cargando, MensajeError } from '../componentes/Mensajes.tsx'
+import { ICONO_TIPO } from '../componentes/iconosTipo.ts'
 import PasoFormulario from '../componentes/PasoFormulario.tsx'
+import { contarDias } from '../formato.ts'
+
+const ICONO_PASO: Record<TipoPaso, NombreIcono> = { ver: 'video', subir: 'subir', marcar: 'marcar' }
 
 /** Alta (/fases/nueva) y edición (/fases/:id) de una fase con sus pasos. */
 function FaseFormulario() {
@@ -35,10 +45,12 @@ function FaseFormulario() {
   const [hitos, setHitos] = useState<Hito[]>([])
   const [error, setError] = useState<string | null>(null)
   const [aviso, setAviso] = useState<string | null>(null)
-  const [guardado, setGuardado] = useState(false)
+  // Al abrir una fase se ven sus pasos; los datos se editan con un botón.
+  const [editandoDatos, setEditandoDatos] = useState(esNueva)
   const [guardando, setGuardando] = useState(false)
   // Paso que se está editando: su id, 'nuevo' o nada.
   const [editando, setEditando] = useState<number | 'nuevo' | null>(null)
+  const [paraQuitar, setParaQuitar] = useState<Paso | null>(null)
 
   useEffect(() => {
     listarPaises().then(setPaises).catch(() => setPaises([]))
@@ -58,7 +70,6 @@ function FaseFormulario() {
   async function guardar(evento: FormEvent) {
     evento.preventDefault()
     setError(null)
-    setGuardado(false)
     setGuardando(true)
     const datos = {
       nombre,
@@ -69,10 +80,11 @@ function FaseFormulario() {
       if (esNueva) {
         // Al crearla se abre su edición para añadirle los pasos.
         const nueva = await crearFase(datos)
+        setEditandoDatos(false)
         navegar(`/fases/${nueva.id}`, { replace: true })
       } else {
         setFase(await editarFase(Number(id), datos))
-        setGuardado(true)
+        setEditandoDatos(false)
       }
     } catch (e) {
       setError(e instanceof Error ? e.message : 'No se ha podido guardar.')
@@ -106,20 +118,31 @@ function FaseFormulario() {
     }
   }
 
-  async function quitarPaso(pasoId: number, nombrePaso: string) {
-    if (!window.confirm(`¿Borrar el paso "${nombrePaso}"? No se puede deshacer.`)) return
+  const tipoDe = (paso: Paso) =>
+    contenidos.find((c) => c.id === paso.contenido_id)?.tipo ?? 'documento'
+
+  function cancelarDatos() {
+    if (!fase) return
+    setNombre(fase.nombre)
+    setDescripcion(fase.descripcion ?? '')
+    setPaisId(fase.pais_id?.toString() ?? '')
+    setError(null)
+    setEditandoDatos(false)
+  }
+
+  async function quitarPaso(pasoId: number) {
     setAviso(null)
     try {
       await borrarPaso(pasoId)
       await recargar()
     } catch (e) {
-      setAviso(e instanceof Error ? e.message : 'No se ha podido borrar el paso.')
+      setAviso(e instanceof Error ? e.message : 'No se ha podido quitar el paso.')
     }
   }
 
   const volver = (
-    <Link className="volver" to="/fases">
-      ← Fases
+    <Link className="enlace volver" to="/fases">
+      <Icono nombre="volver" /> Volver a fases
     </Link>
   )
 
@@ -127,13 +150,7 @@ function FaseFormulario() {
     return (
       <div className="pagina">
         <div>{volver}</div>
-        {error ? (
-          <div className="tarjeta estado error" role="alert">
-            {error}
-          </div>
-        ) : (
-          <div className="tarjeta estado">Cargando…</div>
-        )}
+        {error ? <MensajeError>{error}</MensajeError> : <Cargando />}
       </div>
     )
   }
@@ -147,39 +164,46 @@ function FaseFormulario() {
           <p>
             {esNueva
               ? 'Ponle nombre y, si es solo para un país, elígelo. Después le añades los pasos.'
-              : 'Cambia sus datos y monta sus pasos en orden.'}
+              : 'Configura los pasos y el tiempo previsto para cada uno.'}
           </p>
         </div>
+        {!editandoDatos && (
+          <button type="button" className="boton-secundario" onClick={() => setEditandoDatos(true)}>
+            <Icono nombre="editar" /> Editar datos
+          </button>
+        )}
       </header>
 
       {fase && fase.total_perfiles > 1 && (
-        <div className="aviso">
-          <strong>Esta fase se usa en {contarPerfiles(fase.total_perfiles)}</strong>
-          <p>Lo que cambies aquí cambia en todos: {fase.perfiles.map((p) => p.nombre).join(', ')}.</p>
-        </div>
+        <Aviso>
+          <strong>Esta fase se usa en {contarPerfiles(fase.total_perfiles)}.</strong> Lo que cambies
+          aquí cambia en todos.
+        </Aviso>
       )}
 
-      <div className="dos-columnas">
+      {editandoDatos && (
         <form className="tarjeta formulario" onSubmit={guardar}>
           <h2>Datos de la fase</h2>
-          <label>
-            Nombre
-            <input required value={nombre} onChange={(e) => setNombre(e.target.value)} />
-          </label>
+          <div className="campos-en-linea">
+            <label>
+              Nombre
+              <input required value={nombre} onChange={(e) => setNombre(e.target.value)} />
+            </label>
+            <label>
+              País
+              <select value={paisId} onChange={(e) => setPaisId(e.target.value)}>
+                <option value="">Común a todos los países</option>
+                {paises.map((pais) => (
+                  <option key={pais.id} value={pais.id}>
+                    {pais.nombre}
+                  </option>
+                ))}
+              </select>
+            </label>
+          </div>
           <label>
             Descripción (opcional)
             <input value={descripcion} onChange={(e) => setDescripcion(e.target.value)} />
-          </label>
-          <label>
-            País
-            <select value={paisId} onChange={(e) => setPaisId(e.target.value)}>
-              <option value="">Común a todos los países</option>
-              {paises.map((pais) => (
-                <option key={pais.id} value={pais.id}>
-                  {pais.nombre}
-                </option>
-              ))}
-            </select>
           </label>
 
           {error && (
@@ -187,44 +211,53 @@ function FaseFormulario() {
               {error}
             </p>
           )}
-          {guardado && <p className="nota" role="status">Cambios guardados.</p>}
 
           <div className="botones">
+            {esNueva ? (
+              <Link className="boton-secundario" to="/fases">
+                Cancelar
+              </Link>
+            ) : (
+              <button type="button" className="boton-secundario" onClick={cancelarDatos}>
+                Cancelar
+              </button>
+            )}
             <button type="submit" className="boton" disabled={guardando}>
-              {guardando ? 'Guardando…' : esNueva ? 'Crear y añadir pasos' : 'Guardar'}
+              <Icono nombre="hecho" />{' '}
+              {guardando ? 'Guardando…' : esNueva ? 'Crear y añadir pasos' : 'Guardar cambios'}
             </button>
-            <Link className="boton-secundario" to="/fases">
-              {esNueva ? 'Cancelar' : 'Volver'}
-            </Link>
           </div>
         </form>
-
-        {fase && (
-          <section className="tarjeta">
-            <h2>Dónde se usa</h2>
-            {fase.perfiles.length === 0 ? (
-              <p className="subtitulo-tarjeta">Todavía no está en ningún perfil.</p>
-            ) : (
-              <ul className="lista-simple">
-                {fase.perfiles.map((perfil) => (
-                  <li key={perfil.id}>
-                    {perfil.nombre}
-                    {!perfil.activo && <span className="etiqueta gris">Desactivado</span>}
-                  </li>
-                ))}
-              </ul>
-            )}
-          </section>
-        )}
-      </div>
+      )}
 
       {fase && (
         <section className="tarjeta">
-          <div className="titulo-con-accion">
+          <div className="titulo-tarjeta">
+            <h2>Perfiles que usan esta fase</h2>
+            <Etiqueta color="azul">{fase.pais ?? 'Común'}</Etiqueta>
+          </div>
+          {fase.perfiles.length === 0 ? (
+            <p className="nota">Todavía no está en ningún perfil.</p>
+          ) : (
+            <ul className="perfiles-fase">
+              {fase.perfiles.map((perfil) => (
+                <li key={perfil.id}>
+                  <Icono nombre="perfiles" /> {perfil.nombre}
+                  {!perfil.activo && <Etiqueta>Desactivado</Etiqueta>}
+                </li>
+              ))}
+            </ul>
+          )}
+        </section>
+      )}
+
+      {fase && (
+        <section className="tarjeta">
+          <div className="titulo-tarjeta">
             <h2>Pasos</h2>
             {editando === null && (
-              <button type="button" className="boton boton-pequeno" onClick={() => setEditando('nuevo')}>
-                Añadir paso
+              <button type="button" className="boton" onClick={() => setEditando('nuevo')}>
+                <Icono nombre="mas" /> Añadir paso
               </button>
             )}
           </div>
@@ -239,10 +272,10 @@ function FaseFormulario() {
             <p className="estado">Todavía no tiene pasos. Añade el primero.</p>
           )}
 
-          <ol className="pasos">
+          <ol className="lista">
             {fase.pasos.map((paso, posicion) =>
               editando === paso.id ? (
-                <li key={paso.id} className="paso editando">
+                <li key={paso.id} className="editando">
                   <PasoFormulario
                     paso={paso}
                     contenidos={contenidos}
@@ -252,70 +285,79 @@ function FaseFormulario() {
                   />
                 </li>
               ) : (
-                <li key={paso.id} className="paso">
-                  <span className="paso-numero" aria-hidden="true">
+                <li key={paso.id}>
+                  <span className="disco pequeno lila" aria-hidden="true">
                     {paso.orden}
                   </span>
-                  <div className="paso-texto">
-                    <strong>{paso.nombre}</strong>
-                    <div className="paso-etiquetas">
-                      <span className="etiqueta">{NOMBRE_TIPO_PASO[paso.tipo]}</span>
-                      <span className="etiqueta">{NOMBRE_DEPENDE_DE[paso.depende_de]}</span>
-                      {paso.bloqueante && <span className="etiqueta amarilla">Bloqueante</span>}
-                      {paso.contenido && <span className="etiqueta lila">{paso.contenido}</span>}
-                      {paso.hito && <span className="etiqueta azul">Hito: {paso.hito}</span>}
-                      {paso.dias_esperados && (
-                        <span className="etiqueta gris">{paso.dias_esperados} d</span>
-                      )}
+                  <div className="lista-texto">
+                    <div className="lista-titulo">
+                      <h3>{paso.nombre}</h3>
+                      {paso.bloqueante && <Etiqueta color="azul">Imprescindible</Etiqueta>}
                     </div>
+                    <p className="nota datos-paso">
+                      <Icono nombre={ICONO_PASO[paso.tipo]} />
+                      {[
+                        NOMBRE_TIPO_PASO[paso.tipo],
+                        NOMBRE_DEPENDE_DE[paso.depende_de],
+                        paso.dias_esperados && contarDias(paso.dias_esperados),
+                        paso.hito && `Hito: ${paso.hito}`,
+                      ]
+                        .filter(Boolean)
+                        .join(' · ')}
+                    </p>
+                    {paso.contenido && (
+                      <p className="nota datos-paso contenido-paso">
+                        <Icono nombre={ICONO_TIPO[tipoDe(paso)]} /> {paso.contenido}
+                      </p>
+                    )}
                   </div>
                   <div className="acciones">
                     <button
                       type="button"
-                      className="boton-enlace"
+                      className="boton-secundario boton-pequeno boton-icono"
                       aria-label={`Subir "${paso.nombre}"`}
                       disabled={posicion === 0 || editando !== null}
                       onClick={() => mover(posicion, -1)}
                     >
-                      ↑
+                      <Icono nombre="arriba" />
                     </button>
                     <button
                       type="button"
-                      className="boton-enlace"
+                      className="boton-secundario boton-pequeno boton-icono"
                       aria-label={`Bajar "${paso.nombre}"`}
                       disabled={posicion === fase.pasos.length - 1 || editando !== null}
                       onClick={() => mover(posicion, 1)}
                     >
-                      ↓
+                      <Icono nombre="abajo" />
                     </button>
                     <button
                       type="button"
-                      className="boton-enlace"
+                      className="boton-secundario boton-pequeno"
                       disabled={editando !== null}
                       onClick={() => setEditando(paso.id)}
                     >
-                      Editar
+                      <Icono nombre="editar" /> Editar
                     </button>
                     <button
                       type="button"
-                      className="boton-enlace"
+                      className="boton-secundario boton-pequeno"
                       // Si lo tienen clientas, la API no deja borrarlo: se avisa antes.
                       disabled={paso.tareas > 0 || editando !== null}
                       title={
                         paso.tareas > 0
-                          ? `Lo tienen ${paso.tareas} clienta(s) en su recorrido; no se puede borrar.`
+                          ? `Lo tienen ${contarClientas(paso.tareas)} en su recorrido; no se puede quitar.`
                           : undefined
                       }
-                      onClick={() => quitarPaso(paso.id, paso.nombre)}
+                      onClick={() => setParaQuitar(paso)}
                     >
-                      Borrar
+                      Quitar
                     </button>
                   </div>
                 </li>
               ),
             )}
             {editando === 'nuevo' && (
-              <li className="paso editando">
+              <li className="editando">
                 <PasoFormulario
                   contenidos={contenidos}
                   hitos={hitos}
@@ -326,6 +368,17 @@ function FaseFormulario() {
             )}
           </ol>
         </section>
+      )}
+
+      {paraQuitar && (
+        <Confirmar
+          titulo="¿Quitar el paso?"
+          accion="Quitar el paso"
+          confirmar={() => quitarPaso(paraQuitar.id)}
+          cerrar={() => setParaQuitar(null)}
+        >
+          Se borrará «{paraQuitar.nombre}» de esta fase. No se puede deshacer.
+        </Confirmar>
       )}
     </div>
   )

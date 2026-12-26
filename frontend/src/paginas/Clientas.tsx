@@ -1,15 +1,12 @@
-import { Link } from 'react-router'
 import { useEffect, useState } from 'react'
+import { Link } from 'react-router'
 import { type Clienta, listarClientas } from '../api/clientas.ts'
-
 import AsignarPerfil from '../componentes/AsignarPerfil.tsx'
-
-const estados = {
-  activa: { texto: 'Activa', color: 'verde' },
-  pausada: { texto: 'En pausa', color: 'amarilla' },
-  colocada: { texto: 'Colocada', color: 'lila' },
-  baja: { texto: 'Baja', color: 'gris' },
-}
+import Etiqueta, { EtiquetaEstado } from '../componentes/Etiqueta.tsx'
+import Icono from '../componentes/Icono.tsx'
+import { Aviso, Cargando, MensajeError, SinDatos } from '../componentes/Mensajes.tsx'
+import Tabla from '../componentes/Tabla.tsx'
+import { conMayuscula } from '../formato.ts'
 
 function Clientas() {
   const [clientas, setClientas] = useState<Clienta[] | null>(null)
@@ -42,77 +39,72 @@ function Clientas() {
       <header className="cabecera-pagina">
         <div>
           <h1>Clientas</h1>
-          <p>Consulta el estado, el destino y el perfil activo de cada clienta.</p>
+          <p>Consulta el estado, el destino y el perfil de cada clienta, y abre su recorrido.</p>
         </div>
       </header>
 
       {error && (
-        <div className="tarjeta estado error" role="alert">
+        <MensajeError>
           No se han podido cargar las clientas. Vuelve a intentarlo recargando la página.
+        </MensajeError>
+      )}
+      {!error && !clientas && <Cargando>Cargando clientas…</Cargando>}
+      {clientas?.length === 0 && <SinDatos>Todavía no hay clientas.</SinDatos>}
+      {aviso && (
+        <div role="status">
+          <Aviso>{aviso}</Aviso>
         </div>
       )}
-      {!error && !clientas && <div className="tarjeta estado" role="status">Cargando clientas…</div>}
-      {clientas?.length === 0 && <div className="tarjeta estado">Todavía no hay clientas.</div>}
+      {seleccion && (
+        <AsignarPerfil clienta={seleccion} cerrar={() => setSeleccion(null)} guardar={actualizarPerfil} />
+      )}
 
       {clientas && clientas.length > 0 && (
         <>
-          <section className="resumen" aria-label="Resumen de clientas">
-            <div className="dato destacado">
-              <span>Total de clientas</span>
-              <strong>{clientas.length}</strong>
-            </div>
-            <div className="dato">
-              <span>Con perfil activo</span>
-              <strong>{conPerfil}</strong>
-            </div>
-            <div className="dato">
-              <span>Sin perfil activo</span>
-              <strong>{clientas.length - conPerfil}</strong>
-            </div>
-          </section>
-
-          {aviso && <p role="status" className="tarjeta">{aviso}</p>}
-          {seleccion && (
-            <AsignarPerfil clienta={seleccion} cerrar={() => setSeleccion(null)} guardar={actualizarPerfil} />
-          )}
-          <div className="tarjeta tabla-envoltorio">
-            <table className="tabla" aria-label="Listado de clientas">
-              <thead>
-                <tr>
-                  <th scope="col">Clienta</th>
-                  <th scope="col">Estado</th>
-                  <th scope="col">Programa</th>
-                  <th scope="col">Destino</th>
-                  <th scope="col">Perfil activo</th>
-                  <th scope="col">Seguimiento</th>
-                </tr>
-              </thead>
-              <tbody>
-                {clientas.map((c) => {
-                  const estado = estados[c.estado]
-                  return (
-                    <tr key={c.id}>
-                      <td><strong>{[c.nombre, c.apellidos].filter(Boolean).join(' ') || 'Sin nombre'}</strong></td>
-                      <td><span className={`etiqueta ${estado.color}`}>{estado.texto}</span></td>
-                      <td>{c.programa}</td>
-                      <td>{c.destino}</td>
-                      <td>
-                        {c.perfil ?? (
-                          <button className="boton boton-pequeno" type="button"
-                            onClick={() => { setAviso(''); setSeleccion(c) }}>
-                            Asignar perfil
-                          </button>
-                        )}
-                      </td>
-                      <td>
-                        <Link to={`/clientas/${c.id}/recorrido`}>Ver recorrido →</Link>
-                      </td>
-                    </tr>
-                  )
-                })}
-              </tbody>
-            </table>
-          </div>
+          <p className="nota">
+            {clientas.length === 1 ? '1 clienta' : `${clientas.length} clientas`} · {conPerfil} con
+            perfil · {clientas.length - conPerfil} sin perfil
+          </p>
+          <Tabla
+            nombre="Listado de clientas"
+            columnas={['Clienta', 'Programa', 'Destino', 'Estado', 'Perfil activo', '']}
+          >
+            {clientas.map((c) => (
+              <tr key={c.id}>
+                <td className="principal">
+                  <strong>{[c.nombre, c.apellidos].filter(Boolean).join(' ') || 'Sin nombre'}</strong>
+                </td>
+                <td>
+                  <Etiqueta color="lila">{conMayuscula(c.programa)}</Etiqueta>
+                </td>
+                <td>{c.destino}</td>
+                <td>
+                  <EtiquetaEstado estado={c.estado} />
+                </td>
+                <td>
+                  {c.perfil ?? (
+                    <button
+                      className="boton-secundario boton-pequeno"
+                      type="button"
+                      onClick={() => {
+                        setAviso('')
+                        setSeleccion(c)
+                      }}
+                    >
+                      Asignar perfil
+                    </button>
+                  )}
+                </td>
+                <td>
+                  <div className="acciones">
+                    <Link className="enlace" to={`/clientas/${c.id}/recorrido`}>
+                      Ver recorrido <Icono nombre="ir" />
+                    </Link>
+                  </div>
+                </td>
+              </tr>
+            ))}
+          </Tabla>
         </>
       )}
     </div>

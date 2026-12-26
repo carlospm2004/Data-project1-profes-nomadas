@@ -1,0 +1,21 @@
+dialog.asignar-perfil {
+  margin: auto;
+  width: min(460px, 94vw);
+  color: var(--pn-texto);
+}
+
+.asignar-perfil::backdrop {
+  background: rgb(0 0 0 / 35%);
+}
+
+.asignar-perfil :is(label, select) {
+  min-width: 0;
+  width: 100%;
+}
+
+.botones-asignar {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 12px;
+}

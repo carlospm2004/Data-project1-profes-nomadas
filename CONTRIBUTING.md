@@ -47,7 +47,7 @@ El job `frontend` ejecuta estos scripts de `frontend/package.json`:
 - `lint`: obligatorio
 - `build`: obligatorio
 - `typecheck` (por ejemplo, `tsc --noEmit`): opcional
-- `test`: opcional
+- `test`: obligatorio; falla también si no encuentra ningún test
 
 ## Ejecutar las comprobaciones en local
 

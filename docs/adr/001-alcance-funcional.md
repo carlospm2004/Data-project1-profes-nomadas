@@ -62,7 +62,7 @@ La aplicación tendrá dos roles:
 - **`admin`:** todas las personas que trabajan en Profes Nómadas, con los mismos derechos. Acceden al portal de administración.
 - **`clienta`:** cada clienta. Accede solo al portal del cliente y a su propia información.
 
-Decidido el 2026-12-23. Sustituye a los tres roles previstos al principio (`admin`, `equipo` y `clienta`).
+Decidido el 2026-12-23 y confirmado por la empresa. Sustituye a los tres roles previstos al principio (`admin`, `equipo` y `clienta`).
 
 ### Funcionalidades fuera del alcance inicial
 

@@ -29,7 +29,7 @@ Si el contenedor `api` de Docker está encendido, ocupa el puerto 8000: apágalo
 | `GET /api/clientas/{cliente_id}/perfiles` | Perfiles compatibles activos con su número de pasos. Solo incluye perfiles con pasos. |
 | `POST /api/clientas/{cliente_id}/asignaciones` | Recibe `{"perfil_id": 3}` y devuelve `asignacion_id` y `tareas_generadas` (201). El primer paso queda en curso. Requiere un perfil activo con pasos del mismo programa, origen y destino. Si ya hay una asignación activa devuelve 409. |
 | `GET /api/clientas/{cliente_id}/recorrido` | Tareas por fase con estado y fechas de la asignación activa o la última cerrada. Sin asignaciones devuelve perfil nulo y fases vacías. |
-| `PATCH /api/tareas/{id}` | Completar, omitir o deshacer una tarea. Recibe `{"estado": "hecha", "fecha": "2026-12-20"}` (`hecha`, `omitida` o `pendiente` para deshacer; la fecha es opcional y solo al completar: sin ella, hoy) y devuelve la tarea como queda, con sus fechas y `posteriores_afectadas`. `404` si no existe; `409` si el cambio no está permitido, la frena un paso bloqueante o el recorrido está cerrado; `422` si el estado o la fecha no son válidos |
+| `PATCH /api/tareas/{id}` | Completar, omitir o deshacer una tarea. Recibe `{"estado": "hecha", "fecha": "2026-12-20"}` (`hecha`, `omitida` o `pendiente` para deshacer; la fecha es opcional al completar y al omitir el paso en curso: sin ella, hoy) y devuelve la tarea como queda, con sus fechas y `posteriores_afectadas`. `404` si no existe; `409` si el cambio no está permitido, la frena un paso bloqueante o el recorrido está cerrado; `422` si el estado o la fecha no son válidos |
 | `GET /api/clientas` | Clientas con su nombre, apellidos, estado, programa, destino y perfil activo. Sin contacto o perfil activo, los campos correspondientes valen `null`. |
 | `GET /api/paises` | Los países de la tabla `pais` |
 | `GET /api/paises/resumen` | Cada país con sus clientas de destino (por estado), las que vienen de él y sus recorridos con las fases en orden |
@@ -68,15 +68,16 @@ La documentación completa se genera sola en http://localhost:8000/docs.
 Una tarea es un paso del recorrido de una clienta. Solo se completa: la aplicación la pone `en_curso` sola cuando le toca, así que siempre se guardan el inicio y el fin.
 
 - **Cuándo le toca:** cuando no queda ninguna tarea sin terminar antes que ella. Con fases en paralelo hay una en curso en cada fase, y la fase siguiente espera a que acaben todas.
-- **Fecha de inicio:** el día en que se terminó lo anterior; en el primer paso, el inicio del recorrido. Si lo anterior se ha omitido, hoy.
+- **Fecha de inicio:** el día en que se terminó lo anterior; en el primer paso, el inicio del recorrido. Si se omite lo anterior, el día en que se omite.
 
 | Acción | Desde | Se envía | Qué pasa |
 |---|---|---|---|
 | Completar | `pendiente` o `en_curso` | `hecha` | Guarda la fecha de fin y cuándo se registró; empieza lo siguiente |
-| Omitir | `pendiente` o `en_curso` | `omitida` | Sus fechas quedan vacías; empieza lo siguiente |
+| Omitir | `pendiente` o `en_curso` | `omitida` | Conserva la fecha de inicio y no lleva la de fin; empieza lo siguiente |
 | Deshacer | `hecha` u `omitida` | `pendiente` | Si le toca, vuelve a `en_curso`; si no, a `pendiente`. Lo que estaba en curso detrás vuelve a `pendiente`; lo hecho no se toca |
 
-- **Fecha de fin:** no puede ser futura ni anterior a la de inicio. Para corregirla, se deshace la tarea y se completa otra vez.
+- **Fechas:** ninguna puede ser futura ni anterior al inicio de la tarea. La de omitir es el día en que empieza lo siguiente: solo se admite en el paso en curso y no se guarda en él. Para corregir la de fin, se deshace la tarea y se completa otra vez.
+- **Deshacer una omisión:** la tarea recupera su inicio. Si no había empezado y la anterior también está omitida, no se sabe qué día le tocaba: hay que enviarlo en `fecha`, o da `422`.
 - **Adelantarse:** se puede completar una tarea antes de que le toque, si ningún paso bloqueante la frena. Su inicio es el de la tarea en curso de su fase o, si no hay, el más antiguo de las que estén en curso.
 - **Pasos bloqueantes:** hasta que se complete u omita, un paso bloqueante no deja completar los pasos posteriores de su fase ni los de las fases siguientes. No frena las fases que van en paralelo. Una tarea frenada sí se puede omitir o deshacer. Si se quita una fase del perfil, sus pasos dejan de frenar.
 - **Deshacer un paso bloqueante:** la respuesta trae en `posteriores_afectadas` los pasos posteriores que siguen hechos; en los demás cambios va vacía.

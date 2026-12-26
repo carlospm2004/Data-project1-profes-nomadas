@@ -124,8 +124,9 @@ def leer(recorrido):
     tareas = {}
     for nombre, estado, inicio, fin, registrada in filas:
         assert registrada == (estado == "hecha")
+        assert fin is None or estado == "hecha"
         if estado == "pendiente":
-            assert inicio is None and fin is None
+            assert inicio is None
         else:
             tareas[nombre.removeprefix(PREFIJO)] = (estado, inicio, fin)
     return tareas
@@ -201,6 +202,13 @@ A2_ADELANTADA = {**AL_EMPEZAR, "A2": ("hecha", -30, -5)}
 A2_EN_CURSO = {"A1": ("hecha", -30, -20), "A2": ("en_curso", -20, None)}
 A3_EN_CURSO = {**A2_EN_CURSO, "A2": ("hecha", -20, -9), "A3": ("en_curso", -9, None)}
 A1_OMITIDA = {"A1": ("omitida", None, None), "A2": ("en_curso", -4, None)}
+DOS_OMITIDAS = {
+    "A1": ("omitida", -30, None),
+    "A2": ("omitida", -3, None),
+    "A3": ("en_curso", 0, None),
+}
+SIN_INICIO = {**DOS_OMITIDAS, "A2": ("omitida", None, None)}
+A2_OMITIDA_ANTES = {**AL_EMPEZAR, "A2": ("omitida", None, None)}
 CAMBIOS = {
     "completar sin fecha usa hoy": (
         *(AL_EMPEZAR, "A1", "hecha", None),
@@ -232,7 +240,15 @@ CAMBIOS = {
     ),
     "omitir hace avanzar desde hoy": (
         *(AL_EMPEZAR, "A1", "omitida", None),
-        {"A1": ("omitida", None, None), "A2": ("en_curso", 0, None)},
+        {"A1": ("omitida", -30, None), "A2": ("en_curso", 0, None)},
+    ),
+    "omitir con fecha: lo siguiente empieza ese día": (
+        *(AL_EMPEZAR, "A1", "omitida", -4),
+        {"A1": ("omitida", -30, None), "A2": ("en_curso", -4, None)},
+    ),
+    "al omitir, lo siguiente no empieza antes de que acaben las paralelas": (
+        *(FALTA_B3, "B3", "omitida", -5),
+        {"B3": ("omitida", -7, None), "D1": ("en_curso", -2, None)},
     ),
     "omitir una tarea frenada": (
         *(AL_EMPEZAR, "D1", "omitida", None),
@@ -277,6 +293,14 @@ CAMBIOS = {
     "deshacer una omitida": (
         *(A1_OMITIDA, "A1", "pendiente", None),
         {"A1": ("en_curso", -30, None), "A2": None},
+    ),
+    "deshacer una omitida sin inicio pide la fecha si la anterior está omitida": (
+        *(SIN_INICIO, "A2", "pendiente", -3),
+        {"A2": ("en_curso", -3, None), "A3": None},
+    ),
+    "deshacer una omitida por adelantado la deja pendiente": (
+        *(A2_OMITIDA_ANTES, "A2", "pendiente", None),
+        {"A2": None},
     ),
 }
 
@@ -373,31 +397,60 @@ def test_cambios_no_permitidos(recorrido, nombre, estado, mensaje):
     comprobar_error(recorrido, cambiar(recorrido, nombre, estado), 409, mensaje, antes)
 
 
-SOLO_AL_COMPLETAR = "La fecha solo se indica al completar una tarea."
+SIN_FECHA = "Este cambio no lleva fecha."
 
 
 @pytest.mark.parametrize(
     ("nombre", "estado", "dias", "mensaje"),
     [
         ("A2", "hecha", 1, "La fecha no puede ser futura."),
-        ("A2", "hecha", -21, "La fecha de fin no puede ser anterior al inicio"),
-        ("A2", "omitida", -1, SOLO_AL_COMPLETAR),
-        ("A3", "omitida", -1, SOLO_AL_COMPLETAR),
-        ("A1", "pendiente", -1, SOLO_AL_COMPLETAR),
+        ("A2", "hecha", -21, "La fecha no puede ser anterior al"),
+        ("A2", "omitida", 1, "La fecha no puede ser futura."),
+        ("A2", "omitida", -21, "La fecha no puede ser anterior al"),
+        ("A3", "omitida", -1, SIN_FECHA),
+        ("A1", "pendiente", -1, SIN_FECHA),
     ],
 )
 def test_fechas_no_validas(recorrido, nombre, estado, dias, mensaje):
     poner(recorrido, A2_EN_CURSO)
     if dias == -21:
-        mensaje += f" ({dia(-20):%d/%m/%Y})."
+        mensaje += f" {dia(-20):%d/%m/%Y}."
     respuesta = cambiar(recorrido, nombre, estado, dias)
     comprobar_error(recorrido, respuesta, 422, mensaje, A2_EN_CURSO)
 
 
-def test_adelantarse_con_un_fin_anterior_al_inicio(recorrido):
-    mensaje = f"La fecha de fin no puede ser anterior al inicio ({dia(-30):%d/%m/%Y})."
-    respuesta = cambiar(recorrido, "A2", "hecha", -31)
-    comprobar_error(recorrido, respuesta, 422, mensaje, AL_EMPEZAR)
+@pytest.mark.parametrize(
+    ("antes", "dias", "mensaje"),
+    [
+        (SIN_INICIO, None, "Indica qué día empezó: la tarea anterior está omitida."),
+        (SIN_INICIO, 1, "La fecha no puede ser futura."),
+        (DOS_OMITIDAS, -3, SIN_FECHA),
+        (A2_OMITIDA_ANTES, -3, SIN_FECHA),
+    ],
+)
+def test_fecha_al_deshacer_una_omitida(recorrido, antes, dias, mensaje):
+    poner(recorrido, antes)
+    respuesta = cambiar(recorrido, "A2", "pendiente", dias)
+    comprobar_error(recorrido, respuesta, 422, mensaje, antes)
+
+
+def test_deshacer_una_omitida_recupera_su_inicio(recorrido):
+    assert cambiar(recorrido, "A1", "omitida", -3).status_code == 200
+    antes = leer(recorrido)
+    assert antes["A2"] == ("en_curso", -3, None)
+    assert cambiar(recorrido, "A2", "omitida").status_code == 200
+    assert cambiar(recorrido, "A2", "pendiente").status_code == 200
+    assert leer(recorrido) == antes
+
+
+@pytest.mark.parametrize(
+    ("antes", "estado"), [(AL_EMPEZAR, "hecha"), (SIN_INICIO, "pendiente")]
+)
+def test_fecha_anterior_al_recorrido(recorrido, antes, estado):
+    poner(recorrido, antes)
+    mensaje = f"La fecha no puede ser anterior al {dia(-30):%d/%m/%Y}."
+    respuesta = cambiar(recorrido, "A2", estado, -31)
+    comprobar_error(recorrido, respuesta, 422, mensaje, antes)
 
 
 @pytest.mark.parametrize("estado", ["en_curso", "inventado"])

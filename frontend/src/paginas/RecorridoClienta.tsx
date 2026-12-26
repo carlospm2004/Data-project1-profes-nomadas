@@ -161,6 +161,8 @@ function Fase({ fase, numero, paralelas, terminada, actual }: PropsFase) {
 /** "Hecha · 06/12/2026 – 11/12/2026", "En curso · 5 días · Desde el 21/12/2026"… */
 function situacion({ estado, fecha_inicio, fecha_fin, dias_en_curso }: Tarea): string {
   const nombres = { pendiente: 'Pendiente', en_curso: 'En curso', hecha: 'Hecha', omitida: 'Omitida' }
+  // Una omitida puede conservar su inicio, por si se deshace
+  if (estado === 'omitida') return nombres.omitida
   const partes = [nombres[estado]]
   if (dias_en_curso !== null) partes.push(contarDias(dias_en_curso))
   if (fecha_inicio && fecha_fin) partes.push(`${fecha(fecha_inicio)} – ${fecha(fecha_fin)}`)

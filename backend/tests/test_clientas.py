@@ -1,6 +1,6 @@
 import pytest
 
-from tests.conftest import conectar
+from tests.conftest import PREFIJO, conectar
 
 
 def test_listado_incluye_todas_las_clientas(cliente):
@@ -63,6 +63,65 @@ def test_asignar_perfil_genera_una_tarea_por_paso(cliente, ficha_temporal):
     filas = [t for fase in detalle["fases"] for t in fase["tareas"]]
     assert len(filas) == len(pasos)
     assert all(t["estado"] == "pendiente" and t["fecha_fin"] is None for t in filas)
+
+
+@pytest.mark.parametrize(
+    "caso, codigo, detalle",
+    [
+        ("desactivado", 409, "El perfil está desactivado."),
+        ("programa", 409, "El programa, el origen o el destino no coinciden."),
+        ("origen", 409, "El programa, el origen o el destino no coinciden."),
+        ("destino", 409, "El programa, el origen o el destino no coinciden."),
+        ("sin_pasos", 409, "El perfil todavía no tiene pasos."),
+        ("inexistente", 404, "No se encontró el perfil."),
+    ],
+)
+def test_rechaza_asignacion(cliente, ficha_temporal, caso, codigo, detalle):
+    cliente_id, original = ficha_temporal
+    with conectar() as db:
+        programa, origen, destino = db.execute(
+            "SELECT programa_id, pais_origen_id, pais_destino_id FROM perfil WHERE id = %s",
+            (original,),
+        ).fetchone()
+        if caso == "programa":
+            programa = db.execute(
+                "SELECT id FROM programa WHERE nombre = 'primaria'"
+            ).fetchone()[0]
+        if caso in ("origen", "destino"):
+            noruega = db.execute(
+                "SELECT id FROM pais WHERE codigo_iso = 'NO'"
+            ).fetchone()[0]
+            if caso == "origen":
+                origen = noruega
+            else:
+                destino = noruega
+
+        perfil_id = db.execute(
+            "INSERT INTO perfil (nombre, programa_id, pais_origen_id, pais_destino_id, activo) "
+            "VALUES (%s, %s, %s, %s, %s) RETURNING id",
+            (PREFIJO + caso, programa, origen, destino, caso != "desactivado"),
+        ).fetchone()[0]
+        if caso == "inexistente":
+            db.execute("DELETE FROM perfil WHERE id = %s", (perfil_id,))
+        elif caso != "sin_pasos":
+            db.execute(
+                "INSERT INTO perfil_fase (perfil_id, fase_id, orden) "
+                "SELECT %s, fase_id, orden FROM perfil_fase WHERE perfil_id = %s",
+                (perfil_id, original),
+            )
+
+    respuesta = cliente.post(
+        f"/api/clientas/{cliente_id}/asignaciones", json={"perfil_id": perfil_id}
+    )
+    assert respuesta.status_code == codigo
+    assert respuesta.json()["detail"] == detalle
+    with conectar() as db:
+        assert (
+            db.execute(
+                "SELECT 1 FROM asignacion WHERE cliente_id = %s", (cliente_id,)
+            ).fetchone()
+            is None
+        )
 
 
 def test_recorrido_cerrado(cliente, ficha_temporal):

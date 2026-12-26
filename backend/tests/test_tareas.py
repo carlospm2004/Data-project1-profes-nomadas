@@ -7,6 +7,8 @@ El recorrido empezó hace 30 días. En los tests, una tarea se escribe como
 (estado, inicio, fin), con las fechas en días respecto a hoy: -5 es hace 5 días.
 """
 
+import time
+from concurrent.futures import ThreadPoolExecutor
 from datetime import date, timedelta
 from types import SimpleNamespace
 
@@ -424,3 +426,27 @@ def test_recorrido_cerrado(recorrido, nombre, estado):
     mensaje = "El recorrido está cerrado y no se puede modificar."
     respuesta = cambiar(recorrido, nombre, estado)
     comprobar_error(recorrido, respuesta, 409, mensaje, A2_EN_CURSO)
+
+
+def test_dos_cambios_a_la_vez_van_uno_detras_de_otro(recorrido):
+    with ThreadPoolExecutor() as hilos, conectar() as db:
+        # Con la asignación reservada, las dos peticiones se quedan esperando.
+        db.execute(
+            "SELECT id FROM asignacion WHERE id = %s FOR UPDATE",
+            (recorrido.asignacion_id,),
+        )
+        peticiones = [
+            hilos.submit(cambiar, recorrido, nombre, "hecha") for nombre in ("A1", "A2")
+        ]
+        limite = time.monotonic() + 10
+        esperando = 0
+        while esperando < 2 and time.monotonic() < limite:
+            time.sleep(0.05)
+            esperando = db.execute(
+                "SELECT count(DISTINCT pid) FROM pg_locks WHERE NOT granted"
+            ).fetchone()[0]
+        db.commit()  # Se libera la asignación y las dos siguen.
+        assert esperando == 2
+        assert [p.result(timeout=10).status_code for p in peticiones] == [200, 200]
+    estados = {nombre: estado for nombre, (estado, *_) in leer(recorrido).items()}
+    assert estados == {"A1": "hecha", "A2": "hecha", "A3": "en_curso"}

@@ -163,8 +163,17 @@ def cambiar_tarea(
     tarea_id: int, datos: CambioTarea, conexion: Conexion
 ) -> TareaActualizada:
     with conexion.transaction():
-        # El bloqueo reserva la tarea y su asignación: nadie puede cambiar otra tarea
-        # del recorrido ni cerrarlo hasta que terminemos.
+        # Se reserva la asignación: nadie puede cambiar otra tarea del recorrido ni
+        # cerrarlo hasta que terminemos. Va aparte y antes de leer la tarea, para que
+        # dos cambios a la vez no se bloqueen entre sí ni lean datos antiguos.
+        conexion.execute(
+            """
+            SELECT id FROM asignacion
+            WHERE id = (SELECT asignacion_id FROM tarea_cliente WHERE id = %s)
+            FOR UPDATE
+            """,
+            (tarea_id,),
+        )
         tarea = conexion.execute(
             """
             SELECT t.estado, t.fecha_inicio, t.asignacion_id, p.fase_id,
@@ -175,7 +184,6 @@ def cambiar_tarea(
             JOIN asignacion a ON a.id = t.asignacion_id
             JOIN paso p ON p.id = t.paso_id
             WHERE t.id = %s
-            FOR UPDATE OF t, a
             """,
             (tarea_id,),
         ).fetchone()

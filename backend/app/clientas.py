@@ -8,6 +8,7 @@ from fastapi import APIRouter, Depends, HTTPException, status
 from pydantic import BaseModel, Field
 
 from app.db import obtener_conexion
+from app.tareas import recolocar_recorrido
 
 router = APIRouter(tags=["clientas"])
 Conexion = Annotated[psycopg.Connection, Depends(obtener_conexion)]
@@ -98,6 +99,8 @@ def asignar_perfil(
         ).rowcount
         if not tareas:
             raise HTTPException(409, "El perfil todavía no tiene pasos.")
+        # El primer paso queda en curso desde el inicio del recorrido.
+        recolocar_recorrido(conexion, asignacion["id"])
         return AsignacionCreada(asignacion_id=asignacion["id"], tareas_generadas=tareas)
 
 

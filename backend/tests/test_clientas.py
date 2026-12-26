@@ -52,17 +52,21 @@ def test_asignar_perfil_genera_una_tarea_por_paso(cliente, ficha_temporal):
             (perfil_id,),
         ).fetchall()
         tareas = db.execute(
-            "SELECT paso_id, estado FROM tarea_cliente WHERE asignacion_id = %s ORDER BY paso_id",
+            "SELECT paso_id FROM tarea_cliente WHERE asignacion_id = %s ORDER BY paso_id",
             (respuesta.json()["asignacion_id"],),
         ).fetchall()
     assert respuesta.json()["tareas_generadas"] == opcion["pasos"] == len(pasos) > 0
-    assert tareas == [(paso, "pendiente") for (paso,) in pasos]
+    assert tareas == pasos
     detalle = cliente.get(recorrido).json()
     assert detalle["perfil"] == opcion["nombre"]
     assert detalle["fecha_inicio"] and detalle["fecha_fin"] is None
     filas = [t for fase in detalle["fases"] for t in fase["tareas"]]
     assert len(filas) == len(pasos)
-    assert all(t["estado"] == "pendiente" and t["fecha_fin"] is None for t in filas)
+    # El primer paso empieza con el recorrido; los demás esperan.
+    primera, *demas = filas
+    assert primera["estado"] == "en_curso" and primera["fecha_fin"] is None
+    assert primera["fecha_inicio"] == detalle["fecha_inicio"]
+    assert all(t["estado"] == "pendiente" and t["fecha_inicio"] is None for t in demas)
 
 
 @pytest.mark.parametrize(

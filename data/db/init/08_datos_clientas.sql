@@ -9,9 +9,9 @@
 -- Equipo
 -- -----------------------------------------------------------------------------
 INSERT INTO usuario (auth_uid, rol, nombre, ultimo_acceso) VALUES
-    ('demo-admin-1',  'admin',  'Laura',  now() - interval '2 hours'),
-    ('demo-equipo-1', 'equipo', 'Carles', now() - interval '1 day'),
-    ('demo-equipo-2', 'equipo', 'Marta',  now() - interval '3 days');
+    ('demo-admin-1', 'admin', 'Laura',  now() - interval '2 hours'),
+    ('demo-admin-2', 'admin', 'Carles', now() - interval '1 day'),
+    ('demo-admin-3', 'admin', 'Marta',  now() - interval '3 days');
 
 -- -----------------------------------------------------------------------------
 -- Ficha de cada clienta de prueba. Tabla temporal: solo existe mientras se
@@ -138,6 +138,17 @@ SET estado = 'omitida', fecha_inicio = NULL, fecha_fin = NULL, fecha_registro = 
 FROM asignacion AS a, cliente AS c, paso AS p
 WHERE t.asignacion_id = a.id AND a.cliente_id = c.id AND t.paso_id = p.id
   AND c.crm_id = 'CRM-0010' AND p.nombre = 'Responde si te piden más papeles';
+
+-- Dos fases en paralelo: mientras Nuria espera al Teaching Council, prepara el CV.
+UPDATE tarea_cliente AS t
+SET estado = 'en_curso', fecha_inicio = anterior.fecha_fin
+FROM asignacion AS a, cliente AS c, paso AS p, fase AS f,
+     tarea_cliente AS anterior, paso AS pa
+WHERE t.asignacion_id = a.id AND a.cliente_id = c.id
+  AND t.paso_id = p.id AND p.fase_id = f.id
+  AND anterior.asignacion_id = a.id AND anterior.paso_id = pa.id
+  AND c.crm_id = 'CRM-0008' AND f.nombre = 'CV y carta' AND p.orden = 1
+  AND pa.nombre = 'Envía la solicitud al Teaching Council';
 
 -- -----------------------------------------------------------------------------
 -- Documentos: el CV de quien ya lo subió (aceptado) o lo está subiendo (pendiente)

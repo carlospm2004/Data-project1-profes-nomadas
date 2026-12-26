@@ -13,6 +13,8 @@ Proyecto del máster MDIA de EDEM. Todos los datos del repositorio son **inventa
 | Frontend | React + TypeScript + Vite | [`frontend/`](frontend/README.md) |
 | Entorno local | Docker Compose | `docker-compose.yml` |
 
+Cómo se conectan estas partes, con diagramas: [`architecture/`](architecture/README.md).
+
 ## Arrancar todo con Docker
 
 Requisitos: Docker Desktop abierto.

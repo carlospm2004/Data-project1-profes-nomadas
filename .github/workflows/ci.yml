@@ -8,6 +8,8 @@ on:
     branches: ["**"]
   pull_request:
     branches: [develop, main]
+    # `edited` repite el CI si cambia el destino de la PR (por ejemplo, a main).
+    types: [opened, synchronize, reopened, edited]
 
 # Permisos mínimos a nivel global: solo lectura del código.
 # El job `report` declara sus propios permisos (pull-requests: write).
@@ -67,7 +69,7 @@ jobs:
           REPO: ${{ github.event.pull_request.head.repo.full_name }}
         run: |
           if [ "$RAMA" != "develop" ] || [ "$REPO" != "$GITHUB_REPOSITORY" ]; then
-            echo "::error::A main solo se llega desde develop. Cambia el destino de la PR a develop; después, ciérrala y vuelve a abrirla para repetir el CI."
+            echo "::error::A main solo se llega desde develop. Cambia el destino de la PR a develop."
             exit 1
           fi
 

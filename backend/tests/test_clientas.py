@@ -52,17 +52,21 @@ def test_asignar_perfil_genera_una_tarea_por_paso(cliente, ficha_temporal):
             (perfil_id,),
         ).fetchall()
         tareas = db.execute(
-            "SELECT paso_id, estado FROM tarea_cliente WHERE asignacion_id = %s ORDER BY paso_id",
+            "SELECT paso_id FROM tarea_cliente WHERE asignacion_id = %s ORDER BY paso_id",
             (respuesta.json()["asignacion_id"],),
         ).fetchall()
     assert respuesta.json()["tareas_generadas"] == opcion["pasos"] == len(pasos) > 0
-    assert tareas == [(paso, "pendiente") for (paso,) in pasos]
+    assert tareas == pasos
     detalle = cliente.get(recorrido).json()
     assert detalle["perfil"] == opcion["nombre"]
     assert detalle["fecha_inicio"] and detalle["fecha_fin"] is None
     filas = [t for fase in detalle["fases"] for t in fase["tareas"]]
     assert len(filas) == len(pasos)
-    assert all(t["estado"] == "pendiente" and t["fecha_fin"] is None for t in filas)
+    # El primer paso empieza con el recorrido; los demás esperan.
+    primera, *demas = filas
+    assert primera["estado"] == "en_curso" and primera["fecha_fin"] is None
+    assert primera["fecha_inicio"] == detalle["fecha_inicio"]
+    assert all(t["estado"] == "pendiente" and t["fecha_inicio"] is None for t in demas)
 
 
 @pytest.mark.parametrize(
@@ -149,6 +153,23 @@ def test_recorrido_cerrado(cliente, ficha_temporal):
         == 201
     )
     assert cliente.get(f"{url}/recorrido").json()["fecha_fin"] is None
+
+
+def test_recorrido_con_viaje_y_orden_de_fases(cliente, ficha_temporal):
+    cliente_id, perfil_id = ficha_temporal
+    url = f"/api/clientas/{cliente_id}"
+    # El programa y el trayecto se saben aunque todavía no tenga perfil.
+    detalle = cliente.get(f"{url}/recorrido").json()
+    viaje = (detalle["programa"], detalle["origen"], detalle["destino"])
+    assert viaje == ("crèche", "España", "Irlanda")
+
+    cliente.post(f"{url}/asignaciones", json={"perfil_id": perfil_id})
+    perfil = cliente.get(f"/api/perfiles/{perfil_id}").json()
+    orden = {f["nombre"]: f["orden"] for f in perfil["fases"]}
+    fases = cliente.get(f"{url}/recorrido").json()["fases"]
+    assert {f["nombre"]: f["orden"] for f in fases} == orden
+    # Las paralelas comparten número.
+    assert len(set(orden.values())) < len(orden)
 
 
 def test_clienta_inexistente(cliente):

@@ -22,14 +22,23 @@ En desarrollo, Vite envía al backend todo lo que empieza por `/api` (lo configu
 ```text
 src/
 ├── main.tsx       Arranque: activa el router y pinta App
-├── App.tsx        Menú lateral y lista de rutas (qué pantalla va con cada dirección)
-├── App.css        Estilos de la estructura: menú lateral y páginas
+├── App.tsx        Lista de rutas (qué pantalla va con cada dirección), separadas por zona
 ├── index.css      Variables del diseño (colores, formas, fuentes) y estilos generales
 ├── estilos/       Estilos comunes: componentes.css (tarjetas, botones, tablas…), formularios.css y recorridos.css (fases, pasos y perfiles)
+├── formato.ts     Cómo se escriben las fechas, los días y los programas
+├── recursos/      Dibujos del mockup: sellos de los países, trayecto y saludo
 ├── api/           Llamadas a la API, por tema (clientas.ts, contenidos.ts, fases.ts, perfiles.ts, paises.ts) y peticiones.ts, común a todas
-├── componentes/   Piezas que usan varias pantallas (UsosContenido.tsx, IconoTipo.tsx, PasoFormulario.tsx)
+├── componentes/   Piezas que usan varias pantallas (ver «Componentes comunes»)
+├── zonas/         Las dos zonas de la webapp
+│   ├── Panel.tsx      Panel del admin: barra de arriba y menú lateral (con Panel.css)
+│   ├── Portal.tsx     Portal de la profe: barra de arriba y menú inferior (con Portal.css)
+│   ├── TarjetaViaje.tsx  Primera tarjeta de todas las pantallas del portal: viaje y fase actual
+│   ├── CambiarVista.tsx  Enlace para pasar de una zona a otra
+│   └── usuarios.ts    Usuario fijo de cada zona mientras no hay login
+├── pruebas/       Lo que comparten los tests: API simulada y datos inventados
 └── paginas/       Una pantalla por archivo
-    ├── Inicio.tsx                Resumen con los números principales (con Inicio.css)
+    ├── profe/                    Pantallas del portal de la profe
+    ├── Inicio.tsx                Resumen con los números principales
     ├── RecorridoClienta.tsx      Avance por fase, estados y fechas de las tareas
     ├── Clientas.tsx              Listado y asignación de perfiles con AsignarPerfil.tsx
     ├── Contenidos.tsx            Listado de contenidos
@@ -42,19 +51,60 @@ src/
     └── NoEncontrada.tsx
 ```
 
+## Las dos zonas
+
+| Zona | Direcciones | Estructura |
+|---|---|---|
+| Panel del admin | `/`, `/clientas`, `/fases`… | `zonas/Panel.tsx` |
+| Portal de la profe | `/profe`, `/profe/proceso`… | `zonas/Portal.tsx` |
+
+Mientras no hay login, un botón cambia de una zona a otra y cada una usa un usuario fijo de los datos de prueba (`zonas/usuarios.ts`). El botón **no protege nada**: no se puede publicar con datos reales hasta que haya login.
+
+## Componentes comunes
+
+| Componente | Para qué |
+|---|---|
+| `Tabla` | Tabla dentro de su tarjeta. Las filas se le pasan dentro |
+| `Etiqueta`, `EtiquetaEstado` | Dato corto con color. `EtiquetaEstado` es la del estado de una clienta |
+| `Semaforo` | «Va bien», «Va lento», «Necesita un empujón» o «Sin datos todavía» |
+| `BarraProgreso` | Avance con un tramo por fase, o con uno solo |
+| `Confirmar` | Ventana que pide confirmación antes de borrar. Usa `Ventana`, que sirve para cualquier otra |
+| `Cargando`, `MensajeError`, `SinDatos`, `Aviso` | Los estados de una pantalla con datos y el aviso amarillo (`Mensajes.tsx`) |
+| `CabeceraViaje` | Cabecera azul con el programa, el trayecto y el sello del país |
+| `Icono`, `IconoTipo` | Iconos de línea; `IconoTipo` es el de un vídeo, documento o enlace |
+
+En el portal, cada pantalla recibe el recorrido de la profe con `useOutletContext<Recorrido>()`, sin volver a pedirlo.
+
 ## Añadir una pantalla
 
-1. Crea su archivo en `src/paginas/`, por ejemplo `Clientas.tsx`.
-2. Añade su ruta en `App.tsx`: `<Route path="/clientas" element={<Clientas />} />`.
-3. Añade el enlace en el menú de `App.tsx`: `<NavLink to="/clientas">Clientas</NavLink>`.
-4. Sigue el [`DESIGN.md`](../DESIGN.md): cabecera de página, contenido en tarjetas y colores con `var(--pn-...)`.
+1. Crea su archivo en `src/paginas/`, por ejemplo `Clientas.tsx`. Las del portal van en `src/paginas/profe/`.
+2. Añade su ruta en `App.tsx`, dentro de su zona: `<Route path="/clientas" element={<Clientas />} />`. Las del portal ya tienen ruta: cambia `EnPreparacion` por tu pantalla.
+3. Si es del panel, añade el enlace en el menú de `zonas/Panel.tsx`: `<NavLink to="/clientas"><Icono nombre="clientas" /> Clientas</NavLink>`. Si te falta un icono, añádelo en `componentes/Icono.tsx`.
+4. Sigue el [`DESIGN.md`](../DESIGN.md): cabecera de página, contenido en tarjetas y colores con `var(--pn-...)`. Compárala con su captura del [mockup](../docs/mockup/README.md).
 
-`Paises.tsx` sirve de ejemplo de pantalla que pide datos a la API, con los estados de cargando, error y sin datos, y con el diseño aplicado.
+`Fases.tsx` sirve de ejemplo de pantalla que pide datos a la API, con los estados de cargando, error y sin datos, y con el diseño aplicado.
+
+## Tests
+
+Usan Vitest y Testing Library, y no necesitan ni el backend ni la base de datos. Cada archivo de tests va al lado de lo que prueba: `Fases.tsx` y `Fases.test.tsx`.
+
+```powershell
+npm test
+```
+
+Para verlos repetirse mientras programas, `npx vitest`.
+
+Al hacer una pantalla nueva, toma `paginas/Fases.test.tsx` como modelo:
+
+- `simularApi` (`pruebas/api.ts`) hace de backend: le dices qué responde cada petición.
+- Prueba la carga, el error, el caso sin datos y lo que se puede hacer en la pantalla.
+- Busca los elementos como los encuentra una persona, por su texto o su función (`getByRole`), y no por su clase.
 
 ## Comprobaciones del CI
 
 ```powershell
 npm run lint
+npm test
 npm run build
 ```
 

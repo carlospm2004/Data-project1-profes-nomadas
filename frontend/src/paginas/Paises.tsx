@@ -1,16 +1,21 @@
 import { useEffect, useState } from 'react'
+import { Link } from 'react-router'
 import {
-  contarClientas,
   type EstadoClienta,
   NOMBRE_ESTADO,
-  type PerfilDelPais,
   type ResumenPais,
   resumenPaises,
   totalClientas,
 } from '../api/paises.ts'
+import { contarFases } from '../api/perfiles.ts'
+import CabeceraViaje from '../componentes/CabeceraViaje.tsx'
+import Etiqueta from '../componentes/Etiqueta.tsx'
+import Icono from '../componentes/Icono.tsx'
+import { Cargando, MensajeError, SinDatos } from '../componentes/Mensajes.tsx'
 import './Paises.css'
 
-const ESTADOS: EstadoClienta[] = ['activa', 'pausada', 'colocada', 'baja']
+// Las bajas no se cuentan: no van a ir.
+const ESTADOS: EstadoClienta[] = ['activa', 'pausada', 'colocada']
 
 function Paises() {
   const [paises, setPaises] = useState<ResumenPais[] | null>(null)
@@ -24,164 +29,104 @@ function Paises() {
 
   // Destinos: países con algún recorrido o alguna clienta que quiere ir.
   const destinos = paises?.filter((p) => p.perfiles.length > 0 || totalClientas(p) > 0) ?? []
-  const soloOrigen = paises?.filter((p) => !destinos.includes(p)) ?? []
-  const activas = destinos.reduce((total, p) => total + p.clientas_destino.activa, 0)
-  const recorridos = destinos.reduce((total, p) => total + p.perfiles.length, 0)
 
   return (
     <div className="pagina">
       <header className="cabecera-pagina">
         <div>
           <h1>Países</h1>
-          <p>A dónde van las clientas, cuántas hay en cada destino y qué recorrido siguen.</p>
+          <p>
+            Consulta las clientas y los recorridos de cada destino. Las bajas quedan fuera del
+            recuento.
+          </p>
         </div>
       </header>
 
       {error && (
-        <div className="tarjeta estado error" role="alert">
+        <MensajeError>
           No se han podido cargar los países. Comprueba que el backend y la base de datos están
           encendidos.
-        </div>
+        </MensajeError>
       )}
-      {!error && !paises && <div className="tarjeta estado">Cargando países…</div>}
-
-      {paises && (
-        <>
-          <section className="resumen" aria-label="Resumen">
-            <div className="dato">
-              <span>Destinos</span>
-              <strong>{destinos.length}</strong>
-            </div>
-            <div className="dato destacado">
-              <span>Clientas activas</span>
-              <strong>{activas}</strong>
-            </div>
-            <div className="dato">
-              <span>Recorridos</span>
-              <strong>{recorridos}</strong>
-              <small>uno por programa y destino</small>
-            </div>
-          </section>
-
-          {destinos.length === 0 ? (
-            <div className="tarjeta estado">Todavía no hay ningún país de destino.</div>
-          ) : (
-            <section className="rejilla" aria-label="Países de destino">
-              {destinos.map((pais) => (
-                <TarjetaPais key={pais.id} pais={pais} />
-              ))}
-            </section>
-          )}
-
-          {soloOrigen.length > 0 && (
-            <section className="tarjeta">
-              <h2>Países de origen</h2>
-              <p className="subtitulo-tarjeta">
-                De aquí vienen clientas, pero todavía no es un destino.
-              </p>
-              <div className="filtros">
-                {soloOrigen.map((pais) => (
-                  <span key={pais.id} className="etiqueta">
-                    {pais.nombre} · {contarClientas(pais.clientas_origen)}
-                  </span>
-                ))}
-              </div>
-            </section>
-          )}
-        </>
+      {!error && !paises && <Cargando>Cargando países…</Cargando>}
+      {paises && destinos.length === 0 && (
+        <SinDatos>Todavía no hay ningún país de destino.</SinDatos>
+      )}
+      {destinos.length > 0 && (
+        <section className="rejilla" aria-label="Países de destino">
+          {destinos.map((pais) => (
+            <TarjetaPais key={pais.id} pais={pais} />
+          ))}
+        </section>
       )}
     </div>
   )
 }
 
 function TarjetaPais({ pais }: { pais: ResumenPais }) {
-  const total = totalClientas(pais)
+  const total = totalClientas(pais) - pais.clientas_destino.baja
 
   return (
-    <article className="tarjeta pais">
-      <div className="pais-cabecera">
-        <span className="codigo-pais" aria-hidden="true">
-          {pais.codigo_iso}
-        </span>
-        <div>
-          <h2>{pais.nombre}</h2>
-          <p>
-            {contarClientas(total)} ·{' '}
-            {pais.perfiles.length === 1 ? '1 recorrido' : `${pais.perfiles.length} recorridos`}
-          </p>
-        </div>
-      </div>
+    <article className="tarjeta tarjeta-viaje">
+      <CabeceraViaje destino={pais.nombre}>
+        <h2>{pais.nombre}</h2>
+        <p className="total-pais">
+          <strong>{total}</strong> {total === 1 ? 'clienta' : 'clientas'}
+        </p>
+      </CabeceraViaje>
 
-      <div>
-        <dl className="estados">
+      <div className="seccion-pais">
+        <h2>Estado de las clientas</h2>
+        <dl className="reparto">
           {ESTADOS.map((estado) => (
-            <div key={estado} className={estado}>
+            <div key={estado}>
               <dt>{NOMBRE_ESTADO[estado]}</dt>
-              <dd>{pais.clientas_destino[estado]}</dd>
+              <dd>
+                <span className="reparto-barra" aria-hidden="true">
+                  <i
+                    className={estado}
+                    style={{ width: `${total && (pais.clientas_destino[estado] / total) * 100}%` }}
+                  />
+                </span>
+                <strong>{pais.clientas_destino[estado]}</strong>
+              </dd>
             </div>
           ))}
         </dl>
-        {total > 0 && (
-          <div className="reparto" aria-hidden="true">
-            {ESTADOS.map((estado) => (
-              <span
-                key={estado}
-                className={estado}
-                style={{ width: `${(pais.clientas_destino[estado] / total) * 100}%` }}
-              />
-            ))}
-          </div>
-        )}
       </div>
 
-      <div>
-        <h3>Recorridos</h3>
+      <div className="corte" />
+
+      <div className="seccion-pais">
+        <div className="titulo-tarjeta">
+          <h2>Recorridos</h2>
+          <Etiqueta>{pais.perfiles.length}</Etiqueta>
+        </div>
         {pais.perfiles.length === 0 ? (
-          <p className="sin-recorridos">
-            Todavía no hay ningún recorrido para este país.
-          </p>
+          <p className="nota">Todavía no hay ningún recorrido para este país.</p>
         ) : (
-          <ul className="recorridos">
+          <ul className="lista">
             {pais.perfiles.map((perfil) => (
-              <Recorrido key={perfil.id} perfil={perfil} />
+              <li key={perfil.id}>
+                <span className="disco lila">
+                  <Icono nombre="perfiles" />
+                </span>
+                <div className="lista-texto">
+                  <h3>{perfil.nombre}</h3>
+                  <p className="nota">
+                    {contarFases(perfil.fases.length)}
+                    {!perfil.activo && ' · Desactivado'}
+                  </p>
+                </div>
+                <Link className="enlace" to={`/perfiles/${perfil.id}`}>
+                  Ver perfil <Icono nombre="ir" />
+                </Link>
+              </li>
             ))}
           </ul>
         )}
       </div>
     </article>
-  )
-}
-
-function Recorrido({ perfil }: { perfil: PerfilDelPais }) {
-  const pasos = perfil.fases.reduce((total, fase) => total + fase.pasos, 0)
-
-  return (
-    <li>
-      <details className="recorrido">
-        <summary>
-          <span className="etiqueta lila">{perfil.programa}</span>
-          <span className="recorrido-nombre">Desde {perfil.origen}</span>
-          <span className="nota">
-            {perfil.fases.length} fases · {pasos} pasos
-          </span>
-          {!perfil.activo && <span className="etiqueta gris">Inactivo</span>}
-        </summary>
-        {perfil.fases.length === 0 ? (
-          <p className="nota sin-fases">
-            Este recorrido todavía no tiene fases.
-          </p>
-        ) : (
-          <ol className="fases">
-            {perfil.fases.map((fase) => (
-              <li key={fase.id} data-orden={fase.orden}>
-                <span>{fase.nombre}</span>
-                <span className="pasos">{fase.pasos === 1 ? '1 paso' : `${fase.pasos} pasos`}</span>
-              </li>
-            ))}
-          </ol>
-        )}
-      </details>
-    </li>
   )
 }
 

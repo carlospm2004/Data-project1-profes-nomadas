@@ -2,25 +2,26 @@ import { useEffect, useState } from 'react'
 import { Link } from 'react-router'
 import { contarPasos } from '../api/contenidos.ts'
 import { borrarFase, contarPerfiles, type FaseResumen, listarFases } from '../api/fases.ts'
+import Confirmar from '../componentes/Confirmar.tsx'
+import Etiqueta from '../componentes/Etiqueta.tsx'
+import Icono from '../componentes/Icono.tsx'
+import { Cargando, MensajeError, SinDatos } from '../componentes/Mensajes.tsx'
+import Tabla from '../componentes/Tabla.tsx'
 
 /** Listado de fases: los bloques de pasos con los que se montan los perfiles. */
 function Fases() {
   const [fases, setFases] = useState<FaseResumen[] | null>(null)
-  const [error, setError] = useState<string | null>(null)
+  const [error, setError] = useState(false)
   const [aviso, setAviso] = useState<string | null>(null)
+  const [paraBorrar, setParaBorrar] = useState<FaseResumen | null>(null)
 
   useEffect(() => {
     listarFases()
       .then(setFases)
-      .catch(() =>
-        setError(
-          'No se han podido cargar las fases. Comprueba que el backend y la base de datos están encendidos.',
-        ),
-      )
+      .catch(() => setError(true))
   }, [])
 
   async function borrar(fase: FaseResumen) {
-    if (!window.confirm(`¿Borrar la fase "${fase.nombre}" y sus pasos? No se puede deshacer.`)) return
     setAviso(null)
     try {
       await borrarFase(fase.id)
@@ -37,10 +38,10 @@ function Fases() {
       <header className="cabecera-pagina">
         <div>
           <h1>Fases</h1>
-          <p>Los bloques de pasos con los que se montan los perfiles. Una fase puede ir en varios.</p>
+          <p>Una fase agrupa pasos y puede formar parte de varios perfiles.</p>
         </div>
         <Link className="boton" to="/fases/nueva">
-          Añadir fase <span aria-hidden="true">→</span>
+          <Icono nombre="mas" /> Añadir fase
         </Link>
       </header>
 
@@ -49,84 +50,67 @@ function Fases() {
           {aviso}
         </p>
       )}
+      {error && (
+        <MensajeError>
+          No se han podido cargar las fases. Comprueba que el backend y la base de datos están
+          encendidos.
+        </MensajeError>
+      )}
+      {!error && !fases && <Cargando>Cargando fases…</Cargando>}
+      {fases?.length === 0 && <SinDatos>Todavía no hay fases. Añade la primera.</SinDatos>}
 
-      <section className="tarjeta">
-        {fases && fases.length > 0 && (
-          <p className="subtitulo-tarjeta recuento">
+      {fases && fases.length > 0 && (
+        <>
+          <p className="nota">
             {fases.length === 1 ? '1 fase' : `${fases.length} fases`}
             {sinUsar > 0 && ` · ${sinUsar} sin usar en ningún perfil`}
           </p>
-        )}
-        {error && (
-          <p className="estado error" role="alert">
-            {error}
-          </p>
-        )}
-        {!error && !fases && <p className="estado">Cargando fases…</p>}
-        {fases && fases.length === 0 && (
-          <p className="estado">Todavía no hay fases. Añade la primera.</p>
-        )}
-        {fases && fases.length > 0 && (
-          <div className="tabla-envoltorio">
-            <table className="tabla">
-              <thead>
-                <tr>
-                  <th scope="col">Fase</th>
-                  <th scope="col">País</th>
-                  <th scope="col">Pasos</th>
-                  <th scope="col">Se usa en</th>
-                  <th scope="col">
-                    <span className="visualmente-oculto">Acciones</span>
-                  </th>
-                </tr>
-              </thead>
-              <tbody>
-                {fases.map((fase) => (
-                  <tr key={fase.id}>
-                    <td>
-                      <Link to={`/fases/${fase.id}`}>{fase.nombre}</Link>
-                    </td>
-                    <td>
-                      {fase.pais ? (
-                        <span className="etiqueta azul">{fase.pais}</span>
-                      ) : (
-                        <span className="etiqueta gris">Común</span>
-                      )}
-                    </td>
-                    <td className="sin-cortes">{contarPasos(fase.total_pasos)}</td>
-                    <td className="sin-cortes">
-                      {fase.total_perfiles === 0 ? (
-                        <span className="etiqueta gris">Sin usar</span>
-                      ) : (
-                        <span className="etiqueta lila">{contarPerfiles(fase.total_perfiles)}</span>
-                      )}
-                    </td>
-                    <td className="acciones">
-                      <Link className="boton-enlace" to={`/fases/${fase.id}`}>
-                        Editar
-                      </Link>
+          <Tabla nombre="Listado de fases" columnas={['Fase', 'País', 'Pasos', 'Se usa en', '']}>
+            {fases.map((fase) => (
+              <tr key={fase.id}>
+                <td className="principal">
+                  <strong>{fase.nombre}</strong>
+                </td>
+                <td>
+                  <Etiqueta color={fase.pais ? 'azul' : 'crema'}>{fase.pais ?? 'Común'}</Etiqueta>
+                </td>
+                <td className="sin-cortes">{contarPasos(fase.total_pasos)}</td>
+                <td className="sin-cortes">
+                  {fase.total_perfiles === 0 ? 'Sin usar' : contarPerfiles(fase.total_perfiles)}
+                </td>
+                <td>
+                  <div className="acciones">
+                    {/* Si la usa algún perfil, la API no deja borrarla. */}
+                    {fase.total_perfiles === 0 && (
                       <button
                         type="button"
-                        className="boton-enlace"
-                        // Si la usa algún perfil, la API no deja borrarla: se avisa antes.
-                        disabled={fase.total_perfiles > 0}
-                        title={
-                          fase.total_perfiles > 0
-                            ? `Se usa en ${contarPerfiles(fase.total_perfiles)}; quítala de ellos para poder borrarla.`
-                            : undefined
-                        }
-                        onClick={() => borrar(fase)}
+                        className="boton-secundario boton-pequeno"
+                        onClick={() => setParaBorrar(fase)}
                       >
                         Borrar
                       </button>
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
-        )}
-      </section>
+                    )}
+                    <Link className="enlace" to={`/fases/${fase.id}`}>
+                      Ver fase <Icono nombre="ir" />
+                    </Link>
+                  </div>
+                </td>
+              </tr>
+            ))}
+          </Tabla>
+        </>
+      )}
+
+      {paraBorrar && (
+        <Confirmar
+          titulo="¿Borrar la fase?"
+          accion="Borrar la fase"
+          confirmar={() => borrar(paraBorrar)}
+          cerrar={() => setParaBorrar(null)}
+        >
+          Se borrarán «{paraBorrar.nombre}» y sus pasos. No se puede deshacer.
+        </Confirmar>
+      )}
     </div>
   )
 }

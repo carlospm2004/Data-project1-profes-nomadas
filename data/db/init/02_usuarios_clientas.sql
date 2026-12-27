@@ -14,7 +14,7 @@ CREATE TABLE usuario (
     activo         boolean     NOT NULL DEFAULT true,
     ultimo_acceso  timestamptz,
     creado_en      timestamptz NOT NULL DEFAULT now(),
-    CONSTRAINT usuario_rol_valido CHECK (rol IN ('admin', 'equipo', 'clienta')),
+    CONSTRAINT usuario_rol_valido CHECK (rol IN ('admin', 'clienta')),
     -- El equipo necesita nombre (para mostrar quién es el responsable); las
     -- clientas no lo llevan aquí, porque su nombre va en cliente_contacto.
     CONSTRAINT usuario_nombre_segun_rol CHECK (
@@ -71,7 +71,7 @@ COMMENT ON TABLE cliente_contacto IS 'Datos personales de las clientas. Se borra
 
 -- Resto de columnas, para el diccionario de datos (docs/modelo-de-datos/).
 COMMENT ON COLUMN usuario.id                    IS 'Identificador del usuario.';
-COMMENT ON COLUMN usuario.rol                   IS 'Qué puede hacer en la app: admin, equipo o clienta.';
+COMMENT ON COLUMN usuario.rol                   IS 'Qué puede hacer en la app: admin (todo el equipo, con los mismos derechos) o clienta.';
 COMMENT ON COLUMN usuario.activo                IS 'Si puede entrar en la app; para quitar acceso sin borrar el usuario.';
 COMMENT ON COLUMN usuario.ultimo_acceso         IS 'Última vez que entró en la app.';
 COMMENT ON COLUMN usuario.creado_en             IS 'Cuándo se creó el usuario.';

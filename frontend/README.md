@@ -70,10 +70,11 @@ Mientras no hay login, un botón cambia de una zona a otra y cada una usa un usu
 | `BarraProgreso` | Avance con un tramo por fase, o con uno solo |
 | `Confirmar` | Ventana que pide confirmación antes de borrar. Usa `Ventana`, que sirve para cualquier otra |
 | `Cargando`, `MensajeError`, `SinDatos`, `Aviso` | Los estados de una pantalla con datos y el aviso amarillo (`Mensajes.tsx`) |
+| `FasesRecorrido` | Las fases de un recorrido, desplegables. Las actuales salen abiertas; cada zona pinta sus pasos |
 | `CabeceraViaje` | Cabecera azul con el programa, el trayecto y el sello del país |
 | `Icono`, `IconoTipo` | Iconos de línea; `IconoTipo` es el de un vídeo, documento o enlace |
 
-En el portal, cada pantalla recibe el recorrido de la profe con `useOutletContext<Recorrido>()`, sin volver a pedirlo.
+En el portal, cada pantalla recibe el recorrido de la profe con `usePortal()` (`zonas/usePortal.ts`), sin volver a pedirlo. Después de cambiar algo, llama a `recargar()`: si falla, `Portal` avisa y deja volver a intentarlo, y `desactualizado` dice que lo que se ve es lo de antes.
 
 ## Añadir una pantalla
 

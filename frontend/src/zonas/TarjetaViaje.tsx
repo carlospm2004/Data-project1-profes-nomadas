@@ -5,7 +5,9 @@ import CabeceraViaje from '../componentes/CabeceraViaje.tsx'
 /** Primera tarjeta de todas las pantallas del portal: a dónde va la profe y en qué fase está. */
 function TarjetaViaje({ recorrido }: { recorrido: Recorrido }) {
   const { fases, nombre, origen, destino, programa } = recorrido
-  const { faseActual, partes } = avance(recorrido)
+  const { faseActual, actuales, partes } = avance(recorrido)
+  const nombres =
+    actuales.length > 1 ? actuales.map((f) => `«${f.nombre}»`).join(' y ') : actuales[0]?.nombre
 
   return (
     <section className="tarjeta tarjeta-viaje">
@@ -23,7 +25,7 @@ function TarjetaViaje({ recorrido }: { recorrido: Recorrido }) {
                   <strong>
                     Fase {faseActual.posicion} de {fases.length}
                   </strong>{' '}
-                  · {faseActual.fase.nombre}
+                  · {nombres}
                 </>
               ) : (
                 <strong>Has terminado tu recorrido</strong>

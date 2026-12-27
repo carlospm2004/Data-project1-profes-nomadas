@@ -1,0 +1,82 @@
+/* Detalle de un paso en el portal. Los colores salen de las variables de index.css. */
+
+.volver-portal {
+  width: fit-content;
+  margin: 2px 6px;
+  padding: 8px 0;
+}
+
+.portal-contenido > .tarjeta:not(.tarjeta-viaje, .estado, .fase-recorrido) {
+  padding: 16px 18px;
+}
+
+.que-hacer .titulo-tarjeta {
+  margin-bottom: 10px;
+}
+
+.que-hacer > .boton {
+  width: 100%;
+  min-height: 50px;
+}
+
+.que-hacer .alerta {
+  margin-top: 12px;
+}
+
+.material {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin-top: 6px;
+  padding: 9px 0;
+  color: inherit;
+  text-decoration: none;
+}
+
+.material:hover strong {
+  text-decoration: underline;
+}
+
+.material .nota {
+  display: block;
+}
+
+.material .lista-texto > * + * {
+  margin-top: 3px;
+}
+
+.material > .icono-linea,
+.preguntas summary .icono-linea {
+  color: var(--pn-gris);
+}
+
+.preguntas details + details {
+  border-top: 1px solid var(--pn-borde);
+}
+
+.preguntas summary {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  min-height: 44px;
+  list-style: none;
+  cursor: pointer;
+}
+
+.preguntas summary::-webkit-details-marker {
+  display: none;
+}
+
+.preguntas h3 {
+  font-size: 16px;
+}
+
+.preguntas [open] summary .icono-linea {
+  rotate: 180deg;
+}
+
+.preguntas p {
+  padding-bottom: 12px;
+  color: var(--pn-gris);
+}

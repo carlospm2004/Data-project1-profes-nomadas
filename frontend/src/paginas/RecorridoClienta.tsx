@@ -24,7 +24,7 @@ function Detalle({ id }: { id: number }) {
       .then((resultado) => vigente && setDatos(resultado))
       .catch((e) => {
         if (vigente) setError(e instanceof ErrorApi && e.estado === 404
-          ? 'No se encontró la clienta.' : 'No se ha podido cargar el recorrido.')
+          ? 'No se encontró la clienta.' : 'No se ha podido cargar el recorrido. Vuelve a intentarlo recargando la página.')
       })
     return () => { vigente = false }
   }, [id])

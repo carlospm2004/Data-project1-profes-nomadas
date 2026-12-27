@@ -1,6 +1,6 @@
 // Petición común a la API: devuelve el JSON o lanza ErrorApi con el mensaje del backend.
 
-/** Error de la API con el mensaje que devuelve en "detail". */
+/** Error de la API con el mensaje que devuelve en "detail", o vacío si no trae ninguno. */
 export class ErrorApi extends Error {
   readonly estado: number
 
@@ -13,11 +13,12 @@ export class ErrorApi extends Error {
 export async function pedir<T>(url: string, opciones?: RequestInit): Promise<T> {
   const respuesta = await fetch(url, opciones)
   if (respuesta.ok) {
-    return (respuesta.status === 204 ? undefined : await respuesta.json()) as T
+    const vacia = respuesta.status === 204 || opciones?.method === 'HEAD'
+    return (vacia ? undefined : await respuesta.json()) as T
   }
   // FastAPI devuelve "detail" como texto en nuestros errores, o como lista
   // cuando falla la validación de los campos.
-  let mensaje = `Error ${respuesta.status}`
+  let mensaje = ''
   try {
     const { detail } = await respuesta.json()
     if (typeof detail === 'string') mensaje = detail
@@ -27,3 +28,20 @@ export async function pedir<T>(url: string, opciones?: RequestInit): Promise<T> 
   }
   throw new ErrorApi(respuesta.status, mensaje)
 }
+
+/**
+ * Mensaje para la pantalla. Si la API explica qué pasa (la fase está en uso, falta un
+ * campo…), se enseña eso. Si no (sin conexión, un fallo del servidor…), qué ha fallado y
+ * qué hacer, nunca el error técnico.
+ */
+export function mensajeError(
+  error: unknown,
+  queFallo: string,
+  queHacer = 'Vuelve a intentarlo en un momento.',
+): string {
+  if (error instanceof ErrorApi && error.estado < 500 && error.message) return error.message
+  return `${queFallo} ${queHacer}`
+}
+
+/** Qué hacer si falla la carga de una pantalla. */
+export const RECARGA = 'Vuelve a intentarlo recargando la página.'

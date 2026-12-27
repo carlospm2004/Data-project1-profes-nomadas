@@ -1,0 +1,67 @@
+import { render, screen, waitFor } from '@testing-library/react'
+import userEvent from '@testing-library/user-event'
+import { MemoryRouter } from 'react-router'
+import { afterEach, expect, test, vi } from 'vitest'
+import { type Contenido } from '../api/contenidos.ts'
+import { simularApi } from '../pruebas/api.ts'
+import Contenidos from './Contenidos.tsx'
+
+const DOCUMENTO: Contenido = {
+  id: 1,
+  tipo: 'documento',
+  titulo: 'Plantilla de CV',
+  url_externa: null,
+  tipo_mime: 'application/pdf',
+  tamano_bytes: 2048,
+  duracion_seg: null,
+  fecha_subida: '2026-09-01',
+  tiene_fichero: true,
+  pasos: 1,
+}
+const LISTADO = { 'GET /api/contenidos': { datos: [DOCUMENTO] } }
+const FICHERO = '/api/contenidos/1/fichero'
+
+/** Abre la pantalla y pulsa «Ver». Devuelve la pestaña que se abre. */
+async function verFichero() {
+  const pestana = { location: { href: '' }, close: vi.fn() }
+  vi.spyOn(window, 'open').mockReturnValue(pestana as unknown as Window)
+  render(<Contenidos />, { wrapper: MemoryRouter })
+  await userEvent.click(await screen.findByRole('button', { name: 'Ver' }))
+  return pestana
+}
+
+afterEach(() => vi.restoreAllMocks())
+
+test('un fichero que existe se abre en otra pestaña', async () => {
+  simularApi({ ...LISTADO, [`HEAD ${FICHERO}`]: {} })
+  const pestana = await verFichero()
+
+  await waitFor(() => expect(pestana.location.href).toBe(FICHERO))
+  expect(pestana.close).not.toHaveBeenCalled()
+  expect(screen.queryByRole('dialog')).toBeNull()
+})
+
+test.each([
+  ['no existe', 404, '«Plantilla de CV» no está disponible. Para volver a subirlo, pulsa «Editar».'],
+  ['falla', 500, 'No se ha podido abrir «Plantilla de CV». Vuelve a intentarlo en un momento.'],
+])('si el fichero %s, lo explica sin salir de la pantalla', async (_, estado, mensaje) => {
+  simularApi({ ...LISTADO, [`HEAD ${FICHERO}`]: { estado } })
+  const pestana = await verFichero()
+
+  expect((await screen.findByRole('alert')).textContent).toBe(mensaje)
+  expect(pestana.close).toHaveBeenCalled()
+  expect(pestana.location.href).toBe('') // la respuesta de la API no llega a verse
+
+  await userEvent.click(screen.getByRole('button', { name: 'Cerrar' }))
+  expect(screen.queryByRole('dialog')).toBeNull()
+  expect(screen.getByText('Plantilla de CV')).toBeTruthy()
+})
+
+test('un enlace a otra web se abre directamente', async () => {
+  const url = 'https://example.com/'
+  const enlace = { ...DOCUMENTO, tipo: 'enlace', url_externa: url, tiene_fichero: false }
+  simularApi({ 'GET /api/contenidos': { datos: [enlace] } })
+  render(<Contenidos />, { wrapper: MemoryRouter })
+
+  expect((await screen.findByRole('link', { name: 'Ver' })).getAttribute('href')).toBe(url)
+})

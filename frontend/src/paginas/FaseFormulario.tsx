@@ -20,6 +20,7 @@ import {
   verFase,
 } from '../api/fases.ts'
 import { contarClientas, listarPaises, type Pais } from '../api/paises.ts'
+import { mensajeError, RECARGA } from '../api/peticiones.ts'
 import Confirmar from '../componentes/Confirmar.tsx'
 import Etiqueta from '../componentes/Etiqueta.tsx'
 import Icono, { type NombreIcono } from '../componentes/Icono.tsx'
@@ -53,7 +54,9 @@ function FaseFormulario() {
   const [paraQuitar, setParaQuitar] = useState<Paso | null>(null)
 
   useEffect(() => {
-    listarPaises().then(setPaises).catch(() => setPaises([]))
+    listarPaises()
+      .then(setPaises)
+      .catch((e) => setError(mensajeError(e, 'No se han podido cargar los países.', RECARGA)))
     if (esNueva) return
     Promise.all([verFase(Number(id)), listarContenidos(), listarHitos()])
       .then(([datos, todosLosContenidos, todosLosHitos]) => {
@@ -64,7 +67,7 @@ function FaseFormulario() {
         setContenidos(todosLosContenidos)
         setHitos(todosLosHitos)
       })
-      .catch((e) => setError(e instanceof Error ? e.message : 'No se ha podido cargar.'))
+      .catch((e) => setError(mensajeError(e, 'No se ha podido cargar la fase.', RECARGA)))
   }, [esNueva, id])
 
   async function guardar(evento: FormEvent) {
@@ -87,7 +90,7 @@ function FaseFormulario() {
         setEditandoDatos(false)
       }
     } catch (e) {
-      setError(e instanceof Error ? e.message : 'No se ha podido guardar.')
+      setError(mensajeError(e, 'No se ha podido guardar.'))
     } finally {
       setGuardando(false)
     }
@@ -114,7 +117,7 @@ function FaseFormulario() {
     try {
       setFase(await ordenarPasos(fase.id, ids))
     } catch (e) {
-      setAviso(e instanceof Error ? e.message : 'No se ha podido cambiar el orden.')
+      setAviso(mensajeError(e, 'No se ha podido cambiar el orden.'))
     }
   }
 
@@ -136,7 +139,7 @@ function FaseFormulario() {
       await borrarPaso(pasoId)
       await recargar()
     } catch (e) {
-      setAviso(e instanceof Error ? e.message : 'No se ha podido quitar el paso.')
+      setAviso(mensajeError(e, 'No se ha podido quitar el paso.'))
     }
   }
 

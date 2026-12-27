@@ -76,6 +76,11 @@ export function urlFichero(id: number): string {
   return `/api/contenidos/${id}/fichero`
 }
 
+/** Falla si el fichero no se puede abrir. No lo descarga. */
+export function comprobarFichero(id: number): Promise<void> {
+  return pedir(urlFichero(id), { method: 'HEAD' })
+}
+
 /** "1,5 MB", "820 KB"… */
 export function formatearTamano(bytes: number | null): string {
   if (bytes === null) return ''

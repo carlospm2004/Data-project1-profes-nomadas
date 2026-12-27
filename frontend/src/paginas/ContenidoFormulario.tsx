@@ -11,13 +11,14 @@ import {
   MAXIMO_MB,
   NOMBRE_TIPO,
   type TipoContenido,
-  urlFichero,
   verContenido,
 } from '../api/contenidos.ts'
+import { mensajeError, RECARGA } from '../api/peticiones.ts'
 import Icono from '../componentes/Icono.tsx'
 import IconoTipo from '../componentes/IconoTipo.tsx'
 import { Cargando, MensajeError } from '../componentes/Mensajes.tsx'
 import UsosContenido from '../componentes/UsosContenido.tsx'
+import VerFichero from '../componentes/VerFichero.tsx'
 
 /** Alta (/contenidos/nuevo) y edición (/contenidos/:id) de un contenido. */
 function ContenidoFormulario() {
@@ -42,7 +43,7 @@ function ContenidoFormulario() {
         setTitulo(contenido.titulo)
         setUrl(contenido.url_externa ?? '')
       })
-      .catch((e) => setError(e instanceof Error ? e.message : 'No se ha podido cargar.'))
+      .catch((e) => setError(mensajeError(e, 'No se ha podido cargar el contenido.', RECARGA)))
   }, [esNuevo, id])
 
   async function guardar(evento: FormEvent) {
@@ -65,7 +66,7 @@ function ContenidoFormulario() {
       else await editarContenido(Number(id), datos)
       navegar('/contenidos')
     } catch (e) {
-      setError(e instanceof Error ? e.message : 'No se ha podido guardar.')
+      setError(mensajeError(e, 'No se ha podido guardar.'))
     } finally {
       setGuardando(false)
     }
@@ -174,9 +175,13 @@ function ContenidoFormulario() {
                   .filter(Boolean)
                   .join(' · ')}
               </strong>
-              <a className="enlace" href={urlFichero(actual.id)} target="_blank" rel="noreferrer">
+              <VerFichero
+                contenido={actual}
+                siFalta="Elige otro en «Sustituir el fichero» y guarda."
+                className="enlace"
+              >
                 Ver
-              </a>
+              </VerFichero>
             </div>
           )}
 

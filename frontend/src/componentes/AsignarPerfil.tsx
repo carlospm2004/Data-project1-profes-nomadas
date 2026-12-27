@@ -1,6 +1,6 @@
 import { useEffect, useState, type FormEvent } from 'react'
 import { asignarPerfil, perfilesDisponibles, type Clienta, type PerfilDisponible } from '../api/clientas.ts'
-import { ErrorApi } from '../api/peticiones.ts'
+import { mensajeError } from '../api/peticiones.ts'
 import { conMayuscula } from '../formato.ts'
 import Ventana from './Ventana.tsx'
 
@@ -21,7 +21,7 @@ export default function AsignarPerfil({ clienta, cerrar, guardar }: Props) {
     let vigente = true
     perfilesDisponibles(clienta.id)
       .then((datos) => vigente && setPerfiles(datos))
-      .catch(() => vigente && setError('No se han podido cargar los perfiles.'))
+      .catch(() => vigente && setError('No se han podido cargar los perfiles. Cierra la ventana y vuelve a intentarlo.'))
     return () => {
       vigente = false
     }
@@ -36,7 +36,14 @@ export default function AsignarPerfil({ clienta, cerrar, guardar }: Props) {
       const resultado = await asignarPerfil(clienta.id, elegido.id)
       guardar(elegido.nombre, resultado.tareas_generadas)
     } catch (e) {
-      setError(e instanceof ErrorApi ? e.message : 'Comprueba el listado antes de volver a intentarlo.')
+      setError(
+        // Puede haberse asignado aunque la respuesta no llegue.
+        mensajeError(
+          e,
+          'No sabemos si se ha asignado.',
+          'Comprueba el listado antes de volver a intentarlo.',
+        ),
+      )
       setEnviando(false)
     }
   }

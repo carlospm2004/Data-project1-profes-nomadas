@@ -35,8 +35,7 @@ function Inicio() {
 
       {error && (
         <MensajeError>
-          No se han podido cargar los datos. Comprueba que el backend y la base de datos están
-          encendidos.
+          No se han podido cargar los datos. Vuelve a intentarlo recargando la página.
         </MensajeError>
       )}
       {!error && (!paises || !contenidos) && <Cargando />}

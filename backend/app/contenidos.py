@@ -313,6 +313,8 @@ def borrar_contenido(contenido_id: int, conexion: Conexion) -> None:
         almacenamiento.borrar(actual["ruta_bucket"])
 
 
+# HEAD responde lo mismo sin el fichero: la webapp lo usa antes de abrirlo.
+@router.head("/{contenido_id}/fichero", include_in_schema=False)
 @router.get("/{contenido_id}/fichero")
 def descargar_fichero(contenido_id: int, conexion: Conexion) -> FileResponse:
     actual = buscar(conexion, contenido_id)

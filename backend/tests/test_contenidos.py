@@ -163,6 +163,19 @@ def test_contenido_que_no_existe(cliente):
     assert cliente.delete("/api/contenidos/999999").status_code == 404
 
 
+def test_comprobar_el_fichero_sin_descargarlo(cliente, tmp_path):
+    url = f"/api/contenidos/{crear_documento(cliente).json()['id']}/fichero"
+
+    disponible = cliente.head(url)
+    assert disponible.status_code == 200
+    assert disponible.content == b""
+
+    for fichero in tmp_path.rglob("*.pdf"):
+        fichero.unlink()
+    assert cliente.head(url).status_code == 404
+    assert cliente.get(url).status_code == 404
+
+
 def test_enlace_no_tiene_fichero(cliente):
     enlace = cliente.post(
         "/api/contenidos",

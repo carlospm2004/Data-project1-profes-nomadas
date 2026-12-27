@@ -61,7 +61,7 @@ COMMENT ON COLUMN paso.tipo           IS 'ver: un contenido; subir: un documento
 COMMENT ON COLUMN paso.hito_id        IS 'Hito del histórico al que corresponde; vacío si no tiene histórico.';
 COMMENT ON COLUMN paso.depende_de     IS 'De quién depende avanzar: la profe, el equipo o alguien externo.';
 COMMENT ON COLUMN paso.bloqueante     IS 'Si es true, no se puede avanzar hasta completarlo.';
-COMMENT ON COLUMN paso.dias_esperados IS 'Plazo puesto a mano, para los pasos sin histórico.';
+COMMENT ON COLUMN paso.dias_esperados IS 'Días que el admin espera que dure el paso; si se superan, va con retraso. Vacío: no se avisa.';
 
 -- Preguntas frecuentes, de un paso o generales.
 CREATE TABLE faq (

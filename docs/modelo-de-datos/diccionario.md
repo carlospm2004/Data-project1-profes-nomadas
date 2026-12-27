@@ -167,7 +167,7 @@ Tarea concreta dentro de una fase.
 | `hito_id` | smallint | sí |  | FK → `hito` | Hito del histórico al que corresponde; vacío si no tiene histórico. |
 | `depende_de` | text | no |  |  | De quién depende avanzar: la profe, el equipo o alguien externo. |
 | `bloqueante` | boolean | no | `false` |  | Si es true, no se puede avanzar hasta completarlo. |
-| `dias_esperados` | smallint | sí |  |  | Plazo puesto a mano, para los pasos sin histórico. |
+| `dias_esperados` | smallint | sí |  |  | Días que el admin espera que dure el paso; si se superan, va con retraso. Vacío: no se avisa. |
 
 **Reglas:**
 

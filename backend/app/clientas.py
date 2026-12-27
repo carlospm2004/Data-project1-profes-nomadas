@@ -8,6 +8,7 @@ from fastapi import APIRouter, Depends, HTTPException, status
 from pydantic import BaseModel, Field
 
 from app.db import obtener_conexion
+from app.progreso import Avance, calcular_avances
 from app.tareas import recolocar_recorrido
 
 router = APIRouter(tags=["clientas"])
@@ -22,11 +23,12 @@ class Clienta(BaseModel):
     programa: str
     destino: str
     perfil: str | None
+    avance: Avance
 
 
 @router.get("/api/clientas")
 def listar_clientas(conexion: Conexion) -> list[Clienta]:
-    return conexion.execute(
+    filas = conexion.execute(
         """
         SELECT c.id, cc.nombre, cc.apellidos, c.estado,
                p.nombre AS programa, pd.nombre AS destino, pf.nombre AS perfil
@@ -39,6 +41,8 @@ def listar_clientas(conexion: Conexion) -> list[Clienta]:
         ORDER BY c.id
         """
     ).fetchall()
+    avances = calcular_avances(conexion)
+    return [Clienta(**fila, avance=avances[fila["id"]]) for fila in filas]
 
 
 class AsignacionNueva(BaseModel):

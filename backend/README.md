@@ -29,8 +29,9 @@ Si el contenedor `api` de Docker está encendido, ocupa el puerto 8000: apágalo
 | `GET /api/clientas/{cliente_id}/perfiles` | Perfiles compatibles activos con su número de pasos. Solo incluye perfiles con pasos. |
 | `POST /api/clientas/{cliente_id}/asignaciones` | Recibe `{"perfil_id": 3}` y devuelve `asignacion_id` y `tareas_generadas` (201). El primer paso queda en curso. Requiere un perfil activo con pasos del mismo programa, origen y destino. Si ya hay una asignación activa devuelve 409. |
 | `GET /api/clientas/{cliente_id}/recorrido` | Programa, origen y destino de la clienta, y sus tareas por fase con estado y fechas: las de la asignación activa o la última cerrada. Cada fase lleva su `orden` (las paralelas lo comparten; nulo si el perfil ya no la lleva). Sin asignaciones devuelve perfil nulo y fases vacías. |
-| `PATCH /api/tareas/{id}` | Completar, omitir o deshacer una tarea. Recibe `{"estado": "hecha", "fecha": "2026-12-20"}` (`hecha`, `omitida` o `pendiente` para deshacer; la fecha es opcional al completar y al omitir el paso en curso: sin ella, hoy) y devuelve la tarea como queda, con sus fechas y `posteriores_afectadas`. `404` si no existe; `409` si el cambio no está permitido, la frena un paso bloqueante o el recorrido está cerrado; `422` si el estado o la fecha no son válidos |
-| `GET /api/clientas` | Clientas con su nombre, apellidos, estado, programa, destino y perfil activo. Sin contacto o perfil activo, los campos correspondientes valen `null`. |
+| `GET /api/clientas/{cliente_id}/progreso` | Lo mismo que `avance` en el listado, más la fase actual y los avisos. `404` si la clienta no existe |
+| `PATCH /api/tareas/{id}` | Completar, omitir o deshacer una tarea, o corregir la fecha de una ya hecha. Recibe `{"estado": "hecha", "fecha": "2026-12-20"}` (`hecha`, `omitida` o `pendiente` para deshacer; la fecha es opcional al completar y al omitir el paso en curso: sin ella, hoy) y devuelve la tarea como queda, con sus fechas y `posteriores_afectadas`. `404` si no existe; `409` si el cambio no está permitido, la frena un paso bloqueante o el recorrido está cerrado; `422` si el estado o la fecha no son válidos |
+| `GET /api/clientas` | Clientas con su nombre, apellidos, estado, programa, destino, perfil activo y `avance`: pasos hechos y en total, pasos en curso con su retraso, y ritmo. Sin contacto o perfil activo, los campos correspondientes valen `null`. |
 | `GET /api/paises` | Los países de la tabla `pais` |
 | `GET /api/paises/resumen` | Cada país con sus clientas de destino (por estado), las que vienen de él y sus recorridos con las fases en orden |
 | `GET /api/contenidos?tipo=` | Los contenidos (vídeos, documentos y enlaces), con en cuántos pasos se usa cada uno |
@@ -68,21 +69,39 @@ La documentación completa se genera sola en http://localhost:8000/docs.
 Una tarea es un paso del recorrido de una clienta. Solo se completa: la aplicación la pone `en_curso` sola cuando le toca, así que siempre se guardan el inicio y el fin.
 
 - **Cuándo le toca:** cuando no queda ninguna tarea sin terminar antes que ella. Con fases en paralelo hay una en curso en cada fase, y la fase siguiente espera a que acaben todas.
-- **Fecha de inicio:** el día en que se terminó lo anterior; en el primer paso, el inicio del recorrido. Si se omite lo anterior, el día en que se omite.
+- **Fecha de inicio:** el día en que se terminó lo anterior; en el primer paso, el inicio del recorrido. Si se omite lo anterior cuando estaba en curso, el día en que se omite; si no había empezado, no cuenta.
 
 | Acción | Desde | Se envía | Qué pasa |
 |---|---|---|---|
 | Completar | `pendiente` o `en_curso` | `hecha` | Guarda la fecha de fin y cuándo se registró; empieza lo siguiente |
-| Omitir | `pendiente` o `en_curso` | `omitida` | Conserva la fecha de inicio y no lleva la de fin; empieza lo siguiente |
+| Corregir la fecha | `hecha` | `hecha` con `fecha` | Cambia la fecha de fin, y lo que empezó ese día pasa a empezar en la nueva. Lo que se adelantó no se mueve |
+| Omitir | `pendiente` o `en_curso` | `omitida` | Si estaba en curso, conserva la fecha de inicio y guarda como fin el día en que se omite; empieza lo siguiente |
 | Deshacer | `hecha` u `omitida` | `pendiente` | Si le toca, vuelve a `en_curso`; si no, a `pendiente`. Lo que estaba en curso detrás vuelve a `pendiente`; lo hecho no se toca |
 
-- **Fechas:** ninguna puede ser futura ni anterior al inicio de la tarea. La de omitir es el día en que empieza lo siguiente: solo se admite en el paso en curso y no se guarda en él. Para corregir la de fin, se deshace la tarea y se completa otra vez.
-- **Deshacer una omisión:** la tarea recupera su inicio. Si no había empezado y la anterior también está omitida, no se sabe qué día le tocaba: hay que enviarlo en `fecha`, o da `422`.
+- **Fechas:** ninguna puede ser futura ni anterior al inicio de la tarea. La de omitir es el día en que empieza lo siguiente y solo se admite en el paso en curso. Al corregir la de fin, tampoco puede ser posterior al fin de un paso siguiente que empezó cuando acabó este.
+- **Deshacer:** la tarea recupera su inicio o, si lo anterior se terminó más tarde, empieza ese día.
 - **Adelantarse:** se puede completar una tarea antes de que le toque, si ningún paso bloqueante la frena. Su inicio es el de la tarea en curso de su fase o, si no hay, el más antiguo de las que estén en curso.
 - **Pasos bloqueantes:** hasta que se complete u omita, un paso bloqueante no deja completar los pasos posteriores de su fase ni los de las fases siguientes. No frena las fases que van en paralelo. Una tarea frenada sí se puede omitir o deshacer. Si se quita una fase del perfil, sus pasos dejan de frenar.
 - **Deshacer un paso bloqueante:** la respuesta trae en `posteriores_afectadas` los pasos posteriores que siguen hechos; en los demás cambios va vacía.
 - **Recorrido cerrado:** si la asignación tiene fecha de fin, sus tareas no se pueden cambiar.
 - **Pendiente:** omitir y deshacer serán solo del admin; se comprobará cuando haya login.
+
+## Progreso: retrasos y ritmo
+
+Son dos comparaciones distintas, y pueden no coincidir. Se calculan en cada petición; no se guardan.
+
+| | Desde cuándo cuenta | Con qué se compara |
+|---|---|---|
+| **Retraso** de un paso | Su fecha de inicio | `dias_esperados`, que pone el admin |
+| **Ritmo** de la clienta | El último hito alcanzado | `duracion_normal` hasta el hito siguiente: `bien` (hasta p75), `lento` (más de p75) o `empujon` (más de p90) |
+
+- **Sin datos no se inventa nada:** sin `dias_esperados`, `dias_retraso` es `null`. Si el tramo no tiene datos de al menos 5 profes, el ritmo es `sin-datos`; no se salta a otro hito.
+- **Último hito:** el más avanzado de los hechos. Si queda uno anterior sin marcar, no se tiene en cuenta.
+- **Fuera de Irlanda** el ritmo es `sin-datos`: el histórico es solo de allí y `duracion_normal` no distingue países.
+- **En pausa** no hay retraso, ritmo ni avisos. No se guarda cuándo empieza una pausa, así que al volver esos días cuentan.
+- **Omitidos:** no cuentan en el avance (ni hechos ni en el total) ni como hitos.
+- **Pasos en curso:** hay más de uno con fases en paralelo; el primero es el próximo paso.
+- **Avisos:** `documento_rechazado` (si el último documento del paso está rechazado), `paso_con_retraso` y `paso_disponible` (el paso depende de la profe y va a tiempo).
 
 ## Ficheros de los contenidos
 
@@ -98,7 +117,8 @@ app/
 ├── main.py             La aplicación y sus endpoints sencillos
 ├── contenidos.py       API de contenidos (un router aparte)
 ├── clientas.py         Listado de clientas y perfil activo
-├── tareas.py           Completar, omitir y deshacer tareas; pone en curso lo siguiente
+├── tareas.py           Completar, omitir, deshacer y corregir tareas; pone en curso lo siguiente
+├── progreso.py         Avance, retrasos, ritmo y avisos de cada clienta
 ├── paises.py           Resumen de cada país para la pantalla de Países
 ├── fases.py            API de fases, pasos e hitos
 ├── perfiles.py         API de perfiles y programas

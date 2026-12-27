@@ -76,13 +76,13 @@ FROM (VALUES
 LEFT JOIN pais AS p ON p.codigo_iso = f.pais;
 
 -- -----------------------------------------------------------------------------
--- Pasos de cada fase
+-- Pasos de cada fase. Los días esperados son inventados: los pondrá el admin.
 -- -----------------------------------------------------------------------------
 INSERT INTO paso (fase_id, orden, nombre, tipo, contenido_id, hito_id, depende_de, bloqueante, dias_esperados)
 SELECT f.id, s.orden, s.nombre, s.tipo, c.id, h.id, s.depende_de, s.bloqueante, s.dias_esperados
 FROM (VALUES
     -- fase, orden, nombre, tipo, contenido, hito, depende_de, bloqueante, dias_esperados
-    ('Punto de partida', 1, 'Empieza con nosotras', 'marcar', NULL, 'Empieza con nosotras', 'equipo', false, NULL),
+    ('Punto de partida', 1, 'Empieza con nosotras', 'marcar', NULL, 'Empieza con nosotras', 'equipo', false, 3),
     ('Punto de partida', 2, 'Ver el vídeo de bienvenida', 'ver', 'Cómo funciona el acompañamiento', NULL, 'profe', false, 3),
 
     ('CV y carta', 1, 'Ver el vídeo del CV y la carta', 'ver', 'El CV y la carta al estilo irlandés', NULL, 'profe', false, 3),
@@ -91,47 +91,47 @@ FROM (VALUES
     ('CV y carta', 4, 'Revisamos tu CV y tu carta',     'marcar', NULL, NULL, 'equipo', true, 5),
 
     ('Búsqueda en centros', 1, 'Envía candidaturas a centros', 'marcar', NULL, NULL, 'profe', false, 30),
-    ('Búsqueda en centros', 2, 'Primera entrevista',           'marcar', NULL, 'Primera entrevista', 'externo', false, NULL),
+    ('Búsqueda en centros', 2, 'Primera entrevista',           'marcar', NULL, 'Primera entrevista', 'externo', false, 30),
 
-    ('Oferta y papeles', 1, 'Primera oferta',              'marcar', NULL, 'Primera oferta', 'externo', false, NULL),
+    ('Oferta y papeles', 1, 'Primera oferta',              'marcar', NULL, 'Primera oferta', 'externo', false, 21),
     ('Oferta y papeles', 2, 'Revisamos la oferta contigo', 'marcar', NULL, NULL, 'equipo', false, 2),
     ('Oferta y papeles', 3, 'Presenta los papeles',        'subir',  NULL, NULL, 'profe', true, 14),
 
     ('Búsqueda en crèches', 1, 'Ver el vídeo sobre las crèches', 'ver', 'Cómo es trabajar en una crèche', NULL, 'profe', false, 3),
-    ('Búsqueda en crèches', 2, 'Primer contacto con crèches',    'marcar', NULL, 'Primer contacto con crèches', 'profe', false, NULL),
+    ('Búsqueda en crèches', 2, 'Primer contacto con crèches',    'marcar', NULL, 'Primer contacto con crèches', 'profe', false, 21),
     ('Búsqueda en crèches', 3, 'Ensayo de entrevista',           'marcar', NULL, NULL, 'equipo', false, 7),
-    ('Búsqueda en crèches', 4, 'Primera entrevista',             'marcar', NULL, 'Primera entrevista', 'externo', false, NULL),
+    ('Búsqueda en crèches', 4, 'Primera entrevista',             'marcar', NULL, 'Primera entrevista', 'externo', false, 30),
 
     ('Mudanza a Irlanda', 1, 'Busca piso',                  'marcar', NULL, NULL, 'profe', false, 30),
     ('Mudanza a Irlanda', 2, 'Revisamos el piso contigo',   'marcar', NULL, NULL, 'equipo', false, 3),
-    ('Mudanza a Irlanda', 3, 'Llega a Irlanda',             'marcar', NULL, 'Llega a Irlanda', 'profe', false, NULL),
+    ('Mudanza a Irlanda', 3, 'Llega a Irlanda',             'marcar', NULL, 'Llega a Irlanda', 'profe', false, 30),
 
     ('Llegada a Irlanda', 1, 'Saca tu número fiscal (PPS)', 'marcar', NULL, NULL, 'externo', false, 14),
     ('Llegada a Irlanda', 2, 'Abre una cuenta en el banco', 'marcar', NULL, NULL, 'profe', false, 7),
-    ('Llegada a Irlanda', 3, 'Empieza a trabajar',          'marcar', NULL, 'Empieza a trabajar', 'externo', false, NULL),
+    ('Llegada a Irlanda', 3, 'Empieza a trabajar',          'marcar', NULL, 'Empieza a trabajar', 'externo', false, 14),
 
     ('Papeles para el Teaching Council', 1, 'Pide el título y las notas a tu universidad', 'subir', NULL, NULL, 'externo', false, 30),
     ('Papeles para el Teaching Council', 2, 'Pide las guías docentes',                     'subir', NULL, NULL, 'externo', false, 30),
     ('Papeles para el Teaching Council', 3, 'Consigue el certificado de inglés C1',        'subir', NULL, NULL, 'profe', true, 90),
 
     ('Solicitud al Teaching Council', 1, 'Lee la guía de la solicitud',            'ver', 'Guía de la solicitud al Teaching Council', NULL, 'profe', false, 3),
-    ('Solicitud al Teaching Council', 2, 'Envía la solicitud al Teaching Council', 'marcar', 'Web del Teaching Council', 'Envía la solicitud al Teaching Council', 'profe', true, NULL),
+    ('Solicitud al Teaching Council', 2, 'Envía la solicitud al Teaching Council', 'marcar', 'Web del Teaching Council', 'Envía la solicitud al Teaching Council', 'profe', true, 14),
 
     ('Espera del Teaching Council', 1, 'Responde si te piden más papeles',      'marcar', NULL, NULL, 'externo', false, NULL),
-    ('Espera del Teaching Council', 2, 'Recibe su número del Teaching Council', 'marcar', NULL, 'Recibe su número del Teaching Council', 'externo', true, NULL),
+    ('Espera del Teaching Council', 2, 'Recibe su número del Teaching Council', 'marcar', NULL, 'Recibe su número del Teaching Council', 'externo', true, 84),
 
     ('Mudanza y alta en Educación', 1, 'Busca piso',             'marcar', NULL, NULL, 'profe', false, 30),
-    ('Mudanza y alta en Educación', 2, 'Llega a Irlanda',        'marcar', NULL, 'Llega a Irlanda', 'profe', false, NULL),
+    ('Mudanza y alta en Educación', 2, 'Llega a Irlanda',        'marcar', NULL, 'Llega a Irlanda', 'profe', false, 30),
     ('Mudanza y alta en Educación', 3, 'Alta en Educación',      'marcar', NULL, NULL, 'externo', true, 21),
-    ('Mudanza y alta en Educación', 4, 'Empieza a trabajar',     'marcar', NULL, 'Empieza a trabajar', 'externo', false, NULL),
+    ('Mudanza y alta en Educación', 4, 'Empieza a trabajar',     'marcar', NULL, 'Empieza a trabajar', 'externo', false, 14),
 
     ('Reconocimiento del título en Noruega', 1, 'Consulta los requisitos', 'ver', 'Reconocimiento del título en Noruega', NULL, 'profe', false, 3),
     ('Reconocimiento del título en Noruega', 2, 'Solicita el reconocimiento del título', 'subir', NULL, NULL, 'profe', true, 14),
     ('Reconocimiento del título en Noruega', 3, 'Recibe el reconocimiento',  'marcar', NULL, NULL, 'externo', true, 90),
 
     ('Llegada a Noruega', 1, 'Busca piso',         'marcar', NULL, NULL, 'profe', false, 30),
-    ('Llegada a Noruega', 2, 'Llega a Noruega',    'marcar', NULL, 'Llega a Noruega', 'profe', false, NULL),
-    ('Llegada a Noruega', 3, 'Empieza a trabajar', 'marcar', NULL, 'Empieza a trabajar', 'externo', false, NULL)
+    ('Llegada a Noruega', 2, 'Llega a Noruega',    'marcar', NULL, 'Llega a Noruega', 'profe', false, 30),
+    ('Llegada a Noruega', 3, 'Empieza a trabajar', 'marcar', NULL, 'Empieza a trabajar', 'externo', false, 14)
 ) AS s (fase, orden, nombre, tipo, contenido, hito, depende_de, bloqueante, dias_esperados)
 JOIN fase AS f ON f.nombre = s.fase
 LEFT JOIN contenido AS c ON c.titulo = s.contenido

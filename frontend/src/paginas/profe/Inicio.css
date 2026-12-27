@@ -1,0 +1,22 @@
+/* Inicio del portal de la profe. Los colores salen de las variables de index.css. */
+
+.proximo-paso {
+  display: grid;
+  gap: 12px;
+}
+
+.proximo-paso .titulo-tarjeta {
+  margin-bottom: 0;
+}
+
+.proximo-paso .boton {
+  min-height: 50px;
+}
+
+.lista-pasos .titulo-tarjeta {
+  margin-bottom: 4px;
+}
+
+.portal .lista-pasos .tareas {
+  padding: 0;
+}

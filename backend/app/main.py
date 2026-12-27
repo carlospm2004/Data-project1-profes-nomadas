@@ -7,6 +7,7 @@ from pydantic import BaseModel
 from app import (
     clientas,
     contenidos,
+    documentos,
     estados,
     fases,
     fichas,
@@ -20,6 +21,7 @@ from app.db import obtener_conexion
 app = FastAPI(title="API Profes Nómadas")
 app.include_router(clientas.router)
 app.include_router(contenidos.router)
+app.include_router(documentos.router)
 app.include_router(estados.router)
 app.include_router(fichas.router)
 app.include_router(paises.router)

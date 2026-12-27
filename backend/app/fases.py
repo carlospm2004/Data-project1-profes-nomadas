@@ -414,9 +414,23 @@ def editar_paso(paso_id: int, datos: PasoCambios, conexion: Conexion) -> Paso:
     """Las clientas elegidas ven el cambio; las demás siguen con el paso de antes."""
     with conexion.transaction():
         buscar_paso_de_plantilla(conexion, paso_id)
+        # FOR UPDATE también se coordina con las nuevas tareas que referencian
+        # el paso: la comprobación no puede adelantarse a su inserción.
+        conexion.execute("SELECT id FROM paso WHERE id = %s FOR UPDATE", (paso_id,))
+        actual = buscar_paso(conexion, paso_id)
         valores = cambios(datos, COLUMNAS_EDITABLES)
         if not valores:
-            return buscar_paso(conexion, paso_id)
+            return actual
+        tipo = valores.get("tipo", actual["tipo"])
+        if (
+            tipo != actual["tipo"]
+            and "subir" in (actual["tipo"], tipo)
+            and actual["tareas"]
+        ):
+            raise error(
+                status.HTTP_409_CONFLICT,
+                "No se puede cambiar desde o hacia subir un paso con tareas asignadas.",
+            )
         reciben = elegidas(clientas_con_el_paso(conexion, paso_id), datos)
         guardar_version_anterior(conexion, paso_id, reciben)
         # Los nombres de columna salen del modelo, nunca de la petición.

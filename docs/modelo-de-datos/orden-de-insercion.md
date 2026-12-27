@@ -18,6 +18,7 @@ base de datos resuelve sola; ver el [diccionario](diccionario.md)).
 | 1 | [`cliente`](diccionario.md#cliente) | Usuarios y clientas | `pais`, `programa`, `usuario` |
 | 1 | [`fase`](diccionario.md#fase) | Recorridos | `pais` |
 | 1 | [`perfil`](diccionario.md#perfil) | Recorridos | `pais`, `programa` |
+| 2 | [`cambio_estado`](diccionario.md#cambio_estado) | Usuarios y clientas | `cliente` |
 | 2 | [`cliente_contacto`](diccionario.md#cliente_contacto) | Usuarios y clientas | `cliente` |
 | 2 | [`paso`](diccionario.md#paso) | Recorridos | `contenido`, `fase`, `hito` |
 | 2 | [`perfil_fase`](diccionario.md#perfil_fase) | Recorridos | `fase`, `perfil` |

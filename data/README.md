@@ -47,12 +47,12 @@ Los scripts de `db/init/` solo se ejecutan cuando la base de datos se crea. Si c
 
 ## Estructura
 
-17 tablas. Los scripts se ejecutan en este orden, porque cada uno usa tablas de los anteriores:
+18 tablas. Los scripts se ejecutan en este orden, porque cada uno usa tablas de los anteriores:
 
 | Script | Contenido |
 |---|---|
 | [`01_catalogos.sql`](db/init/01_catalogos.sql) | `pais`, `programa`, `hito` |
-| [`02_usuarios_clientas.sql`](db/init/02_usuarios_clientas.sql) | `usuario`, `cliente`, `cliente_contacto` |
+| [`02_usuarios_clientas.sql`](db/init/02_usuarios_clientas.sql) | `usuario`, `cliente`, `cambio_estado`, `cliente_contacto` |
 | [`03_recorridos.sql`](db/init/03_recorridos.sql) | `contenido`, `fase`, `paso`, `faq`, `perfil`, `perfil_fase` |
 | [`04_seguimiento.sql`](db/init/04_seguimiento.sql) | `asignacion`, `tarea_cliente`, `documento` |
 | [`05_plazos.sql`](db/init/05_plazos.sql) | `historico_paso`, `duracion_normal` y la función `recalcular_duracion_normal()` |
@@ -69,9 +69,10 @@ La documentación completa del modelo está en [`docs/modelo-de-datos/`](../docs
 
 - **Plantilla (la monta la administradora):** un `perfil` es el recorrido completo de un tipo de clienta (por ejemplo, "Crèche · España → Irlanda") y está formado por `fase`s en orden (`perfil_fase`). Cada fase es un bloque de `paso`s y se reutiliza en varios perfiles. Las fases que comparten `orden` van en paralelo.
 - **Seguimiento (uno por clienta):** una `asignacion` le da un perfil a una `cliente`, y `tarea_cliente` guarda cada paso de ese perfil para ella, con su estado y sus fechas.
+- **Estados:** `cliente.estado` dice cómo está hoy una clienta. `cambio_estado` guarda cada cambio con su fecha real, y la API escribe los dos a la vez. Un estado dura hasta el cambio siguiente. Sirve para descontar las pausas y para saber si una baja estuvo antes colocada.
 - **Plazos:** `historico_paso` guarda las fechas de los hitos de profes pasadas y cuánto tiempo se ha podido observar a cada una (`tiempo_desde_que_empezo`). La tabla `duracion_normal` guarda cuánto se suele tardar entre dos hitos (p25, mediana, p75 y p90), solo de un hito a otro posterior según `hito.orden`. Con ella se mide el **ritmo** de una clienta: los días desde su último hito hasta el siguiente. El **retraso** de un paso es otra cosa: se compara con su `dias_esperados`, que pone el admin en cualquier paso, tenga hito o no.
 - **Recalcular los plazos:** `SELECT recalcular_duracion_normal();`. Se ejecuta solo al crear la base de datos y al cargar el histórico real. Si el histórico está vacío no toca nada, así que los plazos se conservan aunque se borre.
-- **Privacidad:** los datos personales de las clientas van solo en `cliente_contacto`. En una baja se borran su `cliente_contacto`, su `usuario` y sus `documento`s, y se vacía `crm_id`; su recorrido queda anónimo para las métricas.
+- **Privacidad:** los datos personales de las clientas van solo en `cliente_contacto`. En una baja se borran su `cliente_contacto`, su `usuario` y sus `documento`s, y se vacían `crm_id`, `objetivo` y `titulacion` (los dos últimos son textos libres). Su recorrido se cierra y queda anónimo para las métricas, con sus cambios de estado.
 
 ## Datos de prueba
 

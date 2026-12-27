@@ -2,10 +2,10 @@
 
 <!-- Generado con data/db/generar_docs.py. No lo edites a mano. -->
 
-17 tablas en PostgreSQL 18, agrupadas por bloques. Claves: **PK** clave primaria, **FK** clave foránea, **UQ** valor único.
+18 tablas en PostgreSQL 18, agrupadas por bloques. Claves: **PK** clave primaria, **FK** clave foránea, **UQ** valor único.
 
 - **Catálogos:** [`pais`](#pais), [`programa`](#programa), [`hito`](#hito)
-- **Usuarios y clientas:** [`usuario`](#usuario), [`cliente`](#cliente), [`cliente_contacto`](#cliente_contacto)
+- **Usuarios y clientas:** [`usuario`](#usuario), [`cliente`](#cliente), [`cambio_estado`](#cambio_estado), [`cliente_contacto`](#cliente_contacto)
 - **Recorridos:** [`contenido`](#contenido), [`fase`](#fase), [`paso`](#paso), [`faq`](#faq), [`perfil`](#perfil), [`perfil_fase`](#perfil_fase)
 - **Seguimiento:** [`asignacion`](#asignacion), [`tarea_cliente`](#tarea_cliente), [`documento`](#documento)
 - **Plazos:** [`historico_paso`](#historico_paso), [`duracion_normal`](#duracion_normal)
@@ -98,6 +98,23 @@ Clientas, sin datos personales.
 - `nivel_ingles ∈ {'A1', 'A2', 'B1', 'B2', 'C1', 'C2'}`
 - Al borrar la fila de `usuario`: `SET NULL` en `responsable_id`
 - Al borrar la fila de `usuario`: `SET NULL` en `usuario_id`
+
+### cambio_estado
+
+Cada cambio de estado de una clienta, con su fecha. Se conserva en una baja.
+
+| Campo | Tipo | Nulo | Por defecto | Claves | Descripción |
+|---|---|---|---|---|---|
+| `id` | integer | no | `identidad` | PK | Identificador del cambio. |
+| `cliente_id` | integer | no |  | FK → `cliente` | Clienta que cambia de estado. |
+| `estado` | text | no |  |  | Estado al que pasa: activa, pausada, colocada o baja. |
+| `fecha` | date | no |  |  | Día real del cambio. El estado dura hasta el cambio siguiente. |
+| `registrado_en` | timestamp with time zone | no | `now()` |  | Momento en que se apuntó en la app; puede ser posterior a fecha. |
+
+**Reglas:**
+
+- `estado ∈ {'activa', 'pausada', 'colocada', 'baja'}`
+- Al borrar la fila de `cliente`: `CASCADE` en `cliente_id`
 
 ### cliente_contacto
 

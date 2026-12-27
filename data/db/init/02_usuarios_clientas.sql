@@ -54,6 +54,23 @@ COMMENT ON COLUMN cliente.programa_id    IS 'Tipo de centro que busca; sirve par
 COMMENT ON COLUMN cliente.responsable_id IS 'Usuario del equipo que lleva a la clienta.';
 COMMENT ON COLUMN cliente.crm_id         IS 'Identificador de la clienta en el CRM.';
 
+-- Una fila por cada cambio de estado, con la primera el día del alta. cliente.estado
+-- dice cómo está hoy y esta tabla, cómo ha ido pasando: la API guarda los dos a la
+-- vez. Sin datos personales, así que se conserva en una baja.
+CREATE TABLE cambio_estado (
+    id             integer     GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+    cliente_id     integer     NOT NULL REFERENCES cliente (id) ON DELETE CASCADE,
+    estado         text        NOT NULL,
+    fecha          date        NOT NULL,                -- el día real, no el que se apunta
+    registrado_en  timestamptz NOT NULL DEFAULT now(),
+    CONSTRAINT cambio_estado_estado_valido CHECK (
+        estado IN ('activa', 'pausada', 'colocada', 'baja')
+    )
+);
+
+COMMENT ON TABLE  cambio_estado       IS 'Cada cambio de estado de una clienta, con su fecha. Se conserva en una baja.';
+COMMENT ON COLUMN cambio_estado.fecha IS 'Día real del cambio. El estado dura hasta el cambio siguiente.';
+
 -- Datos personales de cada clienta (relación 1 a 1 con cliente).
 -- Se borran solos si se borra la clienta.
 CREATE TABLE cliente_contacto (
@@ -85,6 +102,10 @@ COMMENT ON COLUMN cliente.titulacion            IS 'Titulación de la clienta.';
 COMMENT ON COLUMN cliente.objetivo              IS 'Qué busca la clienta, en sus palabras.';
 COMMENT ON COLUMN cliente.fecha_alta            IS 'Día en que empezó con la empresa.';
 COMMENT ON COLUMN cliente.fecha_prevista_salida IS 'Día en que prevé irse al país de destino.';
+COMMENT ON COLUMN cambio_estado.id              IS 'Identificador del cambio.';
+COMMENT ON COLUMN cambio_estado.cliente_id      IS 'Clienta que cambia de estado.';
+COMMENT ON COLUMN cambio_estado.estado          IS 'Estado al que pasa: activa, pausada, colocada o baja.';
+COMMENT ON COLUMN cambio_estado.registrado_en   IS 'Momento en que se apuntó en la app; puede ser posterior a fecha.';
 COMMENT ON COLUMN cliente_contacto.cliente_id   IS 'Clienta a la que pertenecen estos datos; se borran con ella.';
 COMMENT ON COLUMN cliente_contacto.nombre       IS 'Nombre de la clienta.';
 COMMENT ON COLUMN cliente_contacto.apellidos    IS 'Apellidos de la clienta.';

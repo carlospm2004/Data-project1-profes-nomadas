@@ -1,0 +1,428 @@
+"""Tests de las versiones de un paso (#39): quién recibe un cambio y quién no.
+
+Perfil de prueba con dos fases seguidas:
+    F: F1, F2 (imprescindible), F3  →  G: G1
+
+Tres clientas con el perfil: Ana, Bea y Cris. Al empezar, las tres tienen F1 en
+curso. Cada test deja sus tareas como necesita con `poner`.
+"""
+
+from types import SimpleNamespace
+
+import pytest
+
+from tests.conftest import PREFIJO, conectar
+
+FASES = {"F": (1, ["F1", "F2", "F3"]), "G": (2, ["G1"])}
+CLIENTAS = ["Ana", "Bea", "Cris"]
+
+
+@pytest.fixture
+def perfil(cliente):
+    """El perfil de prueba con las tres clientas asignadas; se borra al acabar."""
+    datos = SimpleNamespace(
+        api=cliente, fases={}, pasos={}, clientas={}, asignaciones={}
+    )
+    with conectar() as db:
+        datos.perfil_id, *destino = db.execute(
+            "INSERT INTO perfil (nombre, programa_id, pais_origen_id, pais_destino_id)"
+            " SELECT %s, programa_id, pais_origen_id, pais_destino_id FROM perfil"
+            " WHERE nombre = 'Crèche · España → Irlanda'"
+            " RETURNING id, programa_id, pais_origen_id, pais_destino_id",
+            (PREFIJO + "Perfil versiones",),
+        ).fetchone()
+        for letra, (orden, pasos) in FASES.items():
+            fase_id = db.execute(
+                "INSERT INTO fase (nombre) VALUES (%s) RETURNING id", (PREFIJO + letra,)
+            ).fetchone()[0]
+            datos.fases[letra] = fase_id
+            db.execute(
+                "INSERT INTO perfil_fase (perfil_id, fase_id, orden) VALUES (%s, %s, %s)",
+                (datos.perfil_id, fase_id, orden),
+            )
+            for posicion, nombre in enumerate(pasos, start=1):
+                datos.pasos[nombre] = db.execute(
+                    "INSERT INTO paso (fase_id, orden, nombre, tipo, depende_de, bloqueante)"
+                    " VALUES (%s, %s, %s, 'marcar', 'profe', %s) RETURNING id",
+                    (fase_id, posicion, PREFIJO + nombre, nombre == "F2"),
+                ).fetchone()[0]
+        for nombre in CLIENTAS:
+            cliente_id = db.execute(
+                "INSERT INTO cliente (programa_id, pais_origen_id, pais_destino_id)"
+                " VALUES (%s, %s, %s) RETURNING id",
+                destino,
+            ).fetchone()[0]
+            db.execute(
+                "INSERT INTO cliente_contacto (cliente_id, nombre, apellidos, email)"
+                " VALUES (%s, %s, 'Prueba', %s)",
+                (cliente_id, nombre, f"{nombre.lower()}.{cliente_id}@test.invalid"),
+            )
+            datos.clientas[nombre] = cliente_id
+    try:
+        for nombre, cliente_id in datos.clientas.items():
+            r = cliente.post(
+                f"/api/clientas/{cliente_id}/asignaciones",
+                json={"perfil_id": datos.perfil_id},
+            )
+            assert r.status_code == 201
+            datos.asignaciones[nombre] = r.json()["asignacion_id"]
+        yield datos
+    finally:
+        # El perfil, las fases y los pasos (con sus copias) los borra la fixture «cliente».
+        with conectar() as db:
+            ids = list(datos.clientas.values())
+            db.execute("DELETE FROM asignacion WHERE cliente_id = ANY(%s)", (ids,))
+            db.execute("DELETE FROM cliente WHERE id = ANY(%s)", (ids,))
+
+
+def poner(perfil, clienta, tareas):
+    """Deja las tareas de la clienta como se indica: {"F1": "hecha", ...}."""
+    with conectar() as db:
+        for nombre, estado in tareas.items():
+            db.execute(
+                "UPDATE tarea_cliente t SET estado = %(estado)s,"
+                " fecha_inicio = CASE WHEN %(estado)s = 'pendiente' THEN NULL"
+                "                     ELSE current_date - 5 END,"
+                " fecha_fin = CASE WHEN %(estado)s IN ('hecha', 'omitida')"
+                "                  THEN current_date - 1 END"
+                " FROM paso p WHERE p.id = t.paso_id AND t.asignacion_id = %(asig)s"
+                " AND p.nombre = %(nombre)s",
+                {
+                    "estado": estado,
+                    "asig": perfil.asignaciones[clienta],
+                    "nombre": PREFIJO + nombre,
+                },
+            )
+
+
+def recorrido(perfil, clienta):
+    """{nombre del paso: (estado, días esperados, si es copia)} de la clienta."""
+    with conectar() as db:
+        filas = db.execute(
+            "SELECT p.nombre, t.estado, p.dias_esperados, p.version_de IS NOT NULL"
+            " FROM tarea_cliente t JOIN paso p ON p.id = t.paso_id"
+            " WHERE t.asignacion_id = %s",
+            (perfil.asignaciones[clienta],),
+        ).fetchall()
+    return {n.removeprefix(PREFIJO): (e, d, c) for n, e, d, c in filas}
+
+
+def editar(perfil, paso, clientas, **cambios):
+    ids = None if clientas is None else [perfil.clientas[c] for c in clientas]
+    return perfil.api.patch(
+        f"/api/pasos/{perfil.pasos[paso]}", json={**cambios, "clientas": ids}
+    )
+
+
+def nombres(perfil, ruta):
+    return [c["nombre"] for c in perfil.api.get(ruta).json()]
+
+
+# --- Quién tiene un paso ---
+
+
+def test_quien_tiene_un_paso_pendiente_o_en_curso(perfil):
+    poner(
+        perfil, "Cris", {"F1": "hecha", "F2": "hecha", "F3": "hecha", "G1": "en_curso"}
+    )
+    afectadas = perfil.api.get(f"/api/pasos/{perfil.pasos['F2']}/clientas").json()
+    assert [c["nombre"] for c in afectadas] == ["Ana Prueba", "Bea Prueba"]
+    assert {c["estado_tarea"] for c in afectadas} == {"pendiente"}
+
+
+def test_quien_puede_recibir_un_paso_nuevo(perfil):
+    assert nombres(perfil, f"/api/fases/{perfil.fases['G']}/clientas") == [
+        "Ana Prueba",
+        "Bea Prueba",
+        "Cris Prueba",
+    ]
+
+
+# --- Editar un paso ---
+
+
+@pytest.mark.parametrize(
+    ("reciben", "con_el_cambio"),
+    [(CLIENTAS, CLIENTAS), (["Ana"], ["Ana"]), ([], [])],
+    ids=["todas", "algunas", "ninguna"],
+)
+def test_editar_un_paso_solo_cambia_a_las_elegidas(perfil, reciben, con_el_cambio):
+    r = editar(perfil, "F3", reciben, dias_esperados=7)
+    assert r.status_code == 200
+    assert r.json()["dias_esperados"] == 7
+    for clienta in CLIENTAS:
+        _, dias, es_copia = recorrido(perfil, clienta)["F3"]
+        if clienta in con_el_cambio:
+            assert (dias, es_copia) == (7, False)
+        else:
+            assert (dias, es_copia) == (None, True)
+
+
+def test_si_alguna_lo_tiene_hay_que_elegir(perfil):
+    r = editar(perfil, "F3", None, dias_esperados=7)
+    assert r.status_code == 422
+    assert "elige" in r.json()["detail"]
+    assert recorrido(perfil, "Ana")["F3"][1] is None  # no ha cambiado nada
+
+
+def test_solo_se_elige_entre_quien_lo_tiene(perfil):
+    poner(
+        perfil, "Cris", {"F1": "hecha", "F2": "hecha", "F3": "hecha", "G1": "en_curso"}
+    )
+    r = editar(perfil, "F3", ["Cris"], dias_esperados=7)
+    assert r.status_code == 422
+
+
+def test_las_tareas_hechas_no_cambian_nunca(perfil):
+    poner(perfil, "Ana", {"F1": "hecha", "F2": "hecha", "F3": "en_curso"})
+    poner(
+        perfil, "Bea", {"F1": "hecha", "F2": "hecha", "F3": "hecha", "G1": "en_curso"}
+    )
+    assert editar(perfil, "F3", ["Ana"], nombre=PREFIJO + "F3").status_code == 200
+    assert editar(perfil, "F3", ["Ana"], dias_esperados=4).status_code == 200
+    assert recorrido(perfil, "Ana")["F3"] == ("en_curso", 4, False)
+    assert recorrido(perfil, "Bea")["F3"] == ("hecha", None, True)
+
+
+def test_la_copia_conserva_las_preguntas_frecuentes(perfil):
+    with conectar() as db:
+        db.execute(
+            "INSERT INTO faq (paso_id, pregunta, respuesta) VALUES (%s, '¿Cuándo?', 'Ya')",
+            (perfil.pasos["F3"],),
+        )
+    editar(perfil, "F3", [], dias_esperados=7)
+    with conectar() as db:
+        preguntas = db.execute(
+            "SELECT count(*) FROM faq f JOIN paso p ON p.id = f.paso_id"
+            " WHERE p.version_de = %s",
+            (perfil.pasos["F3"],),
+        ).fetchone()[0]
+    assert preguntas == 1
+
+
+def test_una_segunda_edicion_apunta_al_original(perfil):
+    editar(
+        perfil, "F3", ["Ana", "Bea"], dias_esperados=5
+    )  # Cris se queda con una copia
+    editar(perfil, "F3", ["Ana"], dias_esperados=9)  # Bea, con otra
+    with conectar() as db:
+        originales = db.execute(
+            "SELECT DISTINCT version_de FROM paso WHERE version_de IS NOT NULL"
+            " AND fase_id = %s",
+            (perfil.fases["F"],),
+        ).fetchall()
+    assert originales == [(perfil.pasos["F3"],)]
+    # Las dos que siguen con una versión anterior salen al volver a preguntar…
+    afectadas = perfil.api.get(f"/api/pasos/{perfil.pasos['F3']}/clientas").json()
+    anteriores = {c["nombre"] for c in afectadas if c["version_anterior"]}
+    assert anteriores == {"Bea Prueba", "Cris Prueba"}
+    # …y si la eligen, vuelven a la versión actual.
+    editar(perfil, "F3", ["Ana", "Cris"], dias_esperados=10)
+    assert recorrido(perfil, "Cris")["F3"] == ("pendiente", 10, False)
+    assert recorrido(perfil, "Bea")["F3"] == ("pendiente", 5, True)
+
+
+def test_una_asignacion_nueva_recibe_la_ultima_version(perfil):
+    editar(perfil, "F3", [], dias_esperados=7)
+    with conectar() as db:
+        db.execute(
+            "DELETE FROM asignacion WHERE id = %s", (perfil.asignaciones["Cris"],)
+        )
+    r = perfil.api.post(
+        f"/api/clientas/{perfil.clientas['Cris']}/asignaciones",
+        json={"perfil_id": perfil.perfil_id},
+    )
+    perfil.asignaciones["Cris"] = r.json()["asignacion_id"]
+    tareas = recorrido(perfil, "Cris")
+    assert len(tareas) == 4
+    assert tareas["F3"] == ("pendiente", 7, False)
+
+
+def test_la_plantilla_no_ensena_las_copias(perfil):
+    editar(perfil, "F3", [], dias_esperados=7)
+    fase = perfil.api.get(f"/api/fases/{perfil.fases['F']}").json()
+    assert [p["nombre"] for p in fase["pasos"]] == [
+        PREFIJO + n for n in ["F1", "F2", "F3"]
+    ]
+    assert fase["total_pasos"] == 3
+
+
+def test_un_contenido_que_usa_una_copia_no_se_borra(perfil):
+    contenido = perfil.api.post(
+        "/api/contenidos",
+        data={
+            "tipo": "enlace",
+            "titulo": PREFIJO + "Guía",
+            "url_externa": "https://a.es",
+        },
+    ).json()
+    editar(perfil, "F3", CLIENTAS, contenido_id=contenido["id"])
+    editar(perfil, "F3", ["Ana"], contenido_id=None)  # Bea y Cris lo conservan
+    r = perfil.api.delete(f"/api/contenidos/{contenido['id']}")
+    assert r.status_code == 409
+
+
+# --- Añadir un paso ---
+
+
+def test_un_paso_nuevo_solo_llega_a_las_elegidas(perfil):
+    r = perfil.api.post(
+        f"/api/fases/{perfil.fases['F']}/pasos",
+        json={
+            "nombre": PREFIJO + "F4",
+            "tipo": "marcar",
+            "depende_de": "profe",
+            "clientas": [perfil.clientas["Ana"]],
+        },
+    )
+    assert r.status_code == 201
+    assert "F4" in recorrido(perfil, "Ana")
+    assert "F4" not in recorrido(perfil, "Bea")
+
+
+def test_un_paso_nuevo_sin_elegir_da_error(perfil):
+    r = perfil.api.post(
+        f"/api/fases/{perfil.fases['F']}/pasos",
+        json={"nombre": PREFIJO + "F4", "tipo": "marcar", "depende_de": "profe"},
+    )
+    assert r.status_code == 422
+
+
+def test_un_paso_nuevo_en_una_fase_terminada_empieza_hoy(perfil):
+    poner(
+        perfil, "Ana", {"F1": "hecha", "F2": "hecha", "F3": "hecha", "G1": "en_curso"}
+    )
+    perfil.api.post(
+        f"/api/fases/{perfil.fases['F']}/pasos",
+        json={
+            "nombre": PREFIJO + "F4",
+            "tipo": "marcar",
+            "depende_de": "profe",
+            "clientas": [perfil.clientas["Ana"]],
+        },
+    )
+    with conectar() as db:
+        inicio = db.execute(
+            "SELECT t.fecha_inicio = current_date FROM tarea_cliente t"
+            " JOIN paso p ON p.id = t.paso_id"
+            " WHERE t.asignacion_id = %s AND p.nombre = %s",
+            (perfil.asignaciones["Ana"], PREFIJO + "F4"),
+        ).fetchone()[0]
+    assert inicio
+    tareas = recorrido(perfil, "Ana")
+    assert tareas["F4"][0] == "en_curso"
+    assert tareas["G1"][0] == "pendiente"  # vuelve atrás a hacerlo
+
+
+# --- Quitar un paso ---
+
+
+def test_quitar_un_paso_a_algunas(perfil):
+    poner(perfil, "Bea", {"F1": "hecha", "F2": "en_curso"})
+    r = perfil.api.request(
+        "DELETE",
+        f"/api/pasos/{perfil.pasos['F2']}",
+        json={"clientas": [perfil.clientas["Ana"], perfil.clientas["Bea"]]},
+    )
+    assert r.status_code == 200
+    # A Bea no se le quita, porque lo tiene en curso; Cris no estaba elegida.
+    assert r.json() == {"retirado": True, "conservan": ["Bea Prueba", "Cris Prueba"]}
+    assert "F2" not in recorrido(perfil, "Ana")
+    assert recorrido(perfil, "Bea")["F2"][0] == "en_curso"
+    assert "F2" in recorrido(perfil, "Cris")
+    fase = perfil.api.get(f"/api/fases/{perfil.fases['F']}").json()
+    assert [p["nombre"] for p in fase["pasos"]] == [PREFIJO + "F1", PREFIJO + "F3"]
+
+
+def test_quitar_un_paso_a_todas_lo_borra(perfil):
+    todas = list(perfil.clientas.values())
+    r = perfil.api.request(
+        "DELETE", f"/api/pasos/{perfil.pasos['F3']}", json={"clientas": todas}
+    )
+    assert r.json() == {"retirado": False, "conservan": []}
+    fase = perfil.api.get(f"/api/fases/{perfil.fases['F']}").json()
+    assert [(p["nombre"], p["orden"]) for p in fase["pasos"]] == [
+        (PREFIJO + "F1", 1),
+        (PREFIJO + "F2", 2),
+    ]
+
+
+def test_un_paso_retirado_ya_no_se_edita(perfil):
+    perfil.api.request(
+        "DELETE", f"/api/pasos/{perfil.pasos['F2']}", json={"clientas": []}
+    )
+    assert editar(perfil, "F2", [], nombre="Otro").status_code == 409
+
+
+def test_quien_conserva_un_paso_quitado_no_tiene_dos_pasos_con_el_mismo_numero(perfil):
+    # Ana conserva F2; después se reordena la fase y se añade un paso.
+    perfil.api.request(
+        "DELETE",
+        f"/api/pasos/{perfil.pasos['F2']}",
+        json={"clientas": [perfil.clientas["Bea"], perfil.clientas["Cris"]]},
+    )
+    r = perfil.api.put(
+        f"/api/fases/{perfil.fases['F']}/orden",
+        json={"pasos": [perfil.pasos["F3"], perfil.pasos["F1"]]},
+    )
+    assert r.status_code == 200
+    perfil.api.post(
+        f"/api/fases/{perfil.fases['F']}/pasos",
+        json={
+            "nombre": PREFIJO + "F4",
+            "tipo": "marcar",
+            "depende_de": "profe",
+            "clientas": [perfil.clientas["Ana"]],
+        },
+    )
+    with conectar() as db:
+        ordenes = db.execute(
+            "SELECT p.orden FROM tarea_cliente t JOIN paso p ON p.id = t.paso_id"
+            " WHERE t.asignacion_id = %s AND p.fase_id = %s",
+            (perfil.asignaciones["Ana"], perfil.fases["F"]),
+        ).fetchall()
+    ordenes = [o[0] for o in ordenes]
+    assert len(ordenes) == len(set(ordenes)) == 4
+
+
+def test_las_copias_siguen_a_su_original_al_reordenar(perfil):
+    editar(perfil, "F1", ["Ana"], dias_esperados=3)  # Bea y Cris con una copia de F1
+    perfil.api.put(
+        f"/api/fases/{perfil.fases['F']}/orden",
+        json={"pasos": [perfil.pasos["F2"], perfil.pasos["F3"], perfil.pasos["F1"]]},
+    )
+    with conectar() as db:
+        filas = db.execute(
+            "SELECT p.nombre, p.orden FROM tarea_cliente t JOIN paso p ON p.id = t.paso_id"
+            " WHERE t.asignacion_id = %s AND p.fase_id = %s ORDER BY p.orden",
+            (perfil.asignaciones["Bea"], perfil.fases["F"]),
+        ).fetchall()
+    assert [n.removeprefix(PREFIJO) for n, _ in filas] == ["F2", "F3", "F1"]
+
+
+# --- Quitar una fase de un perfil ---
+
+
+def test_al_quitar_la_fase_en_curso_pasa_a_la_siguiente(perfil):
+    r = perfil.api.patch(
+        f"/api/perfiles/{perfil.perfil_id}",
+        json={"fases": [{"fase_id": perfil.fases["G"], "orden": 1}]},
+    )
+    assert r.status_code == 200
+    assert recorrido(perfil, "Ana")["G1"][0] == "en_curso"
+
+
+# --- Errores de las consultas ---
+
+
+def test_clientas_de_un_paso_o_una_fase_que_no_existen(cliente):
+    assert cliente.get("/api/pasos/999999/clientas").status_code == 404
+    assert cliente.get("/api/fases/999999/clientas").status_code == 404
+
+
+def test_clientas_de_un_paso_retirado(perfil):
+    perfil.api.request(
+        "DELETE", f"/api/pasos/{perfil.pasos['F2']}", json={"clientas": []}
+    )
+    r = perfil.api.get(f"/api/pasos/{perfil.pasos['F2']}/clientas")
+    assert r.status_code == 409

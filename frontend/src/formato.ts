@@ -15,6 +15,11 @@ export function contarDias(dias: number): string {
   return dias === 1 ? '1 día' : `${dias} días`
 }
 
+/** Hoy no se envía: lo pone la API, que cambia de día un poco más tarde que nosotras. */
+export function siNoEsHoy(dia: string): string | undefined {
+  return dia === hoy() ? undefined : dia
+}
+
 /** El día de hoy en este ordenador, como lo espera un campo de fecha: "2026-12-20". */
 export function hoy(): string {
   const dia = new Date()

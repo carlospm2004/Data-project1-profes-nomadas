@@ -1,0 +1,57 @@
+/* Listado de clientas según DESIGN.md. Los colores salen de las variables de index.css. */
+
+/* Un nombre muy largo no empuja el ritmo fuera de la pantalla */
+.nombre-clienta {
+  max-width: 230px;
+  overflow-wrap: anywhere;
+}
+
+.pasos-actuales {
+  display: grid;
+  gap: 8px;
+  min-width: 190px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.nota.con-retraso {
+  color: var(--pn-rojo-oscuro);
+  font-weight: 700;
+}
+
+.avance-clienta {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  font-size: 14px;
+}
+
+.avance-clienta .progreso {
+  width: 55px;
+}
+
+/* En un portátil, los dos enlaces van uno encima del otro para que quepan todas las columnas */
+@media (max-width: 1400px) {
+  .pagina-clientas .tabla :is(th, td) {
+    padding-inline: 7px;
+  }
+
+  .pagina-clientas .tabla :is(th, td):first-child {
+    padding-left: 0;
+  }
+
+  .pagina-clientas .tabla .principal {
+    min-width: 160px;
+  }
+
+  .pagina-clientas .pasos-actuales {
+    min-width: 170px;
+  }
+
+  .pagina-clientas .acciones {
+    flex-direction: column;
+    align-items: flex-end;
+    gap: 4px;
+  }
+}

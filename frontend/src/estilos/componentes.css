@@ -416,6 +416,10 @@ button.etiqueta:hover {
   font-size: 15px;
 }
 
+.aviso button {
+  margin-top: 12px;
+}
+
 .estado {
   padding: 32px 24px;
   color: var(--pn-gris);

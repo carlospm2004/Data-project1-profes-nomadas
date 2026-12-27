@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react'
 import { Link } from 'react-router'
 import { contarPasos } from '../api/contenidos.ts'
 import { borrarFase, contarPerfiles, type FaseResumen, listarFases } from '../api/fases.ts'
+import { mensajeError } from '../api/peticiones.ts'
 import Confirmar from '../componentes/Confirmar.tsx'
 import Etiqueta from '../componentes/Etiqueta.tsx'
 import Icono from '../componentes/Icono.tsx'
@@ -27,7 +28,7 @@ function Fases() {
       await borrarFase(fase.id)
       setFases((actuales) => actuales?.filter((f) => f.id !== fase.id) ?? null)
     } catch (e) {
-      setAviso(e instanceof Error ? e.message : 'No se ha podido borrar.')
+      setAviso(mensajeError(e, 'No se ha podido borrar.'))
     }
   }
 
@@ -52,8 +53,7 @@ function Fases() {
       )}
       {error && (
         <MensajeError>
-          No se han podido cargar las fases. Comprueba que el backend y la base de datos están
-          encendidos.
+          No se han podido cargar las fases. Vuelve a intentarlo recargando la página.
         </MensajeError>
       )}
       {!error && !fases && <Cargando>Cargando fases…</Cargando>}

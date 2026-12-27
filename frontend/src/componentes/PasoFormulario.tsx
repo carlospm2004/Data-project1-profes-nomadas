@@ -9,6 +9,7 @@ import {
   type Paso,
   type TipoPaso,
 } from '../api/fases.ts'
+import { mensajeError } from '../api/peticiones.ts'
 
 type Props = {
   paso?: Paso // si no viene, es un paso nuevo
@@ -45,7 +46,7 @@ function PasoFormulario({ paso, contenidos, hitos, onGuardar, onCancelar }: Prop
         hito_id: hitoId ? Number(hitoId) : null,
       })
     } catch (e) {
-      setError(e instanceof Error ? e.message : 'No se ha podido guardar el paso.')
+      setError(mensajeError(e, 'No se ha podido guardar el paso.'))
       setGuardando(false)
     }
   }

@@ -1,7 +1,7 @@
 import { render, screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { MemoryRouter } from 'react-router'
-import { expect, test } from 'vitest'
+import { afterEach, expect, test, vi } from 'vitest'
 import { type Recorrido, type Tarea } from '../../api/clientas.ts'
 import App from '../../App.tsx'
 import { simularApi } from '../../pruebas/api.ts'
@@ -11,6 +11,8 @@ import { PROFE_ID } from '../../zonas/usuarios.ts'
 const VER_RECORRIDO = `GET /api/clientas/${PROFE_ID}/recorrido`
 const COMPLETAR = 'PATCH /api/tareas/1'
 const MARCAR = { name: 'Marcar como hecho' }
+
+afterEach(() => vi.restoreAllMocks())
 
 const con = (paso: Partial<Tarea>, datos: Partial<Recorrido> = {}): Recorrido => ({
   ...RECORRIDO,
@@ -141,25 +143,51 @@ test.each<[string, Recorrido, RegExp]>([
   expect(screen.queryByRole('button', MARCAR)).toBeNull()
 })
 
+const MATERIAL: NonNullable<Tarea['material']> = {
+  id: 5,
+  tipo: 'documento',
+  titulo: 'Plantilla de CV',
+  url_externa: null,
+  tamano_bytes: 35 * 1024,
+  duracion_seg: null,
+  tiene_fichero: true,
+}
+
 test('enseña el material y las preguntas del paso', async () => {
-  const material = {
-    id: 5,
-    tipo: 'documento' as const,
-    titulo: 'Plantilla de CV',
-    url_externa: null,
-    tamano_bytes: 35 * 1024,
-    duracion_seg: null,
-    tiene_fichero: true,
-  }
   const preguntas = [{ id: 1, pregunta: '¿En qué formato?', respuesta: 'En PDF.' }]
-  simularApi({ [VER_RECORRIDO]: { datos: con({ material, preguntas }) } })
+  simularApi({ [VER_RECORRIDO]: { datos: con({ material: MATERIAL, preguntas }) } })
   abrir()
 
-  const enlace = await screen.findByRole('link', { name: /Plantilla de CV/ })
-  expect(enlace.getAttribute('href')).toBe('/api/contenidos/5/fichero')
+  expect(await screen.findByRole('button', { name: /Plantilla de CV/ })).toBeTruthy()
   expect(screen.getByText('Documento · 35 KB')).toBeTruthy()
   expect(screen.getByText('¿En qué formato?')).toBeTruthy()
   expect(screen.getByText('En PDF.')).toBeTruthy()
+})
+
+test('si el fichero del material no está, se lo explica sin salir del paso', async () => {
+  vi.spyOn(window, 'open').mockReturnValue(null)
+  simularApi({
+    [VER_RECORRIDO]: { datos: con({ material: MATERIAL }) },
+    'HEAD /api/contenidos/5/fichero': { estado: 404 },
+  })
+  abrir()
+
+  await userEvent.click(await screen.findByRole('button', { name: /Plantilla de CV/ }))
+
+  expect((await screen.findByRole('alert')).textContent).toBe(
+    '«Plantilla de CV» no está disponible. Escríbenos y te lo hacemos llegar.',
+  )
+  expect(screen.getByRole('heading', { name: 'Tarea 1' })).toBeTruthy()
+})
+
+test('el material que es un enlace a otra web se abre directamente', async () => {
+  const url = 'https://example.com/'
+  const material = { ...MATERIAL, tipo: 'enlace' as const, url_externa: url, tiene_fichero: false }
+  simularApi({ [VER_RECORRIDO]: { datos: con({ material }) } })
+  abrir()
+
+  const enlace = await screen.findByRole('link', { name: /Plantilla de CV/ })
+  expect(enlace.getAttribute('href')).toBe(url)
 })
 
 test('un paso que no es de su recorrido', async () => {

@@ -8,6 +8,7 @@ import {
   listarPerfiles,
   type PerfilResumen,
 } from '../api/perfiles.ts'
+import { mensajeError } from '../api/peticiones.ts'
 import Confirmar from '../componentes/Confirmar.tsx'
 import Etiqueta from '../componentes/Etiqueta.tsx'
 import Icono from '../componentes/Icono.tsx'
@@ -34,7 +35,7 @@ function Perfiles() {
       const nuevo = await editarPerfil(perfil.id, { activo: !perfil.activo })
       setPerfiles((actuales) => actuales?.map((p) => (p.id === perfil.id ? nuevo : p)) ?? null)
     } catch (e) {
-      setAviso(e instanceof Error ? e.message : 'No se ha podido cambiar.')
+      setAviso(mensajeError(e, 'No se ha podido cambiar.'))
     }
   }
 
@@ -45,7 +46,7 @@ function Perfiles() {
       setPerfiles((actuales) => actuales?.filter((p) => p.id !== perfil.id) ?? null)
     } catch (e) {
       // Por ejemplo, un 409 porque lo han tenido clientas: hay que desactivarlo.
-      setAviso(e instanceof Error ? e.message : 'No se ha podido borrar.')
+      setAviso(mensajeError(e, 'No se ha podido borrar.'))
     }
   }
 
@@ -70,8 +71,7 @@ function Perfiles() {
       )}
       {error && (
         <MensajeError>
-          No se han podido cargar los perfiles. Comprueba que el backend y la base de datos están
-          encendidos.
+          No se han podido cargar los perfiles. Vuelve a intentarlo recargando la página.
         </MensajeError>
       )}
       {!error && !perfiles && <Cargando>Cargando perfiles…</Cargando>}

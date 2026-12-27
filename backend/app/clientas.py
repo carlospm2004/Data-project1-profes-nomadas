@@ -9,7 +9,12 @@ from pydantic import BaseModel, Field
 
 from app.db import obtener_conexion
 from app.progreso import Avance, calcular_avances
-from app.tareas import recolocar_recorrido
+from app.tareas import (
+    buscar_bloqueante,
+    leer_recorrido,
+    recolocar_recorrido,
+    sin_terminar,
+)
 
 router = APIRouter(tags=["clientas"])
 Conexion = Annotated[psycopg.Connection, Depends(obtener_conexion)]
@@ -131,13 +136,43 @@ def perfiles_disponibles(cliente_id: int, conexion: Conexion) -> list[PerfilDisp
     ).fetchall()
 
 
+class Material(BaseModel):
+    """El contenido que acompaña a un paso."""
+
+    id: int
+    tipo: Literal["video", "documento", "enlace"]
+    titulo: str
+    url_externa: str | None
+    tamano_bytes: int | None
+    duracion_seg: int | None
+    tiene_fichero: bool
+
+
+class Pregunta(BaseModel):
+    id: int
+    pregunta: str
+    respuesta: str
+
+
+class PasoBloqueante(BaseModel):
+    nombre: str
+    fase: str
+
+
 class Tarea(BaseModel):
     id: int
     nombre: str
+    tipo: Literal["ver", "subir", "marcar"]
+    depende_de: Literal["profe", "equipo", "externo"]
+    bloqueante: bool
     estado: Literal["pendiente", "en_curso", "hecha", "omitida"]
     fecha_inicio: date | None
     fecha_fin: date | None
     dias_en_curso: int | None
+    # El paso que hay que completar antes. Vacío si nada la frena o ya está terminada.
+    bloqueada_por: PasoBloqueante | None
+    material: Material | None
+    preguntas: list[Pregunta]  # solo las activas de este paso
 
 
 class FaseRecorrido(BaseModel):
@@ -187,20 +222,32 @@ def ver_recorrido(cliente_id: int, conexion: Conexion) -> Recorrido:
     # Las tareas asignadas se conservan aunque el perfil cambie de fases.
     filas = conexion.execute(
         """
-        SELECT f.id AS fase_id, f.nombre AS fase, pf.orden, t.id, p.nombre, t.estado,
-               t.fecha_inicio, t.fecha_fin,
+        SELECT f.id AS fase_id, f.nombre AS fase, pf.orden, t.id, p.nombre, p.tipo,
+               p.depende_de, p.bloqueante, t.estado, t.fecha_inicio, t.fecha_fin,
                CASE WHEN t.estado = 'en_curso' AND t.fecha_inicio IS NOT NULL
                     THEN coalesce(%s::date, current_date) - t.fecha_inicio
-               END AS dias_en_curso
+               END AS dias_en_curso,
+               CASE WHEN c.id IS NOT NULL THEN json_build_object(
+                   'id', c.id, 'tipo', c.tipo, 'titulo', c.titulo,
+                   'url_externa', c.url_externa, 'tamano_bytes', c.tamano_bytes,
+                   'duracion_seg', c.duracion_seg,
+                   'tiene_fichero', c.ruta_bucket IS NOT NULL
+               ) END AS material,
+               (SELECT coalesce(json_agg(json_build_object(
+                           'id', q.id, 'pregunta', q.pregunta, 'respuesta', q.respuesta
+                       ) ORDER BY q.orden, q.id), '[]')
+                FROM faq q WHERE q.paso_id = p.id AND q.activa) AS preguntas
         FROM tarea_cliente t
         JOIN paso p ON p.id = t.paso_id
         JOIN fase f ON f.id = p.fase_id
+        LEFT JOIN contenido c ON c.id = p.contenido_id
         LEFT JOIN perfil_fase pf ON pf.fase_id = f.id AND pf.perfil_id = %s
         WHERE t.asignacion_id = %s
         ORDER BY pf.orden, f.id, p.orden
         """,
         (ficha["fecha_fin"], ficha["perfil_id"], ficha["asignacion_id"]),
     ).fetchall()
+    recorrido = leer_recorrido(conexion, ficha["asignacion_id"])
     fases: list[FaseRecorrido] = []
     for fila in filas:
         if not fases or fases[-1].id != fila["fase_id"]:
@@ -212,5 +259,6 @@ def ver_recorrido(cliente_id: int, conexion: Conexion) -> Recorrido:
                     tareas=[],
                 )
             )
-        fases[-1].tareas.append(Tarea(**fila))
+        frena = sin_terminar(fila) and buscar_bloqueante(recorrido, fila["id"])
+        fases[-1].tareas.append(Tarea(**fila, bloqueada_por=frena or None))
     return Recorrido(**ficha, fases=fases)

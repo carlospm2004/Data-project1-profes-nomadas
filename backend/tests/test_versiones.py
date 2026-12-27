@@ -426,3 +426,21 @@ def test_clientas_de_un_paso_retirado(perfil):
     )
     r = perfil.api.get(f"/api/pasos/{perfil.pasos['F2']}/clientas")
     assert r.status_code == 409
+
+
+def test_quitar_un_paso_cuya_copia_ya_no_tiene_nadie(perfil):
+    # Todas pasan a la copia y luego vuelven al original: la copia se queda vacía.
+    assert editar(perfil, "F2", [], nombre=PREFIJO + "F2 v2").status_code == 200
+    assert editar(perfil, "F2", CLIENTAS, nombre=PREFIJO + "F2 v3").status_code == 200
+    with conectar() as db:
+        copias = db.execute(
+            "SELECT count(*) FROM paso WHERE version_de = %s", (perfil.pasos["F2"],)
+        ).fetchone()[0]
+    assert copias == 0
+
+    todas = list(perfil.clientas.values())
+    r = perfil.api.request(
+        "DELETE", f"/api/pasos/{perfil.pasos['F2']}", json={"clientas": todas}
+    )
+    assert r.status_code == 200
+    assert r.json() == {"retirado": False, "conservan": []}

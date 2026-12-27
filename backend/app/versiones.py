@@ -167,6 +167,23 @@ def guardar_version_anterior(
         """,
         {"paso": paso_id, "reciben": list(reciben)},
     )
+    borrar_copias_sin_tareas(conexion, paso_id)
+
+
+def borrar_copias_sin_tareas(conexion: psycopg.Connection, paso_id: int) -> None:
+    """Borra las copias del paso que ya no tiene nadie (con sus preguntas frecuentes).
+
+    Pasa cuando las que seguían con una versión anterior vuelven a la actual. Si no
+    se borraran, contarían como uso de su contenido e impedirían borrar el original.
+    """
+    conexion.execute(
+        """
+        DELETE FROM paso c
+        WHERE c.version_de = %s
+          AND NOT EXISTS (SELECT 1 FROM tarea_cliente t WHERE t.paso_id = c.id)
+        """,
+        (paso_id,),
+    )
 
 
 def dar_paso_nuevo(

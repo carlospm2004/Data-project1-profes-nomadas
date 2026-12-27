@@ -22,6 +22,7 @@ from app.versiones import (
     Destinatarias,
     PasoQuitado,
     asignaciones_con_el_paso,
+    borrar_copias_sin_tareas,
     clientas_con_el_paso,
     clientas_de_la_fase,
     dar_paso_nuevo,
@@ -493,6 +494,7 @@ def quitar_paso(
                 "UPDATE paso SET retirado_en = now() WHERE id = %s", (paso_id,)
             )
         else:
+            borrar_copias_sin_tareas(conexion, paso_id)
             conexion.execute("DELETE FROM paso WHERE id = %s", (paso_id,))
             originales = conexion.execute(
                 "SELECT id FROM paso WHERE fase_id = %s AND version_de IS NULL"

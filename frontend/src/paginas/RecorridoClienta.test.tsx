@@ -19,10 +19,14 @@ type Opciones = {
   respuestas?: Parameters<typeof simularApi>[0]
 }
 
+const recorridoCon = (tareas: Tarea[]) => ({
+  ...RECORRIDO,
+  fases: [{ id: 1, nombre: 'CV y carta', orden: 1, tareas }],
+})
+
 function abrir({ tareas, recorrido, progreso, respuestas }: Opciones = {}) {
-  const fases = tareas ? [{ id: 1, nombre: 'CV y carta', orden: 1, tareas }] : RECORRIDO.fases
   const api: Parameters<typeof simularApi>[0] = {
-    [VER_RECORRIDO]: { datos: { ...RECORRIDO, fases, ...recorrido } },
+    [VER_RECORRIDO]: { datos: { ...(tareas ? recorridoCon(tareas) : RECORRIDO), ...recorrido } },
     [VER_PROGRESO]: { datos: { ...PROGRESO, ...progreso } },
     ...respuestas,
   }
@@ -127,21 +131,6 @@ test('corregir la fecha parte de la que tenía y se envía aunque sea hoy', asyn
   expect(enviadas()[0].datos).toEqual({ estado: 'hecha', fecha: hoy() })
 })
 
-test('al deshacer un paso imprescindible avisa de los posteriores que siguen hechos', async () => {
-  const { enviadas } = abrir({
-    tareas: [hecha(1), hecha(2)],
-    respuestas: {
-      'PATCH /api/tareas/1': { datos: { posteriores_afectadas: [{ id: 2, nombre: 'Tarea 2' }] } },
-    },
-  })
-
-  await pulsar('Deshacer: Tarea 1')
-  await aceptar('Deshacer')
-
-  expect((await screen.findByRole('status')).textContent).toContain('«Tarea 2»')
-  expect(enviadas()[0].datos).toEqual({ estado: 'pendiente' })
-})
-
 test('si la API rechaza la fecha, la ventana sigue abierta con el motivo', async () => {
   abrir({
     respuestas: { 'PATCH /api/tareas/3': { estado: 422, datos: { detail: 'Es anterior al inicio.' } } },
@@ -195,6 +184,60 @@ test('al deshacer un paso de subir avisa de que no se podrá volver a marcar a m
   await pulsar('Deshacer: Tarea 1')
 
   expect(screen.getByRole('dialog').textContent).toContain('habrá que aceptar un documento')
+})
+
+test('si otra persona ya lo ha cambiado, dice por qué y enseña cómo está ahora', async () => {
+  const { api } = abrir({
+    tareas: [enCurso(3)],
+    respuestas: { 'PATCH /api/tareas/3': { estado: 409, datos: { detail: 'La tarea ya está omitida.' } } },
+  })
+
+  await pulsar('Omitir: Tarea 3')
+  api[VER_RECORRIDO] = { datos: recorridoCon([tarea('omitida', 3)]) }
+  await aceptar('Omitir')
+
+  expect((await screen.findByRole('alert')).textContent).toBe('La tarea ya está omitida.')
+  await aceptar('Cancelar')
+  expect(await screen.findByText('Omitido')).toBeTruthy()
+})
+
+test('al deshacer uno imprescindible avisa de los posteriores, hasta que dejan de estar hechos', async () => {
+  const { api, enviadas } = abrir({
+    tareas: [hecha(1), hecha(2)],
+    respuestas: {
+      'PATCH /api/tareas/1': { datos: { posteriores_afectadas: [{ id: 2, nombre: 'Tarea 2' }] } },
+      'PATCH /api/tareas/2': HECHO,
+    },
+  })
+  await pulsar('Deshacer: Tarea 1')
+  api[VER_RECORRIDO] = { datos: recorridoCon([enCurso(1), hecha(2)]) }
+  await aceptar('Deshacer')
+  expect((await screen.findByRole('status')).textContent).toContain('«Tarea 2»')
+  expect(enviadas()[0].datos).toEqual({ estado: 'pendiente' })
+
+  await pulsar('Deshacer: Tarea 2')
+  api[VER_RECORRIDO] = { datos: recorridoCon([enCurso(1), tarea('pendiente', 2)]) }
+  await aceptar('Deshacer')
+
+  await screen.findByRole('button', { name: 'Omitir: Tarea 2' })
+  expect(screen.queryByRole('status')).toBeNull()
+})
+
+test('la ventana no se cierra hasta que se ve el recorrido actualizado', async () => {
+  const { api } = abrir({ tareas: [hecha(1)], respuestas: { 'PATCH /api/tareas/1': HECHO } })
+
+  await pulsar('Deshacer: Tarea 1')
+  let llegar = () => {}
+  api[VER_RECORRIDO] = {
+    datos: recorridoCon([enCurso(1)]),
+    espera: new Promise<void>((listo) => { llegar = listo }),
+  }
+  await aceptar('Deshacer')
+
+  expect(screen.getByRole('dialog')).toBeTruthy()
+  llegar()
+  expect(await screen.findByRole('button', { name: 'Marcar como hecho: Tarea 1' })).toBeTruthy()
+  expect(screen.queryByRole('dialog')).toBeNull()
 })
 
 test('un recorrido cerrado no se puede cambiar', async () => {

@@ -33,12 +33,12 @@ function Detalle({ id }: { id: number }) {
   }, [id])
 
   /** Un cambio en un paso mueve los demás, así que se vuelve a pedir todo. */
-  async function recargar() {
+  async function recargar(guardado: boolean) {
     try {
       setDatos(await leer(id))
       setDesactualizado(false)
     } catch {
-      setDesactualizado(true)
+      if (guardado) setDesactualizado(true)
     }
   }
 
@@ -78,7 +78,7 @@ function Detalle({ id }: { id: number }) {
         </SinDatos>
       )}
       {desactualizado && (
-        <SinActualizar actualizar={recargar}>
+        <SinActualizar actualizar={() => recargar(true)}>
           Pero no hemos podido actualizar el recorrido que ves.
         </SinActualizar>
       )}
@@ -100,12 +100,14 @@ type PropsFases = {
   datos: Recorrido
   progreso: Progreso
   editable: boolean
-  recargar: () => Promise<void>
+  recargar: (guardado: boolean) => Promise<void>
 }
 
 function Fases({ datos, progreso, editable, recargar }: PropsFases) {
   const { hechas, total, faseActual, partes } = avance(datos)
-  const enCurso = datos.fases.flatMap((f) => f.tareas).filter((t) => t.estado === 'en_curso')
+  const tareas = datos.fases.flatMap((f) => f.tareas)
+  const enCurso = tareas.filter((t) => t.estado === 'en_curso')
+  const idsHechas = new Set(tareas.filter((t) => t.estado === 'hecha').map((t) => t.id))
 
   return (
     <>
@@ -141,7 +143,8 @@ function Fases({ datos, progreso, editable, recargar }: PropsFases) {
             enCurso={progreso.pasos_en_curso.find((p) => p.tarea_id === tarea.id)}
             inicioRecorrido={datos.fecha_inicio}
             editable={editable}
-            cambiada={recargar}
+            hechas={idsHechas}
+            recargar={recargar}
           />
         )}
       </FasesRecorrido>

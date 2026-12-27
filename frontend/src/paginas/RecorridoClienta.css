@@ -64,6 +64,7 @@
   align-items: center;
   gap: 10px 16px;
   min-width: 0;
+  overflow-wrap: anywhere;
 }
 
 .paso-clienta > .lista-texto {

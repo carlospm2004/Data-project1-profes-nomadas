@@ -1,7 +1,7 @@
-import { useState } from 'react'
+import { useRef, useState } from 'react'
 import { cambiarTarea, type PasoEnCurso, type Tarea } from '../api/clientas.ts'
 import { type DependeDe } from '../api/fases.ts'
-import { mensajeError } from '../api/peticiones.ts'
+import { ErrorApi, mensajeError } from '../api/peticiones.ts'
 import { contarDias, fecha, siNoEsHoy } from '../formato.ts'
 import Confirmar from './Confirmar.tsx'
 import Etiqueta from './Etiqueta.tsx'
@@ -29,21 +29,36 @@ type Props = {
   enCurso?: PasoEnCurso // sus plazos, si es el paso actual
   inicioRecorrido: string | null
   editable: boolean
-  cambiada: () => Promise<void>
+  hechas: Set<number> // los pasos hechos del recorrido
+  recargar: (guardado: boolean) => Promise<void>
 }
 
 /** Un paso del recorrido en el panel: cómo está y lo que se puede hacer con él. */
-function PasoClienta({ tarea, enCurso, inicioRecorrido, editable, cambiada }: Props) {
+function PasoClienta({ tarea, enCurso, inicioRecorrido, editable, hechas, recargar }: Props) {
   const [accion, setAccion] = useState<Accion | null>(null)
   const [error, setError] = useState('')
-  const [posteriores, setPosteriores] = useState<string[]>([])
-  const cerrar = () => setAccion(null)
+  const [posteriores, setPosteriores] = useState<{ id: number; nombre: string }[]>([])
+  const cambiadaPorOtra = useRef(false)
+
+  function cerrar() {
+    setAccion(null)
+    // Se pide al cerrar y no antes: si la fase se pliega, se llevaría la ventana con el error
+    if (cambiadaPorOtra.current) void recargar(false)
+    cambiadaPorOtra.current = false
+  }
 
   async function cambiar(estado: 'hecha' | 'omitida' | 'pendiente', dia?: string) {
-    const { posteriores_afectadas } = await cambiarTarea(tarea.id, estado, dia)
-    setPosteriores(posteriores_afectadas.map((t) => t.nombre))
+    try {
+      const { posteriores_afectadas } = await cambiarTarea(tarea.id, estado, dia)
+      setPosteriores(posteriores_afectadas)
+    } catch (e) {
+      // Puede que otra persona lo haya cambiado
+      cambiadaPorOtra.current = e instanceof ErrorApi && e.estado === 409
+      throw e
+    }
+    // La ventana espera al recorrido nuevo, para no actuar sobre el de antes
+    await recargar(true)
     cerrar()
-    await cambiada()
   }
 
   /** Lo mismo desde una ventana sin fecha: si falla, se dice junto al paso. */
@@ -70,6 +85,7 @@ function PasoClienta({ tarea, enCurso, inicioRecorrido, editable, cambiada }: Pr
     </button>
   )
 
+  const siguenHechos = tarea.estado === 'hecha' ? [] : posteriores.filter((t) => hechas.has(t.id))
   const actual = tarea.estado === 'en_curso'
   const sinTerminar = actual || tarea.estado === 'pendiente'
   // Los de subir se completan al aceptar el documento
@@ -111,11 +127,11 @@ function PasoClienta({ tarea, enCurso, inicioRecorrido, editable, cambiada }: Pr
           {error}
         </p>
       )}
-      {posteriores.length > 0 && (
+      {siguenHechos.length > 0 && (
         <div role="status">
           <Aviso>
             Este paso es imprescindible, y hay pasos posteriores que siguen hechos:{' '}
-            {posteriores.map((nombre) => `«${nombre}»`).join(', ')}. Revisa si también hay que
+            {siguenHechos.map(({ nombre }) => `«${nombre}»`).join(', ')}. Revisa si también hay que
             deshacerlos.
           </Aviso>
         </div>

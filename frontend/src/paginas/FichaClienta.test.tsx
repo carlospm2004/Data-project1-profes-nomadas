@@ -1,4 +1,4 @@
-import { render, screen, within } from '@testing-library/react'
+import { fireEvent, render, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { MemoryRouter } from 'react-router'
 import { expect, test } from 'vitest'
@@ -119,6 +119,37 @@ test('al editar solo envía lo que cambia, y un opcional vacío como null', asyn
 
   expect((await screen.findByRole('status')).textContent).toBe('Cambios guardados.')
   expect(enviadas()[0].datos).toEqual({ telefono: null, nivel_ingles: 'B2' })
+})
+
+test('no pisa lo que ha cambiado otra persona del equipo', async () => {
+  const { enviadas } = abrir('/clientas/7', { telefono: '111' }, {
+    // Al pausarla llega la ficha al día, con el teléfono que ha puesto otra persona
+    'PATCH /api/clientas/7/estado': { datos: { ...FICHA, telefono: '999', estado: 'pausada' } },
+    'PATCH /api/clientas/7': { datos: { ...FICHA, telefono: '999', titulacion: 'Magisterio' } },
+  })
+  await escribir('Titulación (opcional)', 'Magisterio')
+  await pulsar('Poner en pausa')
+  await userEvent.click(enVentana().getByRole('button', { name: 'Poner en pausa' }))
+  await screen.findByRole('button', { name: 'Volver a activa' })
+  expect(screen.getByLabelText<HTMLInputElement>('Teléfono (opcional)').value).toBe('999')
+
+  await pulsar('Guardar cambios')
+  await screen.findByText('Cambios guardados.')
+  expect(enviadas()[1].datos).toEqual({ titulacion: 'Magisterio' })
+})
+
+test('conserva lo que se escribe mientras guarda', async () => {
+  abrir('/clientas/7', {}, {
+    'PATCH /api/clientas/7': { datos: { ...FICHA, titulacion: 'Magisterio' } },
+  })
+  await escribir('Titulación (opcional)', 'Magisterio')
+  fireEvent.click(boton('Guardar cambios'))
+  const telefono = screen.getByLabelText<HTMLInputElement>('Teléfono (opcional)')
+  fireEvent.change(telefono, { target: { value: '555' } })
+
+  await screen.findByRole('button', { name: 'Guardar cambios' })
+  expect(telefono.value).toBe('555')
+  expect(screen.queryByText('Cambios guardados.')).toBeNull() // el teléfono aún no lo está
 })
 
 test('una responsable que ya no está en el equipo se sigue viendo', async () => {

@@ -64,7 +64,8 @@ function leerCambios(valores: Valores, antes: Valores, fijos: readonly Campo[]) 
 
 /** Los datos personales de una clienta y los de su proceso. */
 function FormularioFicha({ ficha, catalogos, guardada }: Props) {
-  const [valores, setValores] = useState(() => leerValores(ficha))
+  // Solo lo que se ha tocado: el resto sale de la ficha, que puede llegar cambiada por otra persona
+  const [editados, setEditados] = useState<Partial<Valores>>({})
   const [error, setError] = useState('')
   const [guardando, setGuardando] = useState(false)
   const [guardado, setGuardado] = useState(false)
@@ -72,6 +73,7 @@ function FormularioFicha({ ficha, catalogos, guardada }: Props) {
   // Una colocada tampoco: si vuelve a activa, recupera su recorrido
   const fijos = ficha && (ficha.perfil || ficha.estado === 'colocada') ? DEL_PERFIL : []
   const guardados = leerValores(ficha)
+  const valores = { ...guardados, ...editados }
   const equipo = catalogos.equipo.map(({ id, nombre }) => ({ id, nombre }))
   if (ficha?.responsable_id && !equipo.some((p) => p.id === ficha.responsable_id)) {
     // Ya no está en el equipo, pero sigue siendo su responsable hasta que se cambie
@@ -83,7 +85,7 @@ function FormularioFicha({ ficha, catalogos, guardada }: Props) {
     disabled: fijos.includes(nombre),
     onChange: (e: { target: { value: string } }) => {
       setGuardado(false)
-      setValores({ ...valores, [nombre]: e.target.value })
+      setEditados((antes) => ({ ...antes, [nombre]: e.target.value }))
     },
   })
 
@@ -97,7 +99,12 @@ function FormularioFicha({ ficha, catalogos, guardada }: Props) {
     const cambios = leerCambios(valores, guardados, fijos)
     try {
       const nueva = ficha ? await editarFicha(ficha.id, cambios) : await crearClienta(cambios)
-      setValores(leerValores(nueva))
+      // Lo escrito mientras se guardaba sigue pendiente
+      setEditados((ahora) =>
+        Object.fromEntries(
+          CAMPOS.filter((c) => ahora[c] !== editados[c]).map((c) => [c, ahora[c]]),
+        ),
+      )
       setGuardado(true)
       guardada(nueva)
     } catch (e) {
@@ -201,11 +208,11 @@ function FormularioFicha({ ficha, catalogos, guardada }: Props) {
       <div className="campos-en-linea">
         <label>
           Fecha de alta
-          <input type="date" required max={hoy()} {...campo('fecha_alta')} />
+          <input type="date" required min={ANIO_MINIMO} max={hoy()} {...campo('fecha_alta')} />
         </label>
         <label>
           Salida prevista (opcional)
-          <input type="date" {...campo('fecha_prevista_salida')} />
+          <input type="date" min={ANIO_MINIMO} {...campo('fecha_prevista_salida')} />
         </label>
       </div>
 
@@ -215,7 +222,7 @@ function FormularioFicha({ ficha, catalogos, guardada }: Props) {
         </p>
       )}
 
-      {ficha && guardado && (
+      {ficha && guardado && Object.keys(editados).length === 0 && (
         <div role="status">
           <Aviso>Cambios guardados.</Aviso>
         </div>
@@ -233,6 +240,9 @@ function FormularioFicha({ ficha, catalogos, guardada }: Props) {
     </form>
   )
 }
+
+// Para que no se cuele un año a medio escribir, como 0026
+const ANIO_MINIMO = '2000-01-01'
 
 // La API no admite un nombre solo con espacios
 const CON_TEXTO = { pattern: '.*\\S.*', title: 'No puede estar vacío' }

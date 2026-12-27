@@ -463,6 +463,12 @@ button.etiqueta:hover {
   background: rgb(46 43 38 / 47%);
 }
 
+.cabecera-pagina h1,
+.tarjeta-viaje h2,
+.ventana h2 {
+  overflow-wrap: anywhere; /* un nombre muy largo no descuadra la pantalla */
+}
+
 .ventana > * + * {
   margin-top: 12px;
 }

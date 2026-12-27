@@ -28,6 +28,7 @@ CAMBIOS_PERMITIDOS = {
 class CambioTarea(BaseModel):
     estado: Literal["pendiente", "hecha", "omitida"]
     # El día real en que se completó o se omitió; si no llega, es hoy.
+    # Con «hecha» en una tarea que ya lo está, corrige su fecha de fin.
     fecha: date | None = None
 
 
@@ -125,6 +126,34 @@ def recolocar_recorrido(conexion: psycopg.Connection, asignacion_id: int) -> Non
             )
 
 
+def mover_siguientes(recorrido: list[dict], tarea_id: int, fin: date) -> list[dict]:
+    """Los inicios que cambian al corregir la fecha de fin de una tarea.
+
+    Solo se mueven las tareas que empezaron cuando acabó lo anterior; las que se
+    adelantaron conservan su inicio. Da un error si alguna acabaría antes de empezar.
+    """
+    corregido = [
+        {**t, "fecha_fin": fin} if t["id"] == tarea_id else t for t in recorrido
+    ]
+    movidas = []
+    for tarea in recorrido:
+        inicio = calcular_inicio(tarea, corregido)
+        anterior = calcular_inicio(tarea, recorrido)
+        if inicio != anterior and tarea["fecha_inicio"] == anterior:
+            movidas.append({**tarea, "fecha_inicio": inicio})
+    acaban_antes = [
+        t for t in movidas if t["fecha_fin"] and t["fecha_fin"] < t["fecha_inicio"]
+    ]
+    if acaban_antes:
+        primera = min(acaban_antes, key=lambda t: t["fecha_fin"])
+        raise HTTPException(
+            422,
+            f"La fecha no puede ser posterior al {primera['fecha_fin']:%d/%m/%Y}, "
+            f"cuando terminó «{primera['nombre']}».",
+        )
+    return movidas
+
+
 def inicio_al_adelantarse(tarea: dict, recorrido: list[dict]) -> date:
     """Inicio de una tarea que se completa antes de que le toque.
 
@@ -178,7 +207,7 @@ def cambiar_tarea(
         )
         tarea = conexion.execute(
             """
-            SELECT t.estado, t.fecha_inicio, t.asignacion_id,
+            SELECT t.estado, t.fecha_inicio, t.fecha_registro, t.asignacion_id,
                    p.fase_id, p.orden, pf.orden AS orden_fase,
                    a.fecha_inicio AS inicio_recorrido,
                    a.fecha_fin AS recorrido_cerrado,
@@ -200,16 +229,17 @@ def cambiar_tarea(
             )
 
         actual, nuevo = tarea["estado"], datos.estado
-        if nuevo == actual:
+        corregir = actual == nuevo == "hecha" and datos.fecha is not None
+        if nuevo == actual and not corregir:
             raise HTTPException(409, f"La tarea ya está {actual}.")
-        if nuevo not in CAMBIOS_PERMITIDOS[actual]:
+        if not corregir and nuevo not in CAMBIOS_PERMITIDOS[actual]:
             raise HTTPException(
                 409,
                 f"No se puede pasar de «{actual}» a «{nuevo}».".replace("_", " "),
             )
 
         recorrido = leer_recorrido(conexion, tarea["asignacion_id"])
-        if nuevo == "hecha":
+        if nuevo == "hecha" and not corregir:
             bloqueante = buscar_bloqueante(recorrido, tarea_id)
             if bloqueante:
                 raise HTTPException(
@@ -223,7 +253,8 @@ def cambiar_tarea(
         inicio, fin, registro = tarea["fecha_inicio"], None, None
         if nuevo == "hecha":
             inicio = inicio or inicio_al_adelantarse(tarea, recorrido)
-            fin, registro = fecha, tarea["ahora"]
+            fin = fecha
+            registro = tarea["fecha_registro"] if corregir else tarea["ahora"]
         elif nuevo == "omitida" and actual == "en_curso":
             # Se guarda el día en que se omite: es cuando empieza lo siguiente.
             fin = fecha
@@ -234,7 +265,9 @@ def cambiar_tarea(
             raise HTTPException(422, "La fecha no puede ser futura.")
         if fin and inicio and fin < inicio:
             raise HTTPException(
-                422, f"La fecha no puede ser anterior al {inicio:%d/%m/%Y}."
+                422,
+                f"La fecha no puede ser anterior al {inicio:%d/%m/%Y}, "
+                "cuando empezó el paso.",
             )
         if nuevo == "pendiente" and inicio:
             # Al deshacer vuelve a estar en curso; si no le toca, recolocar_recorrido
@@ -243,6 +276,12 @@ def cambiar_tarea(
             if tarea["orden_fase"] is not None:
                 inicio = max(inicio, calcular_inicio(tarea, recorrido))
 
+        movidas = mover_siguientes(recorrido, tarea_id, fin) if corregir else []
+        for movida in movidas:
+            conexion.execute(
+                "UPDATE tarea_cliente SET fecha_inicio = %s WHERE id = %s",
+                (movida["fecha_inicio"], movida["id"]),
+            )
         conexion.execute(
             """
             UPDATE tarea_cliente
@@ -260,6 +299,6 @@ def cambiar_tarea(
         ).fetchone()
         # Deshacer un bloqueante no toca las posteriores ya hechas: solo avisa de ellas.
         afectadas = []
-        if actual in ("hecha", "omitida"):
+        if nuevo != "hecha" and actual in ("hecha", "omitida"):
             afectadas = buscar_afectadas(recorrido, tarea_id)
         return TareaActualizada(**actualizada, posteriores_afectadas=afectadas)

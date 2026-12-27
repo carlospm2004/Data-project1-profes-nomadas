@@ -51,6 +51,11 @@ function Detalle({ id }: { id: number }) {
             </p>
           )}
         </div>
+        {datos && (
+          <Link className="boton-secundario" to={`/clientas/${id}`}>
+            <Icono nombre="perfiles" /> Ver ficha
+          </Link>
+        )}
       </header>
       {error && <MensajeError>{error}</MensajeError>}
       {!datos && !error && <Cargando>Cargando recorrido…</Cargando>}

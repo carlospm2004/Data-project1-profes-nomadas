@@ -12,7 +12,7 @@
   justify-content: space-between;
   gap: 8px;
   min-height: 144px;
-  padding: 0 26px;
+  padding: 10px 26px;
   background: var(--pn-azul);
 }
 

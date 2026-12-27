@@ -15,7 +15,8 @@
 }
 
 .formulario input:not([type]),
-.formulario input:is([type='text'], [type='url'], [type='number']),
+.formulario input:is([type='text'], [type='url'], [type='number'], [type='email'], [type='tel'], [type='date']),
+.formulario textarea,
 .formulario select,
 .campo select {
   width: 100%;
@@ -37,7 +38,18 @@
   appearance: none;
 }
 
-.formulario :is(input, select):focus {
+.formulario textarea {
+  padding-block: 10px;
+  resize: vertical;
+}
+
+/* No se puede cambiar: lleva un candado en vez de la flecha */
+.formulario select.bloqueado {
+  background: var(--pn-crema) url('../recursos/candado.svg') no-repeat right 13px center;
+  opacity: 1;
+}
+
+.formulario :is(input, select, textarea):focus {
   border-color: var(--pn-rojo-oscuro);
 }
 

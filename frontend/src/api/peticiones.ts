@@ -15,6 +15,13 @@ export async function pedir<T>(url: string, opciones?: RequestInit): Promise<T> 
   return (respuesta.status === 204 ? undefined : await respuesta.json()) as T
 }
 
+/** Opciones para enviar datos en JSON. */
+export const json = (metodo: string, datos: unknown): RequestInit => ({
+  method: metodo,
+  headers: { 'Content-Type': 'application/json' },
+  body: JSON.stringify(datos),
+})
+
 /** Falla si el fichero no está disponible. Dice si se descarga en vez de verse. No lo baja. */
 export async function comprobarFichero(url: string): Promise<{ seDescarga: boolean }> {
   const { headers } = await solicitar(url, { method: 'HEAD' })

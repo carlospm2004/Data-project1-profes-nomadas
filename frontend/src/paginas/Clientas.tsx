@@ -39,8 +39,11 @@ function Clientas() {
       <header className="cabecera-pagina">
         <div>
           <h1>Clientas</h1>
-          <p>Consulta el estado, el destino y el perfil de cada clienta, y abre su recorrido.</p>
+          <p>Consulta el estado, el destino y el perfil de cada clienta, y abre su ficha o su recorrido.</p>
         </div>
+        <Link className="boton" to="/clientas/nueva">
+          <Icono nombre="mas" /> Nueva clienta
+        </Link>
       </header>
 
       {error && (
@@ -82,7 +85,7 @@ function Clientas() {
                   <EtiquetaEstado estado={c.estado} />
                 </td>
                 <td>
-                  {c.perfil ?? (
+                  {c.perfil ?? (c.estado === 'colocada' || c.estado === 'baja' ? '—' : (
                     <button
                       className="boton-secundario boton-pequeno"
                       type="button"
@@ -93,10 +96,13 @@ function Clientas() {
                     >
                       Asignar perfil
                     </button>
-                  )}
+                  ))}
                 </td>
                 <td>
                   <div className="acciones">
+                    <Link className="enlace" to={`/clientas/${c.id}`}>
+                      Ver ficha
+                    </Link>
                     <Link className="enlace" to={`/clientas/${c.id}/recorrido`}>
                       Ver recorrido <Icono nombre="ir" />
                     </Link>

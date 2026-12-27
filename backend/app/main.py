@@ -4,12 +4,22 @@ import psycopg
 from fastapi import Depends, FastAPI
 from pydantic import BaseModel
 
-from app import clientas, contenidos, fases, paises, perfiles, progreso, tareas
+from app import (
+    clientas,
+    contenidos,
+    fases,
+    fichas,
+    paises,
+    perfiles,
+    progreso,
+    tareas,
+)
 from app.db import obtener_conexion
 
 app = FastAPI(title="API Profes Nómadas")
 app.include_router(clientas.router)
 app.include_router(contenidos.router)
+app.include_router(fichas.router)
 app.include_router(paises.router)
 app.include_router(fases.router)
 app.include_router(perfiles.router)

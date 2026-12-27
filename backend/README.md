@@ -26,6 +26,10 @@ Si el contenedor `api` de Docker está encendido, ocupa el puerto 8000: apágalo
 | Ruta | Qué devuelve |
 |---|---|
 | `GET /api/health` | `{"status": "ok"}` si la API está encendida |
+| `POST /api/clientas` | Alta de una clienta con su contacto. Obligatorios: `nombre`, `apellidos`, `email`, `programa_id`, `pais_origen_id` y `pais_destino_id`. Empieza activa, desde `fecha_alta` (sin ella, hoy). `409` si el email ya lo tiene otra; `422` si un dato no es válido o la responsable no es del equipo |
+| `GET /api/clientas/{cliente_id}` | Su ficha: contacto, datos del proceso, estado y desde cuándo, responsable y perfil activo. De baja, los datos personales valen `null` |
+| `PATCH /api/clientas/{cliente_id}` | Cambiar solo lo que se envía; con `null` se vacía un dato opcional. `409` si el email ya lo tiene otra, si está de baja o si cambia el programa, el origen o el destino con un perfil asignado |
+| `GET /api/equipo` | Las personas del equipo que pueden ser responsables: `id` y `nombre` |
 | `GET /api/clientas/{cliente_id}/perfiles` | Perfiles compatibles activos con su número de pasos. Solo incluye perfiles con pasos. |
 | `POST /api/clientas/{cliente_id}/asignaciones` | Recibe `{"perfil_id": 3}` y devuelve `asignacion_id` y `tareas_generadas` (201). El primer paso queda en curso. Requiere un perfil activo con pasos del mismo programa, origen y destino. Si ya hay una asignación activa devuelve 409. |
 | `GET /api/clientas/{cliente_id}/recorrido` | Programa, origen y destino de la clienta, y sus tareas por fase: las de la asignación activa o la última cerrada. Cada tarea lleva su estado, sus fechas, el tipo de paso, de quién depende, si es bloqueante, su `material`, sus `preguntas` activas y `bloqueada_por`: el paso que hay que completar antes, o nulo. Cada fase lleva su `orden` (las paralelas lo comparten; nulo si el perfil ya no la lleva). Sin asignaciones devuelve perfil nulo y fases vacías. |
@@ -117,6 +121,7 @@ app/
 ├── main.py             La aplicación y sus endpoints sencillos
 ├── contenidos.py       API de contenidos (un router aparte)
 ├── clientas.py         Listado de clientas y perfil activo
+├── fichas.py           Alta, consulta y edición de una clienta, y lista del equipo
 ├── tareas.py           Completar, omitir, deshacer y corregir tareas; pone en curso lo siguiente
 ├── progreso.py         Avance, retrasos, ritmo y avisos de cada clienta
 ├── paises.py           Resumen de cada país para la pantalla de Países

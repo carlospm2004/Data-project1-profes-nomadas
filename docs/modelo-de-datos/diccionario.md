@@ -185,14 +185,17 @@ Tarea concreta dentro de una fase.
 | `depende_de` | text | no |  |  | De quién depende avanzar: la profe, el equipo o alguien externo. |
 | `bloqueante` | boolean | no | `false` |  | Si es true, no se puede avanzar hasta completarlo. |
 | `dias_esperados` | smallint | sí |  |  | Días que el admin espera que dure el paso; si se superan, va con retraso. Vacío: no se avisa. |
+| `version_de` | integer | sí |  | FK → `paso` | En una copia, el paso original del que es copia; vacío en los originales. |
+| `retirado_en` | timestamp with time zone | sí |  |  | Cuándo salió de la plantilla; vacío si está en ella. Lo conservan las clientas que lo tenían. |
 
 **Reglas:**
 
+- `(version_de IS NULL) OR (retirado_en IS NOT NULL)`
 - `depende_de ∈ {'profe', 'equipo', 'externo'}`
 - `dias_esperados > 0`
 - `orden > 0`
 - `tipo ∈ {'ver', 'subir', 'marcar'}`
-- `UNIQUE (fase_id, orden)`
+- Índice único: `(fase_id, orden) WHERE (version_de IS NULL)`
 
 ### faq
 

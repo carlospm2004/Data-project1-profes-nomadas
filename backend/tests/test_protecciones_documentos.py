@@ -191,8 +191,15 @@ def test_no_cambiar_tipo_documental_de_un_paso_asignado(entrega, actual, nuevo):
 
 
 def test_se_pueden_editar_otros_campos_de_un_paso_documental(entrega):
+    # Todas las que tienen el paso reciben el cambio (#39).
+    clientas = entrega.api.get(f"/api/pasos/{entrega.paso_id}/clientas").json()
     respuesta = entrega.api.patch(
-        f"/api/pasos/{entrega.paso_id}", json={"tipo": "subir", "dias_esperados": 12}
+        f"/api/pasos/{entrega.paso_id}",
+        json={
+            "tipo": "subir",
+            "dias_esperados": 12,
+            "clientas": [c["id"] for c in clientas],
+        },
     )
     assert respuesta.status_code == 200
     assert respuesta.json()["dias_esperados"] == 12
@@ -205,7 +212,12 @@ def test_paso_sin_tareas_admite_cambiar_a_subir(entrega):
         ).fetchone()[0]
     nuevo = entrega.api.post(
         f"/api/fases/{fase}/pasos",
-        json={"nombre": "[test] Libre", "tipo": "marcar", "depende_de": "profe"},
+        json={
+            "nombre": "[test] Libre",
+            "tipo": "marcar",
+            "depende_de": "profe",
+            "clientas": [],  # no llega a nadie, así que no tiene tareas (#39)
+        },
     )
     assert nuevo.status_code == 201
     respuesta = entrega.api.patch(

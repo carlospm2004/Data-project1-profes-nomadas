@@ -58,9 +58,12 @@ Si el contenedor `api` de Docker está encendido, ocupa el puerto 8000: apágalo
 | `GET /api/fases/{id}` | Una fase con sus pasos en orden y los perfiles que la usan |
 | `POST /api/fases` · `PATCH /api/fases/{id}` | Alta y edición de una fase (nombre, descripción y país; sin país es común) |
 | `DELETE /api/fases/{id}` | Borrarla con sus pasos; `409` si la usa algún perfil o sus pasos los tienen clientas |
-| `POST /api/fases/{id}/pasos` | Paso nuevo, al final de la fase |
-| `PATCH /api/pasos/{id}` · `DELETE /api/pasos/{id}` | Editar o borrar un paso; `409` al borrar si lo tienen clientas |
-| `PUT /api/fases/{id}/orden` | Reordenar los pasos (todos sus ids en el orden nuevo) |
+| `POST /api/fases/{id}/pasos` | Paso nuevo, al final de la fase. Llega a las clientas de `clientas` |
+| `PATCH /api/pasos/{id}` | Editar un paso. Lo ven las clientas de `clientas`; las demás siguen con el de antes |
+| `DELETE /api/pasos/{id}` | Quitar un paso a las clientas de `clientas` que lo tienen pendiente y sin documentos entregados. Devuelve `retirado` y quiénes lo conservan |
+| `GET /api/pasos/{id}/clientas` | Quién tiene el paso pendiente o en curso en un recorrido abierto: a quién preguntar al editarlo o quitarlo |
+| `GET /api/fases/{id}/clientas` | Quién tiene un recorrido abierto con la fase: a quién preguntar al añadir un paso |
+| `PUT /api/fases/{id}/orden` | Reordenar los pasos de la plantilla (todos sus ids en el orden nuevo) |
 | `GET /api/hitos` | Los hitos, para elegirlos en los pasos |
 | `GET /api/perfiles` | Los perfiles, con sus fases y clientas activas; primero los activos |
 | `GET /api/perfiles/{id}` | Un perfil con sus fases en orden |
@@ -75,7 +78,22 @@ La documentación completa se genera sola en http://localhost:8000/docs.
 
 - Una **fase** se puede usar en varios perfiles: cambiarla la cambia en todos.
 - En un **perfil**, dos fases con el mismo número de orden van a la vez. Solo admite fases comunes o de su país de destino.
-- Lo que ya usan las clientas no se borra (`409`): un paso con tareas, una fase que lleva algún perfil o un perfil que ha tenido alguna clienta. Un perfil se desactiva para que no se asigne más.
+- Lo que ya usan las clientas no se borra (`409`): una fase que lleva algún perfil o con pasos en recorridos, o un perfil que ha tenido alguna clienta. Un perfil se desactiva para que no se asigne más.
+- Si se quita de un perfil la fase en la que está una clienta, pasa a tener en curso el paso que le toque.
+
+## Cambiar un paso que ya tienen clientas
+
+El admin elige qué clientas reciben el cambio en `clientas` (una lista de ids). Si alguna lo tiene pendiente o en curso en un recorrido abierto, es obligatoria, aunque esté vacía (`422` si falta). Discusión #71.
+
+| Acción | Las elegidas | Las demás |
+|---|---|---|
+| Editar | Ven el cambio | Su tarea pasa a una copia del paso de antes |
+| Añadir | Se les crea la tarea; si ya habían terminado lo anterior, empieza hoy | No se les crea |
+| Quitar | Se les quita si la tenían pendiente; si está en curso o ya entregaron un documento, la conservan | Lo conservan |
+
+- Las tareas hechas u omitidas y las de recorridos cerrados no cambian nunca: pasan a la copia.
+- Las copias (`paso.version_de` apunta al original) y los pasos quitados que aún tiene alguien (`paso.retirado_en`) no están en la plantilla: las asignaciones nuevas cogen siempre la última versión.
+- Un paso quitado que ya no tiene nadie se borra, y los de detrás suben un puesto. Si alguien lo conserva, se retira sin renumerar, para que nadie tenga dos pasos con el mismo número. Al reordenar, las copias siguen a su original.
 
 ## Estados de una clienta
 

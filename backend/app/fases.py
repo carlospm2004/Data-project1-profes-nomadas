@@ -4,8 +4,10 @@ Una fase es un bloque de pasos en orden y se puede usar en varios perfiles,
 así que cambiarla la cambia en todos. Las tablas son fase, paso, hito,
 perfil_fase y tarea_cliente (ver docs/modelo-de-datos/diccionario.md).
 
-Lo que ya usan las clientas no se borra: un paso con tareas de clientas,
-o una fase que lleva algún perfil, devuelven 409.
+Al editar, añadir o quitar un paso que ya tienen clientas, el admin elige
+cuáles reciben el cambio; las demás siguen con lo que tenían (ver versiones.py).
+Solo salen los pasos de la plantilla: las copias y los retirados, no.
+Una fase que lleva algún perfil, o con pasos en recorridos, devuelve 409.
 """
 
 from typing import Annotated, Literal
@@ -15,6 +17,23 @@ from fastapi import APIRouter, Depends, HTTPException, Response, status
 from pydantic import BaseModel, Field
 
 from app.db import obtener_conexion
+from app.versiones import (
+    ClientaAfectada,
+    Destinatarias,
+    PasoQuitado,
+    asignaciones_con_el_paso,
+    borrar_copias_sin_tareas,
+    clientas_con_el_paso,
+    clientas_de_la_fase,
+    dar_paso_nuevo,
+    elegidas,
+    asignaciones_de_la_fase,
+    con_error_de_referencia,
+    guardar_version_anterior,
+    numerar,
+    orden_completo,
+    recolocar_asignaciones,
+)
 
 router = APIRouter(tags=["fases"])
 
@@ -23,13 +42,10 @@ TipoPaso = Literal["ver", "subir", "marcar"]
 DependeDe = Literal["profe", "equipo", "externo"]
 Dias = Annotated[int, Field(gt=0, le=3650)]
 
-# Para reordenar sin chocar con la restricción UNIQUE (fase_id, orden): primero
-# se apartan todos los pasos de la fase sumando esto y después se colocan.
-APARTAR = 10000
-
 COLUMNAS_FASE = """
     fase.id, fase.nombre, fase.descripcion, fase.pais_id, pais.nombre AS pais,
-    (SELECT count(*) FROM paso WHERE paso.fase_id = fase.id) AS total_pasos,
+    (SELECT count(*) FROM paso
+     WHERE paso.fase_id = fase.id AND paso.retirado_en IS NULL) AS total_pasos,
     (SELECT count(*) FROM perfil_fase pf WHERE pf.fase_id = fase.id) AS total_perfiles
 """
 
@@ -38,7 +54,8 @@ COLUMNAS_PASO = """
     paso.bloqueante, paso.dias_esperados,
     paso.contenido_id, contenido.titulo AS contenido,
     paso.hito_id, hito.nombre AS hito,
-    (SELECT count(*) FROM tarea_cliente t WHERE t.paso_id = paso.id) AS tareas
+    (SELECT count(*) FROM tarea_cliente t JOIN paso v ON v.id = t.paso_id
+     WHERE v.id = paso.id OR v.version_de = paso.id) AS tareas
 """
 
 
@@ -65,7 +82,7 @@ class Paso(BaseModel):
     contenido: str | None  # su título
     hito_id: int | None
     hito: str | None
-    tareas: int  # cuántas clientas lo tienen en su recorrido
+    tareas: int  # cuántas clientas lo tienen en su recorrido, con esta versión u otra
 
 
 class PerfilQueLaUsa(BaseModel):
@@ -97,7 +114,7 @@ class FaseCambios(BaseModel):
     pais_id: int | None = None
 
 
-class PasoNuevo(BaseModel):
+class PasoNuevo(Destinatarias):
     nombre: str
     tipo: TipoPaso
     depende_de: DependeDe
@@ -107,7 +124,7 @@ class PasoNuevo(BaseModel):
     hito_id: int | None = None
 
 
-class PasoCambios(BaseModel):
+class PasoCambios(Destinatarias):
     nombre: str | None = None
     tipo: TipoPaso | None = None
     depende_de: DependeDe | None = None
@@ -118,7 +135,11 @@ class PasoCambios(BaseModel):
 
 
 class OrdenPasos(BaseModel):
-    pasos: list[int]  # los ids de todos los pasos de la fase, en el orden nuevo
+    pasos: list[int]  # los ids de todos los pasos de la plantilla, en el orden nuevo
+
+
+# Los campos de un paso que se pueden cambiar (sin «clientas», que no es del paso).
+COLUMNAS_EDITABLES = [c for c in PasoCambios.model_fields if c != "clientas"]
 
 
 def error(codigo: int, mensaje: str) -> HTTPException:
@@ -206,22 +227,24 @@ def buscar_paso(conexion: psycopg.Connection, paso_id: int) -> dict:
     return paso
 
 
-def numerar(conexion: psycopg.Connection, fase_id: int, ids: list[int]) -> None:
-    """Deja los pasos de la fase con orden 1, 2, 3… en el orden de ids."""
-    conexion.execute(
-        "UPDATE paso SET orden = orden + %s WHERE fase_id = %s", (APARTAR, fase_id)
-    )
-    conexion.execute(
-        """UPDATE paso SET orden = nuevo.orden
-           FROM unnest(%s::int[]) WITH ORDINALITY AS nuevo(id, orden)
-           WHERE paso.id = nuevo.id""",
-        (ids,),
-    )
+def buscar_paso_de_plantilla(conexion: psycopg.Connection, paso_id: int) -> dict:
+    paso = buscar_paso(conexion, paso_id)
+    retirado = conexion.execute(
+        "SELECT retirado_en IS NOT NULL AS si FROM paso WHERE id = %s", (paso_id,)
+    ).fetchone()["si"]
+    if retirado:
+        raise error(
+            status.HTTP_409_CONFLICT,
+            "Este paso ya no está en la plantilla: solo lo conservan algunas clientas.",
+        )
+    return paso
 
 
 def ids_de_pasos(conexion: psycopg.Connection, fase_id: int) -> list[int]:
+    """Los pasos de la plantilla de la fase, en orden."""
     filas = conexion.execute(
-        "SELECT id FROM paso WHERE fase_id = %s ORDER BY orden", (fase_id,)
+        "SELECT id FROM paso WHERE fase_id = %s AND retirado_en IS NULL ORDER BY orden",
+        (fase_id,),
     ).fetchall()
     return [fila["id"] for fila in filas]
 
@@ -257,7 +280,8 @@ def ver_fase(fase_id: int, conexion: Conexion) -> Fase:
         f"""SELECT {COLUMNAS_PASO} FROM paso
             LEFT JOIN contenido ON contenido.id = paso.contenido_id
             LEFT JOIN hito ON hito.id = paso.hito_id
-            WHERE paso.fase_id = %s ORDER BY paso.orden""",
+            WHERE paso.fase_id = %s AND paso.retirado_en IS NULL
+            ORDER BY paso.orden""",
         (fase_id,),
     ).fetchall()
     perfiles = conexion.execute(
@@ -329,6 +353,10 @@ def borrar_fase(fase_id: int, conexion: Conexion) -> Response:
             status.HTTP_409_CONFLICT,
             "No se puede borrar: algunos de sus pasos están en el recorrido de clientas.",
         )
+    # Primero las copias, que apuntan a su original.
+    conexion.execute(
+        "DELETE FROM paso WHERE fase_id = %s AND version_de IS NOT NULL", (fase_id,)
+    )
     conexion.execute("DELETE FROM paso WHERE fase_id = %s", (fase_id,))
     conexion.execute("DELETE FROM fase WHERE id = %s", (fase_id,))
     conexion.commit()
@@ -338,96 +366,155 @@ def borrar_fase(fase_id: int, conexion: Conexion) -> Response:
 # --- Pasos ---
 
 
+@router.get("/api/fases/{fase_id}/clientas")
+def clientas_para_un_paso_nuevo(
+    fase_id: int, conexion: Conexion
+) -> list[ClientaAfectada]:
+    """A quién le puede llegar un paso nuevo de la fase: recorridos abiertos que la llevan."""
+    buscar_fase(conexion, fase_id)
+    return clientas_de_la_fase(conexion, fase_id)
+
+
+@router.get("/api/pasos/{paso_id}/clientas")
+def clientas_con_un_paso(paso_id: int, conexion: Conexion) -> list[ClientaAfectada]:
+    """A quién le afecta cambiar o quitar el paso: lo tienen pendiente o en curso."""
+    buscar_paso_de_plantilla(conexion, paso_id)
+    return clientas_con_el_paso(conexion, paso_id)
+
+
 @router.post("/api/fases/{fase_id}/pasos", status_code=status.HTTP_201_CREATED)
 def crear_paso(fase_id: int, datos: PasoNuevo, conexion: Conexion) -> Paso:
-    """El paso nuevo va al final de la fase."""
-    buscar_fase(conexion, fase_id)
-    valores = {
-        **datos.model_dump(),
-        "nombre": validar_nombre(datos.nombre),
-        "fase_id": fase_id,
-    }
-    try:
-        fila = conexion.execute(
+    """El paso nuevo va al final de la fase y llega a las clientas elegidas."""
+    with conexion.transaction():
+        buscar_fase(conexion, fase_id)
+        candidatas = clientas_de_la_fase(conexion, fase_id)
+        reciben = elegidas(candidatas, datos)
+        valores = {
+            **datos.model_dump(exclude={"clientas"}),
+            "nombre": validar_nombre(datos.nombre),
+            "fase_id": fase_id,
+        }
+        # El número sigue al de todos los originales, también los retirados.
+        fila = con_error_de_referencia(
+            conexion,
             """INSERT INTO paso (fase_id, orden, nombre, tipo, depende_de, bloqueante,
                                  dias_esperados, contenido_id, hito_id)
                SELECT %(fase_id)s, coalesce(max(orden), 0) + 1, %(nombre)s, %(tipo)s,
                       %(depende_de)s, %(bloqueante)s, %(dias_esperados)s,
                       %(contenido_id)s, %(hito_id)s
-               FROM paso WHERE fase_id = %(fase_id)s
+               FROM paso WHERE fase_id = %(fase_id)s AND version_de IS NULL
                RETURNING id""",
             valores,
         ).fetchone()
-    except psycopg.errors.ForeignKeyViolation:
-        conexion.rollback()
-        raise error(
-            status.HTTP_422_UNPROCESSABLE_CONTENT,
-            "El contenido o el hito elegido no existe.",
-        ) from None
-    conexion.commit()
+        dar_paso_nuevo(conexion, fila["id"], candidatas, reciben)
     return buscar_paso(conexion, fila["id"])
 
 
 @router.patch("/api/pasos/{paso_id}")
 def editar_paso(paso_id: int, datos: PasoCambios, conexion: Conexion) -> Paso:
-    try:
-        with conexion.transaction():
-            # FOR UPDATE también se coordina con las nuevas tareas que referencian
-            # el paso: la comprobación no puede adelantarse a su inserción.
-            conexion.execute("SELECT id FROM paso WHERE id = %s FOR UPDATE", (paso_id,))
-            actual = buscar_paso(conexion, paso_id)
-            valores = cambios(datos, list(PasoCambios.model_fields))
-            tipo = valores.get("tipo", actual["tipo"])
-            if (
-                tipo != actual["tipo"]
-                and "subir" in (actual["tipo"], tipo)
-                and actual["tareas"]
-            ):
-                raise error(
-                    status.HTTP_409_CONFLICT,
-                    "No se puede cambiar desde o hacia subir un paso con tareas asignadas.",
-                )
-            if valores:
-                # Las columnas proceden del modelo, nunca de nombres de la petición.
-                asignaciones = ", ".join(
-                    f"{columna} = %({columna})s" for columna in valores
-                )
-                conexion.execute(
-                    f"UPDATE paso SET {asignaciones} WHERE id = %(id)s",
-                    valores | {"id": paso_id},
-                )
-            return buscar_paso(conexion, paso_id)
-    except psycopg.errors.ForeignKeyViolation:
-        raise error(
-            status.HTTP_422_UNPROCESSABLE_CONTENT,
-            "El país, el contenido o el hito elegido no existe.",
-        ) from None
+    """Las clientas elegidas ven el cambio; las demás siguen con el paso de antes."""
+    with conexion.transaction():
+        buscar_paso_de_plantilla(conexion, paso_id)
+        # FOR UPDATE también se coordina con las nuevas tareas que referencian
+        # el paso: la comprobación no puede adelantarse a su inserción.
+        conexion.execute("SELECT id FROM paso WHERE id = %s FOR UPDATE", (paso_id,))
+        actual = buscar_paso(conexion, paso_id)
+        valores = cambios(datos, COLUMNAS_EDITABLES)
+        if not valores:
+            return actual
+        tipo = valores.get("tipo", actual["tipo"])
+        if (
+            tipo != actual["tipo"]
+            and "subir" in (actual["tipo"], tipo)
+            and actual["tareas"]
+        ):
+            raise error(
+                status.HTTP_409_CONFLICT,
+                "No se puede cambiar desde o hacia subir un paso con tareas asignadas.",
+            )
+        reciben = elegidas(clientas_con_el_paso(conexion, paso_id), datos)
+        guardar_version_anterior(conexion, paso_id, reciben)
+        # Los nombres de columna salen del modelo, nunca de la petición.
+        asignaciones = ", ".join(f"{columna} = %({columna})s" for columna in valores)
+        con_error_de_referencia(
+            conexion,
+            f"UPDATE paso SET {asignaciones} WHERE id = %(id)s",
+            {**valores, "id": paso_id},
+        )
+        # Si cambia si es imprescindible, cambia qué toca en esos recorridos.
+        recolocar_asignaciones(conexion, asignaciones_con_el_paso(conexion, paso_id))
+    return buscar_paso(conexion, paso_id)
 
 
 @router.put("/api/fases/{fase_id}/orden")
 def ordenar_pasos(fase_id: int, datos: OrdenPasos, conexion: Conexion) -> Fase:
-    buscar_fase(conexion, fase_id)
-    actuales = ids_de_pasos(conexion, fase_id)
-    if sorted(datos.pasos) != sorted(actuales):
-        raise error(
-            status.HTTP_422_UNPROCESSABLE_CONTENT,
-            "El orden tiene que llevar todos los pasos de la fase, una vez cada uno.",
-        )
-    numerar(conexion, fase_id, datos.pasos)
-    conexion.commit()
+    with conexion.transaction():
+        buscar_fase(conexion, fase_id)
+        actuales = ids_de_pasos(conexion, fase_id)
+        if sorted(datos.pasos) != sorted(actuales):
+            raise error(
+                status.HTTP_422_UNPROCESSABLE_CONTENT,
+                "El orden tiene que llevar todos los pasos de la fase, una vez cada uno.",
+            )
+        numerar(conexion, fase_id, orden_completo(conexion, fase_id, datos.pasos))
+        recolocar_asignaciones(conexion, asignaciones_de_la_fase(conexion, fase_id))
     return ver_fase(fase_id, conexion)
 
 
-@router.delete("/api/pasos/{paso_id}", status_code=status.HTTP_204_NO_CONTENT)
-def borrar_paso(paso_id: int, conexion: Conexion) -> Response:
-    """Los pasos que iban detrás suben un puesto."""
-    paso = buscar_paso(conexion, paso_id)
-    if paso["tareas"]:
-        raise error(
-            status.HTTP_409_CONFLICT,
-            f"No se puede borrar: {paso['tareas']} clienta(s) lo tienen en su recorrido.",
+@router.delete("/api/pasos/{paso_id}")
+def quitar_paso(
+    paso_id: int, conexion: Conexion, datos: Destinatarias | None = None
+) -> PasoQuitado:
+    """Se les quita a las elegidas si lo tenían pendiente y sin documentos; el resto
+    lo conserva.
+
+    Si nadie lo tiene, se borra y los de detrás suben un puesto. Si alguien lo
+    conserva, se retira de la plantilla y no se renumera nada: quien lo tiene seguiría
+    con dos pasos con el mismo número.
+    """
+    with conexion.transaction():
+        paso = buscar_paso_de_plantilla(conexion, paso_id)
+        afectadas = clientas_con_el_paso(conexion, paso_id)
+        reciben = elegidas(afectadas, datos)
+        # Una tarea con algún documento (entregado por adelantado) se conserva, como
+        # las que están en curso: si se borrara, el documento se quedaría sin paso.
+        con_documento = {
+            d["tarea_cliente_id"]
+            for d in conexion.execute(
+                "SELECT DISTINCT tarea_cliente_id FROM documento"
+                " WHERE tarea_cliente_id = ANY(%s::int[])",
+                ([a["tarea_id"] for a in afectadas],),
+            ).fetchall()
+        }
+        quitadas = [
+            a
+            for a in afectadas
+            if a["id"] in reciben
+            and a["estado_tarea"] == "pendiente"
+            and a["tarea_id"] not in con_documento
+        ]
+        conexion.execute(
+            "DELETE FROM tarea_cliente WHERE id = ANY(%s::int[])",
+            ([a["tarea_id"] for a in quitadas],),
         )
-    conexion.execute("DELETE FROM paso WHERE id = %s", (paso_id,))
-    numerar(conexion, paso["fase_id"], ids_de_pasos(conexion, paso["fase_id"]))
-    conexion.commit()
-    return Response(status_code=status.HTTP_204_NO_CONTENT)
+        quedan = conexion.execute(
+            """SELECT count(*) AS n FROM tarea_cliente t JOIN paso p ON p.id = t.paso_id
+               WHERE p.id = %(paso)s OR p.version_de = %(paso)s""",
+            {"paso": paso_id},
+        ).fetchone()["n"]
+        if quedan:
+            conexion.execute(
+                "UPDATE paso SET retirado_en = now() WHERE id = %s", (paso_id,)
+            )
+        else:
+            borrar_copias_sin_tareas(conexion, paso_id)
+            conexion.execute("DELETE FROM paso WHERE id = %s", (paso_id,))
+            originales = conexion.execute(
+                "SELECT id FROM paso WHERE fase_id = %s AND version_de IS NULL"
+                " ORDER BY orden",
+                (paso["fase_id"],),
+            ).fetchall()
+            numerar(conexion, paso["fase_id"], [f["id"] for f in originales])
+        recolocar_asignaciones(conexion, {a["asignacion_id"] for a in quitadas})
+    conservan = [a["nombre"] for a in afectadas if a not in quitadas]
+    return PasoQuitado(retirado=bool(quedan), conservan=conservan)

@@ -208,7 +208,9 @@ def test_borrar_un_paso_sube_los_de_detras(cliente):
     a, b, c = crear_pasos(
         cliente, fase["id"], [PREFIJO + "A", PREFIJO + "B", PREFIJO + "C"]
     )
-    assert cliente.delete(f"/api/pasos/{a['id']}").status_code == 204
+    r = cliente.delete(f"/api/pasos/{a['id']}")
+    assert r.status_code == 200
+    assert r.json() == {"retirado": False, "conservan": []}
     pasos = cliente.get(f"/api/fases/{fase['id']}").json()["pasos"]
     assert [(p["nombre"], p["orden"]) for p in pasos] == [
         (PREFIJO + "B", 1),
@@ -216,11 +218,15 @@ def test_borrar_un_paso_sube_los_de_detras(cliente):
     ]
 
 
-def test_no_se_borra_un_paso_que_tienen_clientas(cliente):
-    paso_id = una_de_los_datos("SELECT paso_id FROM tarea_cliente LIMIT 1")
+def test_quitar_un_paso_que_tienen_clientas_pide_elegirlas(cliente):
+    paso_id = una_de_los_datos(
+        "SELECT t.paso_id FROM tarea_cliente t"
+        " JOIN asignacion a ON a.id = t.asignacion_id AND a.fecha_fin IS NULL"
+        " WHERE t.estado IN ('pendiente', 'en_curso') LIMIT 1"
+    )
     r = cliente.delete(f"/api/pasos/{paso_id}")
-    assert r.status_code == 409
-    assert "clienta" in r.json()["detail"]
+    assert r.status_code == 422
+    assert "elige" in r.json()["detail"]
 
 
 def test_paso_que_no_existe(cliente):

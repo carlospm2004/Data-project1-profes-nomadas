@@ -107,7 +107,7 @@ def asignar_perfil(
             """
             INSERT INTO tarea_cliente (asignacion_id, paso_id)
             SELECT %s, p.id FROM perfil_fase pf
-            JOIN paso p ON p.fase_id = pf.fase_id
+            JOIN paso p ON p.fase_id = pf.fase_id AND p.retirado_en IS NULL
             WHERE pf.perfil_id = %s
             """,
             (asignacion["id"], datos.perfil_id),
@@ -133,7 +133,7 @@ def perfiles_disponibles(cliente_id: int, conexion: Conexion) -> list[PerfilDisp
         FROM cliente c
         JOIN perfil p USING (programa_id, pais_origen_id, pais_destino_id)
         JOIN perfil_fase pf ON pf.perfil_id = p.id
-        JOIN paso ON paso.fase_id = pf.fase_id
+        JOIN paso ON paso.fase_id = pf.fase_id AND paso.retirado_en IS NULL
         WHERE c.id = %s AND p.activo
         GROUP BY p.id
         ORDER BY p.nombre

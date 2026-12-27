@@ -26,6 +26,7 @@ Antes de comenzar una tarea, consulta:
 - `docs/modelo-de-datos/diccionario.md`: diccionario de datos.
 - `docs/modelo-de-datos/orden-de-insercion.md`: dependencias y orden de inserción de las tablas.
 - `DESIGN.md`: guía visual del frontend (colores, tipografía, componentes y estados).
+- `docs/mockup/README.md`: mockup de cada pantalla, con su captura y la issue a la que corresponde.
 
 La documentación del modelo de datos se genera automáticamente a partir de PostgreSQL y no debe editarse manualmente.
 
@@ -119,6 +120,7 @@ Durante la implementación:
 ### Frontend
 
 - Sigue `DESIGN.md` en cualquier pantalla o componente nuevo.
+- Antes de hacer o cambiar una pantalla, abre su captura en `docs/mockup/` y compara el resultado con ella. Si no coincide con la issue o con `DESIGN.md`, mandan estos.
 - Utiliza TypeScript y componentes reutilizables.
 - Consume los datos a través de la API del backend.
 - Gestiona correctamente los estados de carga y error.

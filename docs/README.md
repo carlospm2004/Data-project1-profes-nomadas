@@ -1,5 +1,9 @@
 # Documentación
 
+## Mockup
+
+Cómo tiene que verse cada pantalla, con su captura y su issue: [`mockup/`](mockup/README.md).
+
 ## Modelo de datos
 
 La base de datos (PostgreSQL 18) está en [`data/`](../data/README.md). Su documentación se genera desde la propia base de datos con [`data/db/generar_docs.py`](../data/db/generar_docs.py):

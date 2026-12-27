@@ -30,6 +30,7 @@ Si el contenedor `api` de Docker está encendido, ocupa el puerto 8000: apágalo
 | `GET /api/clientas/{cliente_id}` | Su ficha: contacto, datos del proceso, estado y desde cuándo, responsable y perfil activo. De baja, los datos personales valen `null` |
 | `PATCH /api/clientas/{cliente_id}` | Cambiar solo lo que se envía; con `null` se vacía un dato opcional. `409` si el email ya lo tiene otra, si está de baja o si cambia el programa, el origen o el destino con un perfil asignado |
 | `PATCH /api/clientas/{cliente_id}/estado` | Cambiar su estado o corregir la fecha del último cambio. Recibe `{"estado": "pausada", "fecha": "2026-12-20"}` (la fecha es opcional: sin ella, hoy) y devuelve su ficha. `409` si el cambio no está permitido o ya está en ese estado; `422` si la fecha no es válida |
+| `POST /api/clientas/{cliente_id}/estado/deshacer` | Quitar su último cambio de estado, si fue un error. Recibe el estado que se quita, `{"estado": "colocada"}`, y devuelve su ficha. `409` si no está en ese estado, si no hay ningún cambio que deshacer, si está de baja o si se le asignó un perfil después de colocarla |
 | `POST /api/clientas/{cliente_id}/baja` | Darla de baja y borrar sus datos personales y sus ficheros. **No se puede deshacer.** Admite `{"fecha": "2026-12-20"}`; sin ella, hoy. `409` si ya está de baja; `422` si la fecha no es válida; `500` si no se puede borrar algún fichero: la baja no se hace y se puede repetir |
 | `GET /api/equipo` | Las personas del equipo que pueden ser responsables: `id` y `nombre` |
 | `GET /api/clientas/{cliente_id}/perfiles` | Perfiles compatibles activos con su número de pasos. Solo incluye perfiles con pasos. |
@@ -83,6 +84,7 @@ La documentación completa se genera sola en http://localhost:8000/docs.
 
 - **Fechas:** ninguna puede ser futura ni anterior al cambio de estado anterior. La de colocarla, tampoco anterior al inicio de su recorrido.
 - **Corregir la fecha:** enviar el estado que ya tiene, con `fecha`, cambia la de su último cambio. En una colocada se mueve también el cierre del recorrido. La del primer estado es la fecha de alta y se corrige en la ficha.
+- **Deshacer:** quita el último cambio del historial, como si no se hubiera apuntado, y su recorrido se reabre o se cierra como estaba antes. Los pasos marcados mientras tanto se quedan. Es para errores: si una colocada vuelve de verdad, se pasa a `activa` y la colocación se conserva. Una baja no se deshace.
 - **Baja:** se borran `cliente_contacto`, su `usuario`, sus `documento`s con sus ficheros, `crm_id`, `objetivo` y `titulacion`. Se quedan su recorrido y sus cambios de estado, sin nombre, para las métricas. Es definitiva: ni la ficha ni la fecha se pueden cambiar. Si vuelve, es un alta nueva, y puede usar el mismo email.
 - **Si la baja falla a medias:** los ficheros se borran lo último, justo antes de confirmar. Si alguno falla, la base de datos se queda como estaba y se puede repetir.
 - **En pausa** se pueden seguir marcando tareas.

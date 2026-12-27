@@ -217,6 +217,103 @@ def test_la_fecha_del_primer_estado_se_corrige_en_la_ficha(clienta):
     assert "corrige la fecha de alta" in respuesta.json()["detail"]
 
 
+def deshacer(clienta, estado):
+    return clienta.api.post(
+        f"/api/clientas/{clienta.cliente_id}/estado/deshacer", json={"estado": estado}
+    )
+
+
+@pytest.mark.parametrize(
+    "antes, cambio",
+    [
+        ([], ("pausada", -5)),
+        ([], ("colocada", -5)),
+        ([("pausada", -10)], ("activa", -5)),
+        ([("pausada", -10)], ("colocada", -5)),
+        # Vuelve a colocada, con el recorrido cerrado el día que se colocó.
+        ([("colocada", -10)], ("activa", -5)),
+        # Con dos cambios el mismo día se quita el que se apuntó después.
+        ([("pausada", 0)], ("activa", 0)),
+    ],
+)
+def test_deshacer_lo_deja_todo_como_estaba(clienta, antes, cambio):
+    pasar_por(clienta, antes)
+    ruta = f"/api/clientas/{clienta.cliente_id}"
+
+    def situacion():
+        ficha = clienta.api.get(ruta).json()
+        return ficha, historial(clienta.cliente_id), cierre(clienta), leer(clienta)
+
+    previa = situacion()
+    pasar_por(clienta, [cambio])
+    assert situacion() != previa
+    respuesta = deshacer(clienta, cambio[0])
+    assert respuesta.status_code == 200
+    assert situacion() == previa
+    assert respuesta.json() == previa[0]
+
+
+def test_deshacer_varios_cambios_hasta_el_alta(clienta):
+    pasar_por(clienta, [("colocada", -5), ("activa", -3), ("pausada", -1)])
+    for estado in ("pausada", "activa", "colocada"):
+        assert deshacer(clienta, estado).status_code == 200
+    assert historial(clienta.cliente_id) == [("activa", -40)]
+    assert cierre(clienta) is None
+    respuesta = deshacer(clienta, "activa")
+    assert respuesta.status_code == 409
+    assert "ningún cambio" in respuesta.json()["detail"]
+
+
+def test_deshacer_conserva_los_pasos_marcados_despues(clienta):
+    pasar_por(clienta, [("colocada", -5), ("activa", -3)])
+    assert cambiar(clienta, "A2", "hecha").status_code == 200
+    tareas = leer(clienta)
+    assert deshacer(clienta, "activa").status_code == 200
+    assert cierre(clienta) == -5 and leer(clienta) == tareas
+
+
+def test_dos_clics_en_deshacer_quitan_un_solo_cambio(clienta):
+    pasar_por(clienta, [("pausada", -5), ("activa", -3)])
+    with ThreadPoolExecutor(2) as hilos:
+        codigos = list(
+            hilos.map(lambda _: deshacer(clienta, "activa").status_code, "ab")
+        )
+    assert sorted(codigos) == [200, 409]
+    assert historial(clienta.cliente_id) == [("activa", -40), ("pausada", -5)]
+
+
+def test_no_se_deshace_si_despues_se_le_asigno_otro_perfil(clienta):
+    pasar_por(clienta, [("colocada", -5), ("activa", -3)])
+    with conectar() as db:
+        # Como si no tuviera recorrido al colocarla y se lo asignaran al volver.
+        db.execute(
+            "UPDATE asignacion SET fecha_inicio = current_date - 2 WHERE id = %s",
+            (clienta.asignacion_id,),
+        )
+    previo = historial(clienta.cliente_id)
+    respuesta = deshacer(clienta, "activa")
+    assert respuesta.status_code == 409
+    assert "perfil asignado después" in respuesta.json()["detail"]
+    assert historial(clienta.cliente_id) == previo and cierre(clienta) is None
+
+
+def test_una_baja_no_se_deshace(clienta):
+    ruta = f"/api/clientas/{clienta.cliente_id}"
+    pasar_por(clienta, [("pausada", -5)])
+    assert clienta.api.post(f"{ruta}/baja").status_code == 200
+    previo = historial(clienta.cliente_id)
+    assert deshacer(clienta, "pausada").status_code == 409
+    assert deshacer(clienta, "baja").status_code == 422
+    assert historial(clienta.cliente_id) == previo
+
+
+def test_deshacer_en_una_clienta_que_no_existe(cliente):
+    respuesta = cliente.post(
+        "/api/clientas/999999/estado/deshacer", json={"estado": "pausada"}
+    )
+    assert respuesta.status_code == 404
+
+
 def test_baja_no_es_un_cambio_de_estado_mas(clienta):
     """Borra datos, así que tiene su propia operación."""
     assert pasar_a(clienta, "baja").status_code == 422

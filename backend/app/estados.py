@@ -37,6 +37,12 @@ class CambioEstado(BaseModel):
     fecha: date | None = None
 
 
+class CambioADeshacer(BaseModel):
+    # El estado que se quiere quitar. Con un doble clic, el segundo ya no coincide
+    # y no se deshacen dos cambios.
+    estado: Literal["activa", "pausada", "colocada"]
+
+
 class Baja(BaseModel):
     fecha: date | None = None  # el día real; si no llega, es hoy
 
@@ -170,6 +176,53 @@ def cambiar_estado(cliente_id: int, datos: CambioEstado, conexion: Conexion) -> 
             # Sigue donde lo dejó.
             reabrir_recorrido(conexion, cliente_id, ultimo["fecha"])
         guardar_cambio(conexion, cliente_id, nuevo, fecha)
+        return leer_ficha(conexion, cliente_id)
+
+
+def comprobar_sin_perfil_nuevo(
+    conexion: psycopg.Connection, cliente_id: int, colocada: date
+) -> None:
+    """Al volver a colocada se cierra su recorrido ese día: no puede ser uno posterior."""
+    nuevo = conexion.execute(
+        "SELECT 1 FROM asignacion"
+        " WHERE cliente_id = %s AND fecha_fin IS NULL AND fecha_inicio > %s",
+        (cliente_id, colocada),
+    ).fetchone()
+    if nuevo:
+        raise HTTPException(
+            409,
+            "No se puede deshacer: tiene un perfil asignado después de colocarla.",
+        )
+
+
+@router.post("/api/clientas/{cliente_id}/estado/deshacer")
+def deshacer_cambio(
+    cliente_id: int, datos: CambioADeshacer, conexion: Conexion
+) -> Ficha:
+    """Quita el último cambio, como si no se hubiera apuntado, y vuelve al anterior.
+
+    Es para errores: si el cambio pasó de verdad, se apunta otro. Una baja no se
+    deshace, porque sus datos ya no están.
+    """
+    with conexion.transaction():
+        clienta = reservar_clienta(conexion, cliente_id)
+        if clienta["estado"] != datos.estado:
+            raise HTTPException(
+                409, f"La clienta no está {datos.estado}, está {clienta['estado']}."
+            )
+        if len(clienta["cambios"]) < 2:
+            raise HTTPException(409, "No tiene ningún cambio de estado que deshacer.")
+        ultimo, anterior = clienta["cambios"][:2]
+        if ultimo["estado"] == "colocada":
+            reabrir_recorrido(conexion, cliente_id, ultimo["fecha"])
+        elif anterior["estado"] == "colocada":
+            comprobar_sin_perfil_nuevo(conexion, cliente_id, anterior["fecha"])
+            cerrar_recorrido(conexion, cliente_id, anterior["fecha"])
+        conexion.execute("DELETE FROM cambio_estado WHERE id = %s", (ultimo["id"],))
+        conexion.execute(
+            "UPDATE cliente SET estado = %s WHERE id = %s",
+            (anterior["estado"], cliente_id),
+        )
         return leer_ficha(conexion, cliente_id)
 
 

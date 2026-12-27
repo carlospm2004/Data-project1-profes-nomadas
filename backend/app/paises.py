@@ -90,6 +90,7 @@ def resumen_paises(conexion: Conexion) -> list[ResumenPais]:
                                     'pasos', (
                                         SELECT count(*) FROM paso AS p
                                         WHERE p.fase_id = f.id
+                                          AND p.retirado_en IS NULL
                                     )
                                 )
                                 ORDER BY pf.orden, f.nombre

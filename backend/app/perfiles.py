@@ -14,6 +14,7 @@ from fastapi import APIRouter, Depends, HTTPException, Response, status
 from pydantic import BaseModel, Field
 
 from app.db import obtener_conexion
+from app.tareas import recolocar_recorrido
 
 router = APIRouter(tags=["perfiles"])
 
@@ -180,7 +181,8 @@ def ver_perfil(perfil_id: int, conexion: Conexion) -> Perfil:
     perfil = buscar(conexion, perfil_id)
     fases = conexion.execute(
         """SELECT fase.id, fase.nombre, pais.nombre AS pais, pf.orden,
-                  (SELECT count(*) FROM paso WHERE paso.fase_id = fase.id) AS total_pasos
+                  (SELECT count(*) FROM paso WHERE paso.fase_id = fase.id
+                   AND paso.retirado_en IS NULL) AS total_pasos
            FROM perfil_fase pf
            JOIN fase ON fase.id = pf.fase_id
            LEFT JOIN pais ON pais.id = fase.pais_id
@@ -261,6 +263,14 @@ def editar_perfil(perfil_id: int, datos: PerfilCambios, conexion: Conexion) -> P
             raise pais_o_programa_no_existe(conexion) from None
     if fases is not None:
         guardar_fases(conexion, perfil_id, fases)
+        # Si se quita la fase en la que está una clienta, pasa a tener en curso el
+        # paso que le toque, en vez de quedarse sin ninguno.
+        abiertas = conexion.execute(
+            "SELECT id FROM asignacion WHERE perfil_id = %s AND fecha_fin IS NULL",
+            (perfil_id,),
+        ).fetchall()
+        for asignacion in abiertas:
+            recolocar_recorrido(conexion, asignacion["id"])
     conexion.commit()
     return ver_perfil(perfil_id, conexion)
 

@@ -66,7 +66,7 @@ test('no enseña tiempos', async () => {
   expect((await paso('Tarea 1')).queryByText(/días|2026/)).toBeNull()
 })
 
-test('las fases paralelas dicen con cuál van a la vez', async () => {
+test('las fases paralelas salen las dos abiertas y dicen con cuál van a la vez', async () => {
   abrir([
     { id: 1, nombre: 'Oferta', orden: 1, tareas: [tarea('en_curso', 1)] },
     { id: 2, nombre: 'Mudanza', orden: 1, tareas: [tarea('en_curso', 2)] },
@@ -74,6 +74,9 @@ test('las fases paralelas dicen con cuál van a la vez', async () => {
 
   expect(await screen.findByText('A la vez que «Mudanza»')).toBeTruthy()
   expect(screen.getByText('A la vez que «Oferta»')).toBeTruthy()
+  expect(screen.getAllByText('Ahora')).toHaveLength(2)
+  expect(screen.getAllByRole('group').every((fase) => fase.hasAttribute('open'))).toBe(true)
+  expect(screen.getByText(/«Oferta» y «Mudanza»/)).toBeTruthy() // la tarjeta de arriba
 })
 
 test('sin recorrido, sale un mensaje', async () => {

@@ -103,11 +103,16 @@ export function contarHechas(tareas: Tarea[]) {
 /** Por dónde va un recorrido. Una tarea omitida no cuenta, pero no deja la fase a medias. */
 export function avance({ fases }: Pick<Recorrido, 'fases'>) {
   const tareas = fases.flatMap((fase) => fase.tareas)
-  const posicion = fases.findIndex((fase) => !fase.tareas.every(terminada))
+  const sinTerminar = fases.filter((fase) => !fase.tareas.every(terminada))
+  const [primera] = sinTerminar
   return {
     ...contarHechas(tareas),
     /** La primera fase sin terminar y su posición (desde 1); vacía si está todo terminado. */
-    faseActual: posicion === -1 ? null : { fase: fases[posicion], posicion: posicion + 1 },
+    faseActual: primera ? { fase: primera, posicion: fases.indexOf(primera) + 1 } : null,
+    /** La fase actual y las que van a la vez que ella, si no están terminadas. */
+    actuales: sinTerminar.filter(
+      (fase) => fase === primera || (fase.orden !== null && fase.orden === primera.orden),
+    ),
     /** Parte terminada de cada fase, de 0 a 1. */
     partes: fases.map((f) => f.tareas.filter(terminada).length / f.tareas.length),
   }

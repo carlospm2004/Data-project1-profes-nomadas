@@ -12,7 +12,7 @@ type Props = {
 
 /** Las fases de un recorrido, que se despliegan para ver sus tareas. La usan el panel y el portal. */
 function FasesRecorrido({ fases, children }: Props) {
-  const { faseActual, partes } = avance({ fases })
+  const { actuales, partes } = avance({ fases })
   return (
     <div className="fases-recorrido">
       {fases.map((fase, posicion) => (
@@ -24,7 +24,7 @@ function FasesRecorrido({ fases, children }: Props) {
             (f) => f.id !== fase.id && f.orden !== null && f.orden === fase.orden,
           )}
           terminada={partes[posicion] === 1}
-          actual={fase.id === faseActual?.fase.id}
+          actual={actuales.includes(fase)}
         >
           {children}
         </Fase>
@@ -42,7 +42,7 @@ type PropsFase = {
   children: Props['children']
 }
 
-/** La fase actual sale abierta. */
+/** Las fases actuales salen abiertas: son varias si van en paralelo. */
 function Fase({ fase, numero, paralelas, terminada, actual, children }: PropsFase) {
   const { hechas, total } = contarHechas(fase.tareas)
   return (

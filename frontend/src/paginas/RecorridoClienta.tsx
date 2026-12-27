@@ -1,9 +1,10 @@
 import { useEffect, useState } from 'react'
 import { Link, useParams } from 'react-router'
-import { avance, type FaseRecorrido, type Recorrido, type Tarea, verRecorrido } from '../api/clientas.ts'
+import { avance, type Recorrido, type Tarea, verRecorrido } from '../api/clientas.ts'
 import { ErrorApi } from '../api/peticiones.ts'
 import BarraProgreso from '../componentes/BarraProgreso.tsx'
 import Etiqueta from '../componentes/Etiqueta.tsx'
+import FasesRecorrido from '../componentes/FasesRecorrido.tsx'
 import Icono from '../componentes/Icono.tsx'
 import { Cargando, MensajeError, SinDatos } from '../componentes/Mensajes.tsx'
 import { conMayuscula, contarDias, fecha } from '../formato.ts'
@@ -91,70 +92,15 @@ function Fases({ datos }: { datos: Recorrido }) {
         )}
       </section>
 
-      <div className="fases-recorrido">
-        {datos.fases.map((fase, posicion) => (
-          <Fase
-            key={fase.id}
-            fase={fase}
-            numero={fase.orden ?? posicion + 1}
-            paralelas={datos.fases.filter(
-              (f) => f.id !== fase.id && f.orden !== null && f.orden === fase.orden,
-            )}
-            terminada={partes[posicion] === 1}
-            actual={fase.id === faseActual?.fase.id}
-          />
-        ))}
-      </div>
+      <FasesRecorrido fases={datos.fases}>
+        {(tarea) => (
+          <div>
+            {tarea.estado === 'omitida' ? <s>{tarea.nombre}</s> : <strong>{tarea.nombre}</strong>}
+            <p className="nota">{situacion(tarea)}</p>
+          </div>
+        )}
+      </FasesRecorrido>
     </>
-  )
-}
-
-type PropsFase = {
-  fase: FaseRecorrido
-  numero: number
-  paralelas: FaseRecorrido[]
-  terminada: boolean
-  actual: boolean
-}
-
-/** Una fase que se despliega para ver sus pasos. La actual sale abierta. */
-function Fase({ fase, numero, paralelas, terminada, actual }: PropsFase) {
-  const hechas = fase.tareas.filter((t) => t.estado === 'hecha').length
-  return (
-    <details className="tarjeta fase-recorrido" open={actual}>
-      <summary>
-        <span className={`disco pequeno ${terminada ? 'verde' : ''}`}>
-          {terminada ? <Icono nombre="hecho" /> : numero}
-        </span>
-        <span className="lista-texto">
-          <h3>{fase.nombre}</h3>
-          {paralelas.length > 0 && (
-            <span className="nota">
-              A la vez que {paralelas.map((f) => `«${f.nombre}»`).join(' y ')}
-            </span>
-          )}
-        </span>
-        {terminada && <Etiqueta color="verde">Completada</Etiqueta>}
-        {actual && <Etiqueta color="amarilla">Ahora</Etiqueta>}
-        <strong className="nota">
-          {hechas}/{fase.tareas.length}
-        </strong>
-        <Icono nombre="abajo" />
-      </summary>
-      <ul className="tareas">
-        {fase.tareas.map((tarea) => (
-          <li key={tarea.id}>
-            <span className={`marca ${tarea.estado}`}>
-              {tarea.estado === 'hecha' && <Icono nombre="hecho" />}
-            </span>
-            <div>
-              {tarea.estado === 'omitida' ? <s>{tarea.nombre}</s> : <strong>{tarea.nombre}</strong>}
-              <p className="nota">{situacion(tarea)}</p>
-            </div>
-          </li>
-        ))}
-      </ul>
-    </details>
   )
 }
 

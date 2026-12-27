@@ -1,0 +1,113 @@
+"""Lo que el recorrido dice de cada paso: qué lo frena, su material y sus preguntas."""
+
+import pytest
+
+from tests.conftest import PREFIJO, conectar
+from tests.test_tareas import poner, recorrido  # noqa: F401
+
+FRENA_A2 = {"nombre": PREFIJO + "A2", "fase": PREFIJO + "A"}
+A2_EN_CURSO = {"A1": ("hecha", -30, -20), "A2": ("en_curso", -20, None)}
+
+
+def ver(recorrido):  # noqa: F811
+    """Las tareas del recorrido, por el nombre de su paso."""
+    respuesta = recorrido.api.get(f"/api/clientas/{recorrido.cliente_id}/recorrido")
+    assert respuesta.status_code == 200
+    return {
+        tarea["nombre"].removeprefix(PREFIJO): tarea
+        for fase in respuesta.json()["fases"]
+        for tarea in fase["tareas"]
+    }
+
+
+def frenadas(recorrido):  # noqa: F811
+    return {
+        n: t["bloqueada_por"] for n, t in ver(recorrido).items() if t["bloqueada_por"]
+    }
+
+
+def test_un_bloqueante_frena_lo_que_va_detras(recorrido):  # noqa: F811
+    poner(recorrido, A2_EN_CURSO)
+    assert frenadas(recorrido) == dict.fromkeys(
+        ["A3", "B1", "B2", "B3", "C1", "D1"], FRENA_A2
+    )
+    assert [n for n, t in ver(recorrido).items() if t["bloqueante"]] == ["A2"]
+
+
+@pytest.mark.parametrize("estado", ["hecha", "omitida"])
+def test_al_terminar_el_bloqueante_no_frena(recorrido, estado):  # noqa: F811
+    poner(recorrido, {**A2_EN_CURSO, "A2": (estado, -20, -9)})
+    assert frenadas(recorrido) == {}
+
+
+def test_un_paso_ya_terminado_no_sale_frenado(recorrido):  # noqa: F811
+    poner(
+        recorrido,
+        {**A2_EN_CURSO, "A3": ("hecha", -20, -5), "B1": ("omitida", None, None)},
+    )
+    assert set(frenadas(recorrido)) == {"B2", "B3", "C1", "D1"}
+
+
+def test_un_bloqueante_no_frena_la_fase_paralela(recorrido):  # noqa: F811
+    with conectar() as db:
+        db.execute(
+            "UPDATE paso SET bloqueante = (nombre = %s) WHERE fase_id = ANY(%s)",
+            (PREFIJO + "C1", list(recorrido.fases.values())),
+        )
+    assert frenadas(recorrido) == {
+        "D1": {"nombre": PREFIJO + "C1", "fase": PREFIJO + "C"}
+    }
+
+
+def test_una_fase_quitada_del_perfil_no_frena(recorrido):  # noqa: F811
+    poner(recorrido, A2_EN_CURSO)
+    with conectar() as db:
+        db.execute(
+            "DELETE FROM perfil_fase WHERE fase_id = %s", (recorrido.fases["A"],)
+        )
+    assert frenadas(recorrido) == {}
+
+
+def test_paso_sin_material_ni_preguntas(recorrido):  # noqa: F811
+    tarea = ver(recorrido)["A1"]
+    assert (tarea["tipo"], tarea["depende_de"]) == ("marcar", "profe")
+    assert tarea["material"] is None and tarea["preguntas"] == []
+
+
+def test_paso_con_material_y_preguntas(recorrido):  # noqa: F811
+    with conectar() as db:
+        contenido_id = db.execute(
+            "INSERT INTO contenido (tipo, titulo, url_externa)"
+            " VALUES ('enlace', %s, 'https://example.com') RETURNING id",
+            (PREFIJO + "Enlace",),
+        ).fetchone()[0]
+        paso_id = db.execute(
+            "UPDATE paso SET contenido_id = %s, tipo = 'ver', depende_de = 'externo'"
+            " WHERE nombre = %s RETURNING id",
+            (contenido_id, PREFIJO + "A1"),
+        ).fetchone()[0]
+        # Se borran con el paso.
+        for pregunta, orden, activa in [
+            ("Segunda", 2, True),
+            ("Desactivada", 1, False),
+            ("Primera", 1, True),
+        ]:
+            db.execute(
+                "INSERT INTO faq (paso_id, pregunta, respuesta, orden, activa)"
+                " VALUES (%s, %s, 'Sí', %s, %s)",
+                (paso_id, pregunta, orden, activa),
+            )
+    tareas = ver(recorrido)
+    tarea = tareas["A1"]
+    assert (tarea["tipo"], tarea["depende_de"]) == ("ver", "externo")
+    assert tarea["material"] == {
+        "id": contenido_id,
+        "tipo": "enlace",
+        "titulo": PREFIJO + "Enlace",
+        "url_externa": "https://example.com",
+        "tamano_bytes": None,
+        "duracion_seg": None,
+        "tiene_fichero": False,
+    }
+    assert [p["pregunta"] for p in tarea["preguntas"]] == ["Primera", "Segunda"]
+    assert tareas["A2"]["material"] is None and tareas["A2"]["preguntas"] == []

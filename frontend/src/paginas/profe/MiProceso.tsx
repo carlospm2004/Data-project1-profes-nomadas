@@ -1,0 +1,65 @@
+import { Link } from 'react-router'
+import { contarHechas, type Tarea } from '../../api/clientas.ts'
+import Etiqueta from '../../componentes/Etiqueta.tsx'
+import FasesRecorrido from '../../componentes/FasesRecorrido.tsx'
+import Icono from '../../componentes/Icono.tsx'
+import { SinDatos } from '../../componentes/Mensajes.tsx'
+import { usePortal } from '../../zonas/usePortal.ts'
+import './MiProceso.css'
+import { QUIEN } from './quien.ts'
+
+/**
+ * Todo el recorrido de la profe, por fases. No enseña ningún tiempo: hasta la #66 no se puede
+ * saber en qué pasos quiere el admin que los vea.
+ */
+function MiProceso() {
+  const { fases } = usePortal().recorrido
+  const { hechas, total } = contarHechas(fases.flatMap((fase) => fase.tareas))
+
+  return (
+    <>
+      <div className="titulo-portal">
+        <h2>Mi proceso</h2>
+        {fases.length > 0 && (
+          <p className="nota">
+            {hechas} de {total} pasos hechos
+          </p>
+        )}
+      </div>
+      {fases.length === 0 ? (
+        <SinDatos>Cuando esté listo, aquí verás todos tus pasos.</SinDatos>
+      ) : (
+        <FasesRecorrido fases={fases}>{(tarea) => <Paso tarea={tarea} />}</FasesRecorrido>
+      )}
+    </>
+  )
+}
+
+function Paso({ tarea }: { tarea: Tarea }) {
+  if (tarea.estado === 'omitida') {
+    return (
+      <div>
+        <s>{tarea.nombre}</s>
+        <p className="nota">No tienes que hacerlo</p>
+      </div>
+    )
+  }
+  const hecha = tarea.estado === 'hecha'
+  return (
+    <>
+      <div>
+        <Link className="abrir-paso" to={`/profe/proceso/${tarea.id}`}>
+          {tarea.nombre}
+        </Link>
+        <p className="nota">{hecha ? 'Hecho' : QUIEN[tarea.depende_de]}</p>
+        {tarea.bloqueada_por && (
+          <p className="nota">Antes hay que completar «{tarea.bloqueada_por.nombre}»</p>
+        )}
+        {tarea.bloqueante && !hecha && <Etiqueta color="azul">Imprescindible</Etiqueta>}
+      </div>
+      <Icono nombre="siguiente" />
+    </>
+  )
+}
+
+export default MiProceso

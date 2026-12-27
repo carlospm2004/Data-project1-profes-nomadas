@@ -29,7 +29,12 @@ DESTINO = RAIZ / "docs" / "modelo-de-datos"
 # una tabla nueva y no se añade aquí, el script falla para que no se olvide.
 BLOQUES = {
     "Catálogos": ["pais", "programa", "hito"],
-    "Usuarios y clientas": ["usuario", "cliente", "cliente_contacto"],
+    "Usuarios y clientas": [
+        "usuario",
+        "cliente",
+        "cambio_estado",
+        "cliente_contacto",
+    ],
     "Recorridos": ["contenido", "fase", "paso", "faq", "perfil", "perfil_fase"],
     "Seguimiento": ["asignacion", "tarea_cliente", "documento"],
     "Plazos": ["historico_paso", "duracion_normal"],

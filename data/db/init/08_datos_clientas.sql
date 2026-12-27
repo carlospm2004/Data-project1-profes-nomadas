@@ -16,43 +16,45 @@ INSERT INTO usuario (auth_uid, rol, nombre, ultimo_acceso) VALUES
 -- -----------------------------------------------------------------------------
 -- Ficha de cada clienta de prueba. Tabla temporal: solo existe mientras se
 -- ejecuta este fichero y sirve para generar el resto de filas.
---   dias_alta     → hace cuántos días empezó
---   pasos_hechos  → cuántos pasos de su recorrido ha terminado
---   dias_en_paso  → cuántos días lleva en el paso actual
+--   dias_alta      → hace cuántos días empezó
+--   pasos_hechos   → cuántos pasos de su recorrido ha terminado
+--   dias_en_paso   → cuántos días lleva en el paso actual
+--   dias_en_estado → hace cuántos días dejó de estar activa (vacío si lo está)
 -- -----------------------------------------------------------------------------
 CREATE TEMP TABLE demo_clienta (
-    crm_id        text PRIMARY KEY,
-    nombre        text,
-    apellidos     text,
-    telefono      text,
-    perfil        text,
-    estado        text,
-    nivel_ingles  text,
-    titulacion    text,
-    responsable   text,
-    con_login     boolean,
-    dias_alta     integer,
-    pasos_hechos  integer,
-    dias_en_paso  integer
+    crm_id         text PRIMARY KEY,
+    nombre         text,
+    apellidos      text,
+    telefono       text,
+    perfil         text,
+    estado         text,
+    nivel_ingles   text,
+    titulacion     text,
+    responsable    text,
+    con_login      boolean,
+    dias_alta      integer,
+    pasos_hechos   integer,
+    dias_en_paso   integer,
+    dias_en_estado integer
 );
 
 INSERT INTO demo_clienta VALUES
     -- Crèche: al día, en la entrevista, parada, colocada y recién llegada
-    ('CRM-0001', 'Lucía',  'Martín Vega',    '+34 600 000 001', 'Crèche · España → Irlanda',     'activa',   'B2', 'Técnica en Educación Infantil', 'Carles', true,   20,   3,  5),
-    ('CRM-0002', 'Elena',  'García Soler',   '+34 600 000 002', 'Crèche · España → Irlanda',     'activa',   'C1', 'Grado en Educación Infantil',   'Carles', true,   75,   9, 12),
-    ('CRM-0003', 'Paula',  'Sánchez Mora',   '+34 600 000 003', 'Crèche · España → Irlanda',     'activa',   'B2', 'Técnica en Educación Infantil', 'Marta',  true,  120,   9, 60),
-    ('CRM-0004', 'Sara',   'López Prieto',   '+34 600 000 004', 'Crèche · España → Irlanda',     'colocada', 'C1', 'Grado en Educación Infantil',   'Marta',  true,  200, 999,  5),
-    ('CRM-0005', 'Inés',   'Moreno Gil',     NULL,              'Crèche · España → Irlanda',     'activa',   'B1', NULL,                            NULL,     false,   2,   0,  2),
+    ('CRM-0001', 'Lucía',  'Martín Vega',    '+34 600 000 001', 'Crèche · España → Irlanda',     'activa',   'B2', 'Técnica en Educación Infantil', 'Carles', true,   20,   3,  5, NULL),
+    ('CRM-0002', 'Elena',  'García Soler',   '+34 600 000 002', 'Crèche · España → Irlanda',     'activa',   'C1', 'Grado en Educación Infantil',   'Carles', true,   75,   9, 12, NULL),
+    ('CRM-0003', 'Paula',  'Sánchez Mora',   '+34 600 000 003', 'Crèche · España → Irlanda',     'activa',   'B2', 'Técnica en Educación Infantil', 'Marta',  true,  120,   9, 60, NULL),
+    ('CRM-0004', 'Sara',   'López Prieto',   '+34 600 000 004', 'Crèche · España → Irlanda',     'colocada', 'C1', 'Grado en Educación Infantil',   'Marta',  true,  200, 999,  5,    5),
+    ('CRM-0005', 'Inés',   'Moreno Gil',     NULL,              'Crèche · España → Irlanda',     'activa',   'B1', NULL,                            NULL,     false,   2,   0,  2, NULL),
     -- Primaria y secundaria: papeles, certificado de inglés, espera del TC, pausada y búsqueda
-    ('CRM-0006', 'Irene',  'Romero Pastor',  '+34 600 000 006', 'Primaria · España → Irlanda',   'activa',   'C1', 'Grado en Educación Primaria',   'Carles', true,   30,   2, 25),
-    ('CRM-0007', 'Clara',  'Navarro Ruiz',   '+34 600 000 007', 'Primaria · España → Irlanda',   'activa',   'B2', 'Grado en Educación Primaria',   'Carles', true,  100,   4, 70),
-    ('CRM-0008', 'Nuria',  'Torres Blanco',  '+34 600 000 008', 'Secundaria · España → Irlanda', 'activa',   'C1', 'Máster en Profesorado',         'Marta',  true,  160,   8, 50),
-    ('CRM-0009', 'Andrea', 'Ruiz Campos',    '+34 600 000 009', 'Secundaria · España → Irlanda', 'pausada',  'C1', 'Máster en Profesorado',         'Marta',  true,  140,   5, 45),
-    ('CRM-0010', 'Carmen', 'Díaz Ortega',    '+34 600 000 010', 'Primaria · España → Irlanda',   'activa',   'C2', 'Grado en Educación Primaria',   'Carles', true,  240,  15, 12),
+    ('CRM-0006', 'Irene',  'Romero Pastor',  '+34 600 000 006', 'Primaria · España → Irlanda',   'activa',   'C1', 'Grado en Educación Primaria',   'Carles', true,   30,   2, 25, NULL),
+    ('CRM-0007', 'Clara',  'Navarro Ruiz',   '+34 600 000 007', 'Primaria · España → Irlanda',   'activa',   'B2', 'Grado en Educación Primaria',   'Carles', true,  100,   4, 70, NULL),
+    ('CRM-0008', 'Nuria',  'Torres Blanco',  '+34 600 000 008', 'Secundaria · España → Irlanda', 'activa',   'C1', 'Máster en Profesorado',         'Marta',  true,  160,   8, 50, NULL),
+    ('CRM-0009', 'Andrea', 'Ruiz Campos',    '+34 600 000 009', 'Secundaria · España → Irlanda', 'pausada',  'C1', 'Máster en Profesorado',         'Marta',  true,  140,   5, 45,   40),
+    ('CRM-0010', 'Carmen', 'Díaz Ortega',    '+34 600 000 010', 'Primaria · España → Irlanda',   'activa',   'C2', 'Grado en Educación Primaria',   'Carles', true,  240,  15, 12, NULL),
     -- Noruega
-    ('CRM-0011', 'Laia',   'Puig Ferrer',    '+34 600 000 011', 'Primaria · España → Noruega',   'activa',   'B2', 'Grado en Educación Primaria',   'Marta',  true,   40,   3, 20),
+    ('CRM-0011', 'Laia',   'Puig Ferrer',    '+34 600 000 011', 'Primaria · España → Noruega',   'activa',   'B2', 'Grado en Educación Primaria',   'Marta',  true,   40,   3, 20, NULL),
     -- Baja: se anonimiza al final del fichero
-    ('CRM-0012', 'Rocío',  'Iglesias Peña',  '+34 600 000 012', 'Crèche · España → Irlanda',     'baja',     'B2', 'Técnica en Educación Infantil', 'Carles', true,   90,   6, 30);
+    ('CRM-0012', 'Rocío',  'Iglesias Peña',  '+34 600 000 012', 'Crèche · España → Irlanda',     'baja',     'B2', 'Técnica en Educación Infantil', 'Carles', true,   90,   6, 30,   10);
 
 -- -----------------------------------------------------------------------------
 -- Logins de las clientas
@@ -82,12 +84,25 @@ SELECT c.id, d.nombre, d.apellidos,
 FROM demo_clienta AS d
 JOIN cliente AS c ON c.crm_id = d.crm_id;
 
+-- Todas empiezan activas el día de su alta; algunas cambiaron después.
+INSERT INTO cambio_estado (cliente_id, estado, fecha, registrado_en)
+SELECT c.id, 'activa', c.fecha_alta, c.fecha_alta
+FROM cliente AS c
+ORDER BY c.id;
+
+INSERT INTO cambio_estado (cliente_id, estado, fecha, registrado_en)
+SELECT c.id, d.estado, current_date - d.dias_en_estado, current_date - d.dias_en_estado
+FROM demo_clienta AS d
+JOIN cliente AS c ON c.crm_id = d.crm_id
+WHERE d.estado <> 'activa'
+ORDER BY c.id;
+
 -- -----------------------------------------------------------------------------
--- Asignación del perfil (las colocadas la tienen cerrada)
+-- Asignación del perfil (las colocadas y las bajas la tienen cerrada)
 -- -----------------------------------------------------------------------------
 INSERT INTO asignacion (cliente_id, perfil_id, fecha_inicio, fecha_fin)
 SELECT c.id, pf.id, c.fecha_alta,
-       CASE WHEN d.estado = 'colocada' THEN current_date - 5 END
+       CASE WHEN d.estado IN ('colocada', 'baja') THEN current_date - d.dias_en_estado END
 FROM demo_clienta AS d
 JOIN cliente AS c ON c.crm_id = d.crm_id
 JOIN perfil AS pf ON pf.nombre = d.perfil;
@@ -178,7 +193,8 @@ WHERE c.crm_id = 'CRM-0008';
 
 -- -----------------------------------------------------------------------------
 -- Baja de Rocío: se borran sus datos personales, su login y sus documentos,
--- y se vacía crm_id. Su recorrido se queda, anónimo, para las métricas.
+-- y se vacían crm_id, objetivo y titulacion. Su recorrido se queda cerrado y
+-- anónimo, para las métricas.
 -- -----------------------------------------------------------------------------
 DELETE FROM cliente_contacto
 WHERE cliente_id = (SELECT id FROM cliente WHERE crm_id = 'CRM-0012');
@@ -190,6 +206,6 @@ WHERE cliente_id = (SELECT id FROM cliente WHERE crm_id = 'CRM-0012');
 DELETE FROM usuario
 WHERE id = (SELECT usuario_id FROM cliente WHERE crm_id = 'CRM-0012');
 
-UPDATE cliente SET crm_id = NULL WHERE crm_id = 'CRM-0012';
+UPDATE cliente SET crm_id = NULL, objetivo = NULL, titulacion = NULL WHERE crm_id = 'CRM-0012';
 
 DROP TABLE demo_clienta;

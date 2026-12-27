@@ -13,7 +13,9 @@ import Paises from './paginas/Paises.tsx'
 import PerfilFormulario from './paginas/PerfilFormulario.tsx'
 import Perfiles from './paginas/Perfiles.tsx'
 import RecorridoClienta from './paginas/RecorridoClienta.tsx'
+import DetallePaso from './paginas/profe/DetallePaso.tsx'
 import EnPreparacion from './paginas/profe/EnPreparacion.tsx'
+import MiProceso from './paginas/profe/MiProceso.tsx'
 import Panel from './zonas/Panel.tsx'
 import Portal from './zonas/Portal.tsx'
 
@@ -41,7 +43,8 @@ function App() {
       {/* Portal de la profe */}
       <Route path="/profe" element={<Portal />}>
         <Route index element={<EnPreparacion titulo="Inicio" />} />
-        <Route path="proceso" element={<EnPreparacion titulo="Mi proceso" />} />
+        <Route path="proceso" element={<MiProceso />} />
+        <Route path="proceso/:id" element={<DetallePaso />} />
         <Route path="aula" element={<EnPreparacion titulo="Aula" />} />
         <Route path="papeles" element={<EnPreparacion titulo="Mis papeles" />} />
         <Route path="dudas" element={<EnPreparacion titulo="Dudas" />} />

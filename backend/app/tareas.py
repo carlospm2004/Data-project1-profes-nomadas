@@ -178,113 +178,175 @@ def buscar_afectadas(recorrido: list[dict], tarea_id: int) -> list[dict]:
     return []
 
 
+def reservar_asignacion(conexion: psycopg.Connection, tarea_id: int) -> None:
+    """Serializa cambios de tareas, entregas y revisiones de una asignación."""
+    conexion.execute(
+        """
+        SELECT id FROM asignacion
+        WHERE id = (SELECT asignacion_id FROM tarea_cliente WHERE id = %s)
+        FOR UPDATE
+        """,
+        (tarea_id,),
+    )
+
+
+def buscar_tarea(conexion: psycopg.Connection, tarea_id: int) -> dict:
+    """Lee la tarea después de reservar su asignación."""
+    tarea = conexion.execute(
+        """
+        SELECT t.estado, t.fecha_inicio, t.asignacion_id, p.tipo,
+               p.fase_id, p.orden, pf.orden AS orden_fase,
+               a.fecha_inicio AS inicio_recorrido,
+               a.fecha_fin AS recorrido_cerrado,
+               current_date AS hoy, now() AS ahora
+        FROM tarea_cliente t
+        JOIN asignacion a ON a.id = t.asignacion_id
+        JOIN paso p ON p.id = t.paso_id
+        LEFT JOIN perfil_fase pf
+            ON pf.perfil_id = a.perfil_id AND pf.fase_id = p.fase_id
+        WHERE t.id = %s
+        """,
+        (tarea_id,),
+    ).fetchone()
+    if tarea is None:
+        raise HTTPException(404, "No se encontró la tarea.")
+    return tarea
+
+
+def leer_tareas_con_documentos_pendientes(
+    conexion: psycopg.Connection, asignacion_id: int
+) -> list[dict]:
+    """Estados y fechas que un cambio manual no puede alterar mientras se revisan."""
+    return conexion.execute(
+        """
+        SELECT t.id, t.estado, t.fecha_inicio, t.fecha_fin, t.fecha_registro
+        FROM tarea_cliente t
+        WHERE t.asignacion_id = %s AND EXISTS (
+            SELECT 1 FROM documento d
+            WHERE d.tarea_cliente_id = t.id AND d.estado = 'pendiente'
+        )
+        ORDER BY t.id
+        """,
+        (asignacion_id,),
+    ).fetchall()
+
+
 @router.patch("/api/tareas/{tarea_id}")
 def cambiar_tarea(
     tarea_id: int, datos: CambioTarea, conexion: Conexion
 ) -> TareaActualizada:
     with conexion.transaction():
-        # Se reserva la asignación: nadie puede cambiar otra tarea del recorrido ni
-        # cerrarlo hasta que terminemos. Va aparte y antes de leer la tarea, para que
-        # dos cambios a la vez no se bloqueen entre sí ni lean datos antiguos.
-        conexion.execute(
-            """
-            SELECT id FROM asignacion
-            WHERE id = (SELECT asignacion_id FROM tarea_cliente WHERE id = %s)
-            FOR UPDATE
-            """,
-            (tarea_id,),
-        )
-        tarea = conexion.execute(
-            """
-            SELECT t.estado, t.fecha_inicio, t.asignacion_id,
-                   p.fase_id, p.orden, pf.orden AS orden_fase,
-                   a.fecha_inicio AS inicio_recorrido,
-                   a.fecha_fin AS recorrido_cerrado,
-                   current_date AS hoy, now() AS ahora
-            FROM tarea_cliente t
-            JOIN asignacion a ON a.id = t.asignacion_id
-            JOIN paso p ON p.id = t.paso_id
-            LEFT JOIN perfil_fase pf
-                ON pf.perfil_id = a.perfil_id AND pf.fase_id = p.fase_id
-            WHERE t.id = %s
-            """,
-            (tarea_id,),
-        ).fetchone()
-        if not tarea:
-            raise HTTPException(404, "No se encontró la tarea.")
-        if tarea["recorrido_cerrado"]:
-            raise HTTPException(
-                409, "El recorrido está cerrado y no se puede modificar."
-            )
-
-        actual, nuevo = tarea["estado"], datos.estado
-        if nuevo == actual:
-            raise HTTPException(409, f"La tarea ya está {actual}.")
-        if nuevo not in CAMBIOS_PERMITIDOS[actual]:
+        reservar_asignacion(conexion, tarea_id)
+        tarea = buscar_tarea(conexion, tarea_id)
+        if datos.estado == "hecha" and tarea["tipo"] == "subir":
             raise HTTPException(
                 409,
-                f"No se puede pasar de «{actual}» a «{nuevo}».".replace("_", " "),
+                "Las tareas de tipo subir solo se completan al aceptar un documento.",
             )
-
-        recorrido = leer_recorrido(conexion, tarea["asignacion_id"])
-        if nuevo == "hecha":
-            bloqueante = buscar_bloqueante(recorrido, tarea_id)
-            if bloqueante:
+        if datos.estado == "pendiente":
+            aceptado = conexion.execute(
+                "SELECT id FROM documento"
+                " WHERE tarea_cliente_id = %s AND estado = 'aceptado' LIMIT 1",
+                (tarea_id,),
+            ).fetchone()
+            if aceptado:
                 raise HTTPException(
-                    409,
-                    f"Antes hay que completar «{bloqueante['nombre']}» "
-                    f"(fase «{bloqueante['fase']}»).",
+                    409, "No se puede deshacer una tarea con un documento aceptado."
                 )
+        return aplicar_cambio(tarea_id, datos, conexion, tarea)
 
-        fecha = datos.fecha or tarea["hoy"]
-        # Omitir conserva el inicio, para recuperarlo si se deshace.
-        inicio, fin, registro = tarea["fecha_inicio"], None, None
-        minimo = inicio
-        if nuevo == "hecha":
-            minimo = inicio = inicio or inicio_al_adelantarse(tarea, recorrido)
-            fin, registro = fecha, tarea["ahora"]
-        elif nuevo == "pendiente" and not inicio and falta_el_inicio(tarea, recorrido):
-            if not datos.fecha:
-                raise HTTPException(
-                    422, "Indica qué día empezó: la tarea anterior está omitida."
-                )
-            minimo, inicio = calcular_inicio(tarea, recorrido), fecha
-        elif datos.fecha and not (nuevo == "omitida" and actual == "en_curso"):
-            raise HTTPException(422, "Este cambio no lleva fecha.")
 
-        if fecha > tarea["hoy"]:
-            raise HTTPException(422, "La fecha no puede ser futura.")
-        if minimo and fecha < minimo:
+def aplicar_cambio(
+    tarea_id: int, datos: CambioTarea, conexion: psycopg.Connection, tarea: dict
+) -> TareaActualizada:
+    """Aplica las reglas de #60 dentro de la transacción y bloqueo del llamador.
+
+    El endpoint manual comprueba sus permisos antes. La revisión de documentos
+    solo llama aquí después de validar y registrar la aceptación, sin confirmarla.
+    No cambia las reglas de recolocación ni permite elegir ese origen por HTTP.
+    """
+    if not tarea:
+        raise HTTPException(404, "No se encontró la tarea.")
+    if tarea["recorrido_cerrado"]:
+        raise HTTPException(409, "El recorrido está cerrado y no se puede modificar.")
+
+    actual, nuevo = tarea["estado"], datos.estado
+    if nuevo == actual:
+        raise HTTPException(409, f"La tarea ya está {actual}.")
+    if nuevo not in CAMBIOS_PERMITIDOS[actual]:
+        raise HTTPException(
+            409,
+            f"No se puede pasar de «{actual}» a «{nuevo}».".replace("_", " "),
+        )
+
+    protegidas = leer_tareas_con_documentos_pendientes(conexion, tarea["asignacion_id"])
+    recorrido = leer_recorrido(conexion, tarea["asignacion_id"])
+    if nuevo == "hecha":
+        bloqueante = buscar_bloqueante(recorrido, tarea_id)
+        if bloqueante:
             raise HTTPException(
-                422, f"La fecha no puede ser anterior al {minimo:%d/%m/%Y}."
+                409,
+                f"Antes hay que completar «{bloqueante['nombre']}» "
+                f"(fase «{bloqueante['fase']}»).",
             )
-        if nuevo == "pendiente" and inicio:
-            # Al deshacer vuelve a estar en curso desde ese día; si no le toca,
-            # recolocar_recorrido la deja pendiente.
-            nuevo = "en_curso"
 
-        conexion.execute(
-            """
-            UPDATE tarea_cliente
-            SET estado = %s, fecha_inicio = %s, fecha_fin = %s, fecha_registro = %s
-            WHERE id = %s
-            """,
-            (nuevo, inicio, fin, registro, tarea_id),
+    fecha = datos.fecha or tarea["hoy"]
+    # Omitir conserva el inicio, para recuperarlo si se deshace.
+    inicio, fin, registro = tarea["fecha_inicio"], None, None
+    minimo = inicio
+    if nuevo == "hecha":
+        minimo = inicio = inicio or inicio_al_adelantarse(tarea, recorrido)
+        fin, registro = fecha, tarea["ahora"]
+    elif nuevo == "pendiente" and not inicio and falta_el_inicio(tarea, recorrido):
+        if not datos.fecha:
+            raise HTTPException(
+                422, "Indica qué día empezó: la tarea anterior está omitida."
+            )
+        minimo, inicio = calcular_inicio(tarea, recorrido), fecha
+    elif datos.fecha and not (nuevo == "omitida" and actual == "en_curso"):
+        raise HTTPException(422, "Este cambio no lleva fecha.")
+
+    if fecha > tarea["hoy"]:
+        raise HTTPException(422, "La fecha no puede ser futura.")
+    if minimo and fecha < minimo:
+        raise HTTPException(
+            422, f"La fecha no puede ser anterior al {minimo:%d/%m/%Y}."
         )
-        # Un paso omitido no tiene fecha de fin: hay que decir cuándo empieza lo siguiente.
-        recolocar_recorrido(
-            conexion,
-            tarea["asignacion_id"],
-            inicio=fecha if nuevo == "omitida" else None,
+    if nuevo == "pendiente" and inicio:
+        # Al deshacer vuelve a estar en curso desde ese día; si no le toca,
+        # recolocar_recorrido la deja pendiente.
+        nuevo = "en_curso"
+
+    conexion.execute(
+        """
+        UPDATE tarea_cliente
+        SET estado = %s, fecha_inicio = %s, fecha_fin = %s, fecha_registro = %s
+        WHERE id = %s
+        """,
+        (nuevo, inicio, fin, registro, tarea_id),
+    )
+    # Un paso omitido no tiene fecha de fin: hay que decir cuándo empieza lo siguiente.
+    recolocar_recorrido(
+        conexion,
+        tarea["asignacion_id"],
+        inicio=fecha if nuevo == "omitida" else None,
+    )
+
+    if (
+        leer_tareas_con_documentos_pendientes(conexion, tarea["asignacion_id"])
+        != protegidas
+    ):
+        raise HTTPException(
+            409, "El cambio alteraría una tarea con documentos pendientes de revisión."
         )
 
-        actualizada = conexion.execute(
-            "SELECT id, estado, fecha_inicio, fecha_fin, fecha_registro "
-            "FROM tarea_cliente WHERE id = %s",
-            (tarea_id,),
-        ).fetchone()
-        # Deshacer un bloqueante no toca las posteriores ya hechas: solo avisa de ellas.
-        afectadas = []
-        if actual in ("hecha", "omitida"):
-            afectadas = buscar_afectadas(recorrido, tarea_id)
-        return TareaActualizada(**actualizada, posteriores_afectadas=afectadas)
+    actualizada = conexion.execute(
+        "SELECT id, estado, fecha_inicio, fecha_fin, fecha_registro "
+        "FROM tarea_cliente WHERE id = %s",
+        (tarea_id,),
+    ).fetchone()
+    # Deshacer un bloqueante no toca las posteriores ya hechas: solo avisa de ellas.
+    afectadas = []
+    if actual in ("hecha", "omitida"):
+        afectadas = buscar_afectadas(recorrido, tarea_id)
+    return TareaActualizada(**actualizada, posteriores_afectadas=afectadas)

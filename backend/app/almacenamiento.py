@@ -1,4 +1,4 @@
-"""Almacenamiento de los ficheros de los contenidos (vídeos y documentos).
+"""Almacenamiento de los contenidos y los documentos entregados por las clientas.
 
 De momento los ficheros se guardan en una carpeta local (un volumen de Docker).
 En la base de datos solo se guarda su clave (por ejemplo,

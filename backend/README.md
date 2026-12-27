@@ -30,6 +30,11 @@ Si el contenedor `api` de Docker está encendido, ocupa el puerto 8000: apágalo
 | `POST /api/clientas/{cliente_id}/asignaciones` | Recibe `{"perfil_id": 3}` y devuelve `asignacion_id` y `tareas_generadas` (201). El primer paso queda en curso. Requiere un perfil activo con pasos del mismo programa, origen y destino. Si ya hay una asignación activa devuelve 409. |
 | `GET /api/clientas/{cliente_id}/recorrido` | Programa, origen y destino de la clienta, y sus tareas por fase con estado y fechas: las de la asignación activa o la última cerrada. Cada fase lleva su `orden` (las paralelas lo comparten; nulo si el perfil ya no la lleva). Sin asignaciones devuelve perfil nulo y fases vacías. |
 | `PATCH /api/tareas/{id}` | Completar, omitir o deshacer una tarea. Recibe `{"estado": "hecha", "fecha": "2026-12-20"}` (`hecha`, `omitida` o `pendiente` para deshacer; la fecha es opcional al completar y al omitir el paso en curso: sin ella, hoy) y devuelve la tarea como queda, con sus fechas y `posteriores_afectadas`. `404` si no existe; `409` si el cambio no está permitido, la frena un paso bloqueante o el recorrido está cerrado; `422` si el estado o la fecha no son válidos |
+| `POST /api/tareas/{id}/documentos` | Entrega un documento (formulario multipart con `fichero`). Solo para tareas de tipo `subir`, en estado `en_curso`, de una asignación abierta y sin otra entrega pendiente. Devuelve los metadatos del documento nuevo (201), sin completar la tarea. Errores y ejemplo en la sección Documentos. |
+| `PATCH /api/documentos/{id}` | Acepta o rechaza un documento pendiente. Recibe `estado` (`aceptado` o `rechazado`) y `comentario_revision` (obligatorio al rechazar). La aceptación completa la tarea y avanza el recorrido en una sola transacción. Devuelve los metadatos actualizados (200). |
+| `GET /api/documentos?estado=pendiente` | Cola de revisión con contexto de clienta, tarea, fase y programa; solo asignaciones abiertas y tareas de tipo `subir` en curso. Ordenada de más antigua a más reciente. Sin `estado`, devuelve todos los intentos; también admite `aceptado` y `rechazado`. |
+| `GET /api/tareas/{id}/documentos` | Historial completo de entregas de la tarea, de la primera a la última, con comentarios y datos del revisor. `[]` si no hay entregas; `404` si la tarea no existe. Permite consultar asignaciones cerradas. |
+| `GET /api/documentos/{id}/fichero` | Descarga como adjunto con el nombre original. `404` si no existe el documento o su fichero no está disponible. |
 | `GET /api/clientas` | Clientas con su nombre, apellidos, estado, programa, destino y perfil activo. Sin contacto o perfil activo, los campos correspondientes valen `null`. |
 | `GET /api/paises` | Los países de la tabla `pais` |
 | `GET /api/paises/resumen` | Cada país con sus clientas de destino (por estado), las que vienen de él y sus recorridos con las fases en orden |
@@ -83,10 +88,193 @@ Una tarea es un paso del recorrido de una clienta. Solo se completa: la aplicaci
 - **Deshacer un paso bloqueante:** la respuesta trae en `posteriores_afectadas` los pasos posteriores que siguen hechos; en los demás cambios va vacía.
 - **Recorrido cerrado:** si la asignación tiene fecha de fin, sus tareas no se pueden cambiar.
 - **Pendiente:** omitir y deshacer serán solo del admin; se comprobará cuando haya login.
+- **Documentales:** un paso de tipo `subir` solo se completa al aceptar un documento; el marcado manual devuelve `409`. No se puede deshacer una tarea con un documento aceptado. Tampoco se pueden omitir o alterar, directa o indirectamente, el estado y las fechas de una tarea con una entrega pendiente: el cambio completo se revierte con `409`. Las operaciones compatibles en fases paralelas siguen permitidas. Las reglas de recolocación de #60 se conservan.
+- **Tipo del paso:** si ya tiene tareas asignadas, cambiar su tipo desde o hacia `subir` devuelve `409`. Los demás campos siguen siendo editables, y los pasos sin tareas pueden cambiar de tipo.
 
-## Ficheros de los contenidos
+## Documentos
 
-- **Dónde se guardan:** en la carpeta de `ALMACENAMIENTO_DIR` (en Docker, el volumen `ficheros`). En la base de datos solo va su clave (`contenido.ruta_bucket`), que será la ruta en el bucket de Cloud Storage; cuando llegue, solo cambia `almacenamiento.py`.
+Entrega, revisión, listado, historial y descarga de documentos (#37). Los contratos
+de lectura toman como referencia las issues #44 y #51 y los mockups de Documentos,
+Revisar documento y Mis papeles (`docs/mockup/capturas/05-documentos.png`,
+`06-revisar-documento.png` y `20-papeles.png`).
+
+```powershell
+curl.exe -X POST http://localhost:8000/api/tareas/123/documentos -F "fichero=@titulo.pdf"
+```
+
+Sustituye `123` por el identificador de una tarea de tipo `subir` en curso y
+`titulo.pdf` por un fichero de prueba. El cuerpo es `multipart/form-data`.
+
+- **Quién entrega:** la clienta se obtiene de la asignación de la tarea; no se
+  recibe un `cliente_id` del formulario.
+- **Cuándo se admite:** solo si el paso es de tipo `subir`, la tarea está
+  `en_curso`, la asignación no está cerrada y no hay otro documento pendiente
+  de revisión para esa tarea. En las entregas no se permite adelantarse.
+- **Resultado:** crea una fila nueva en `documento` con estado `pendiente`,
+  nombre original, tipo MIME, tamaño y fecha de subida. La respuesta incluye
+  `id`, `cliente_id`, `tarea_cliente_id`, `nombre_original`, `tipo_mime`,
+  `tamano_bytes`, `subido_en`, `estado`, `comentario_revision`, `revisado_por`
+  y `revisado_en`. Los tres campos de revisión son inicialmente `null`.
+  La clave interna de almacenamiento no se expone.
+- **Seguimiento:** entregar no cambia el estado ni las fechas de la tarea,
+  ni pone en curso el paso siguiente. Solo aceptar un documento la completa.
+- **Historial:** una entrega nueva no modifica ni elimina documentos anteriores.
+  Si el anterior está rechazado, se admite otro intento siempre que se cumplan
+  las mismas condiciones.
+- **Aceptados:** no admiten sustitución ni reapertura manual de su tarea. Si la
+  clienta necesita actualizar el documento, debe contactar con el equipo por
+  WhatsApp. No se añade todavía un mecanismo de solicitud de actualización.
+- **Entregas simultáneas:** la transacción bloquea la asignación, igual que
+  la API de tareas, antes de consultar el estado y los documentos pendientes.
+  Dos entregas a una misma tarea se ejecutan en orden: una crea el documento
+  y la otra recibe `409`. No se modifica el modelo de datos.
+- **Ficheros y transacción:** cada entrega usa una clave nueva `documentos/…`.
+  Si el fallo está confirmado (por ejemplo, un error SQL o una restricción que
+  falla al confirmar), se revierte la operación y se elimina el fichero nuevo.
+  Si se pierde la conexión y no se puede determinar si PostgreSQL confirmó la
+  transacción, se conserva el fichero y se propaga el error, sin devolver `201`.
+  Se registra una incidencia con el id de tarea y la clave técnica del fichero,
+  sin nombre original, comentarios, credenciales ni detalles de la excepción.
+  La misma precaución se aplica si el contexto termina con la conexión cerrada.
+  Se prioriza conservar un posible fichero huérfano antes que borrar uno que
+  pudiera estar referenciado por un documento confirmado. No se hace una
+  verificación automática con otra conexión ni se implementa reconciliación:
+  estos casos requieren revisión manual de PostgreSQL y del almacén antes de
+  eliminar nada. Tras un error así, se debe consultar el historial antes de
+  repetir la entrega. Tampoco se garantiza recuperación ante la terminación
+  abrupta del proceso; PostgreSQL y el almacén no son una transacción distribuida.
+
+| Código | Motivo |
+|---|---|
+| `201` | Documento entregado y pendiente de revisión |
+| `404` | La tarea no existe |
+| `409` | Asignación cerrada, paso de otro tipo, tarea que no está en curso o documento ya pendiente o aceptado |
+| `413` | El fichero supera `MAXIMO_SUBIDA_MB` (32 MB por defecto) |
+| `415` | Tipo MIME no permitido para documentos |
+| `422` | Petición incorrecta, falta el fichero, nombre vacío o con NUL, o fichero vacío |
+
+Los formatos y el límite de tamaño son compartidos con contenidos. La validación
+de formato usa el tipo MIME declarado, como en la API de contenidos; no verifica
+la firma binaria de documentos o imágenes. El acceso sigue pendiente de login,
+igual que el resto de rutas actuales.
+
+La revisión usa `PATCH /api/documentos/{id}` con un cuerpo JSON:
+
+```json
+{"estado": "rechazado", "comentario_revision": "Falta la firma en la última página."}
+```
+
+Para aceptar basta `{"estado": "aceptado"}`. El comentario se recorta y, al
+rechazar, no puede faltar ni contener solo espacios. Los caracteres NUL se
+rechazan con `422` tanto en nombres de fichero como en comentarios de revisión,
+antes de guardar ficheros o modificar la base de datos. No se admiten campos extra:
+el revisor, la fecha de revisión y las fechas de tarea no se eligen en la petición.
+
+- **Revisor provisional:** `usuarios.obtener_admin_provisional` devuelve el
+  `usuario.id = 1` (Laura), igual que el admin provisional del frontend. Se
+  comprueba que existe, tiene rol `admin` y está activo. La dependencia se
+  sustituirá al integrar Identity Platform; todavía no autentica peticiones.
+- **Condiciones:** el documento debe estar pendiente, ligado a una tarea de tipo
+  `subir` en curso y a una asignación abierta. Un documento sin tarea no se revisa
+  mediante este flujo.
+- **Aceptar:** guarda comentario, revisor y momento de revisión; completa la
+  tarea con la fecha actual de PostgreSQL, conserva su inicio y registra el
+  momento de finalización. Reutiliza bloqueantes, fases paralelas y comienzo
+  automático de las tareas siguientes de #60.
+- **Rechazar:** guarda la revisión y conserva exactamente el estado y las fechas
+  de la tarea. Admite después una nueva entrega, conservando el intento rechazado.
+- **Atomicidad:** documento, tarea y avance se confirman juntos. Un fallo en
+  cualquiera de sus actualizaciones o un error SQL confirmado en `COMMIT`
+  revierte todos los cambios. Una pérdida de conexión durante la confirmación
+  no demuestra que PostgreSQL haya revertido: se debe comprobar el estado
+  registrado antes de repetir la revisión. Revisar no modifica ni elimina ficheros.
+- **Concurrencia:** primero se bloquea la asignación y después el documento.
+  Dos revisiones de un mismo pendiente se ejecutan en orden: una responde `200`
+  y la otra `409`, sin sobrescribir la revisión registrada. La entrega usa el
+  mismo bloqueo y no puede sustituir al pendiente ni al aceptado.
+
+| Código de revisión | Motivo |
+|---|---|
+| `200` | Documento revisado y, si se acepta, tarea completada |
+| `404` | El documento no existe |
+| `409` | Documento ya revisado, sin tarea, asignación cerrada, tarea no entregable o bloqueada |
+| `422` | Cuerpo incorrecto, comentario de rechazo vacío, comentario con NUL o campos extra |
+| `503` | El administrador provisional no existe, está inactivo o no tiene rol admin |
+
+### Listado, historial y descarga
+
+- **Listado del equipo:** `GET /api/documentos` devuelve los metadatos del
+  documento y su revisión, más `cliente_nombre`, `cliente_apellidos`,
+  `tarea_nombre`, `fase_nombre`, `programa`, `pais_origen`, `pais_destino`,
+  `asignacion_id`, `asignacion_cerrada` y `revisor_nombre`. Los identificadores
+  permiten abrir el recorrido y pedir el historial de la tarea. No se devuelven
+  emails, teléfonos ni claves de almacenamiento. Sin contacto, nombre y apellidos
+  son `null`; un documento sin tarea conserva contexto de clienta y los campos
+  correspondientes a tarea, fase y asignación son `null`.
+- **Filtro:** `estado` admite `pendiente`, `aceptado` y `rechazado`; otro valor
+  devuelve `422`. Sin filtro se incluyen todos los intentos, también de
+  asignaciones cerradas y documentos sin tarea. Con `estado=pendiente` solo se
+  muestran entregas de tareas `subir` en curso y asignaciones abiertas, porque
+  son las que admiten revisión. El orden siempre es `subido_en`, `id`, ascendente.
+  Los filtros de búsqueda del mockup no se añaden en esta issue.
+- **Historial:** `GET /api/tareas/{id}/documentos` devuelve un array con todos
+  los intentos de esa tarea, incluidos los rechazados, sin modificar ninguno.
+  Cada intento incluye sus metadatos, comentario, `revisado_por`, `revisado_en`
+  y `revisor_nombre`. Los pendientes llevan los datos de revisión a `null`.
+  Se ordenan por fecha de entrega e id, del primero al último. Una tarea
+  existente sin entregas devuelve `[]`; una inexistente, `404`. La consulta no
+  exige que la tarea esté en curso y funciona en asignaciones cerradas.
+- **Portal de la clienta:** la #51 puede obtener el último intento y el motivo
+  del rechazo desde el historial, y entregar mediante el POST existente. Las
+  tareas que todavía no tienen entregas deben obtenerse del recorrido; este
+  incremento no añade un listado de tareas documentales ni amplía ese contrato.
+  El recorrido actual no devuelve el tipo del paso: esa información deberá
+  incorporarse al preparar el contrato de las pantallas #49/#51.
+- **Descarga:** `GET /api/documentos/{id}/fichero` obtiene la clave desde
+  PostgreSQL y la resuelve exclusivamente mediante `almacenamiento.abrir`.
+  No recibe una ruta de fichero del navegador. Se validan también las claves
+  almacenadas: una ruta que salga del almacén, incluso por un enlace simbólico,
+  se rechaza. Usa `Content-Disposition: attachment` con `nombre_original` y el
+  MIME registrado. La ausencia del documento, un fichero perdido o una clave
+  no válida devuelve `404` sin exponer la ruta interna. Los ficheros de intentos
+  rechazados y de asignaciones cerradas siguen siendo consultables.
+  La apertura efectiva se realiza antes de enviar cabeceras; si no se puede
+  abrir el fichero, se devuelve `404`. No se delega esa apertura mediante la
+  extensión ASGI `pathsend`. `FileResponse` conserva las descargas por rangos
+  y garantiza el cierre del descriptor, también ante una desconexión del cliente,
+  mediante su contexto de cierre protegido frente a cancelaciones. Si la lectura
+  falla después de enviar las cabeceras, el estado HTTP ya no puede cambiarse a
+  `404`: la transferencia se interrumpe y el fichero se cierra.
+- **Caché:** las respuestas correctas de listado, historial y descarga llevan
+  `Cache-Control: no-store`; la descarga también lleva
+  `X-Content-Type-Options: nosniff`.
+
+### Acceso a documentos y datos personales
+
+**Estas rutas todavía no implementan autenticación ni autorización. El admin
+provisional solo identifica al revisor; no es un mecanismo de seguridad.** Los
+identificadores y la ausencia de rutas internas en JSON tampoco protegen el
+acceso. No se deben publicar con documentos o datos personales reales hasta
+implementar los controles de acceso.
+
+Al integrar Identity Platform, el backend deberá validar la identidad y comprobar
+rol y propiedad antes de consultar o devolver metadatos, comentarios o ficheros:
+
+| Operación | Restricción que debe implementarse con autenticación real |
+|---|---|
+| Listado global de documentos | Solo rol `admin` |
+| Revisión y aceptación/rechazo | Solo rol `admin`, con revisor obtenido de la identidad verificada |
+| Historial y descarga | La clienta propietaria del documento/tarea o un admin autorizado |
+| Entrega | Comprobar la propiedad de la tarea y los permisos de la identidad verificada |
+
+La propiedad se debe comprobar en PostgreSQL mediante la relación entre usuario,
+clienta, asignación, tarea y documento. Un `cliente_id` enviado por el navegador
+no sirve como autorización. Los objetos de Cloud Storage deberán seguir privados;
+si se usan URLs firmadas, solo se emitirán después de comprobar estos permisos.
+
+## Ficheros de contenidos y entregas
+
+- **Dónde se guardan:** en la carpeta de `ALMACENAMIENTO_DIR` (en Docker, el volumen `ficheros`), bajo `contenidos/` o `documentos/`. En la base de datos solo va su clave (`ruta_bucket`), que será la ruta en el bucket de Cloud Storage; cuando llegue, las operaciones de almacenamiento siguen centralizadas en `almacenamiento.py`.
 - **Formatos:** vídeos en MP4 (su duración se lee del fichero) y documentos en PDF, Word, PNG o JPG.
 - **Tamaño máximo:** 32 MB, que es lo máximo que acepta Cloud Run por petición. Se cambia con `MAXIMO_SUBIDA_MB`, y entonces hay que cambiar también `client_max_body_size` en [`frontend/nginx.conf`](../frontend/nginx.conf). Los vídeos más grandes tendrán que subirse directamente al bucket con una URL firmada.
 - **Pendiente:** las rutas no comprueban todavía quién llama; llegará con el login (Identity Platform).
@@ -97,6 +285,9 @@ Una tarea es un paso del recorrido de una clienta. Solo se completa: la aplicaci
 app/
 ├── main.py             La aplicación y sus endpoints sencillos
 ├── contenidos.py       API de contenidos (un router aparte)
+├── documentos.py       Entrega, revisión, listado, historial y descarga
+├── ficheros.py         Validación y subida compartida de ficheros
+├── usuarios.py         Dependencia del administrador provisional
 ├── clientas.py         Listado de clientas y perfil activo
 ├── tareas.py           Completar, omitir y deshacer tareas; pone en curso lo siguiente
 ├── paises.py           Resumen de cada país para la pantalla de Países

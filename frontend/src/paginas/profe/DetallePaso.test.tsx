@@ -65,6 +65,34 @@ test.each([
   expect(screen.queryByText(/pasos anteriores sin completar/) !== null).toBe(avisa)
 })
 
+test('si se marca pero falla la actualización, el recorrido sigue y se puede reintentar', async () => {
+  const respuestas: Parameters<typeof simularApi>[0] = {
+    [VER_RECORRIDO]: { datos: con({}) },
+    [COMPLETAR]: { datos: {} },
+  }
+  const peticiones = simularApi(respuestas)
+  abrir()
+
+  await userEvent.click(await screen.findByRole('button', MARCAR))
+  respuestas[VER_RECORRIDO] = { estado: 500 }
+  await userEvent.click(screen.getAllByRole('button', MARCAR)[1])
+
+  expect((await screen.findByRole('alert')).textContent).toContain('Tu cambio está guardado')
+  expect(screen.getByRole('heading', { name: 'Tarea 1' })).toBeTruthy()
+  expect(screen.queryByRole('button', MARCAR)).toBeNull() // no se puede marcar dos veces
+
+  // Si vuelve a fallar, el aviso sigue
+  await userEvent.click(screen.getByRole('button', { name: 'Actualizar' }))
+  expect(await screen.findByRole('button', { name: 'Actualizar' })).toBeTruthy()
+
+  respuestas[VER_RECORRIDO] = { datos: con({ estado: 'hecha' }) }
+  await userEvent.click(screen.getByRole('button', { name: 'Actualizar' }))
+
+  expect(await screen.findByText('Este paso ya está completado.')).toBeTruthy()
+  expect(screen.queryByRole('alert')).toBeNull()
+  expect(peticiones.filter(({ peticion }) => peticion === COMPLETAR)).toHaveLength(1)
+})
+
 test('si cancela, no se marca', async () => {
   const peticiones = simularApi({ [VER_RECORRIDO]: { datos: con({}) } })
   abrir()

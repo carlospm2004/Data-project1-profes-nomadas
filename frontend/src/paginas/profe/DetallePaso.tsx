@@ -41,7 +41,7 @@ function DetallePaso() {
 }
 
 function QueHacer({ tarea, recorrido }: { tarea: Tarea; recorrido: Recorrido }) {
-  const { recargar } = usePortal()
+  const { recargar, desactualizado } = usePortal()
   const [confirmando, setConfirmando] = useState(false)
   const [error, setError] = useState('')
 
@@ -72,9 +72,14 @@ function QueHacer({ tarea, recorrido }: { tarea: Tarea; recorrido: Recorrido }) 
         )}
       </div>
       <Situacion tarea={tarea} cerrado={recorrido.fecha_fin !== null}>
-        <button type="button" className="boton" onClick={() => setConfirmando(true)}>
-          <Icono nombre="marcar" /> Marcar como hecho
-        </button>
+        {/* Con el recorrido de antes, podría estar ya marcado */}
+        {desactualizado ? (
+          <p className="nota">Actualiza tu recorrido para seguir marcando pasos.</p>
+        ) : (
+          <button type="button" className="boton" onClick={() => setConfirmando(true)}>
+            <Icono nombre="marcar" /> Marcar como hecho
+          </button>
+        )}
       </Situacion>
       {error && (
         <p className="alerta" role="alert">

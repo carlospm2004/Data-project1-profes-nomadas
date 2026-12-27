@@ -370,10 +370,38 @@ def crear_paso(fase_id: int, datos: PasoNuevo, conexion: Conexion) -> Paso:
 
 @router.patch("/api/pasos/{paso_id}")
 def editar_paso(paso_id: int, datos: PasoCambios, conexion: Conexion) -> Paso:
-    buscar_paso(conexion, paso_id)
-    columnas = list(PasoCambios.model_fields)
-    actualizar(conexion, "paso", paso_id, cambios(datos, columnas))
-    return buscar_paso(conexion, paso_id)
+    try:
+        with conexion.transaction():
+            # FOR UPDATE también se coordina con las nuevas tareas que referencian
+            # el paso: la comprobación no puede adelantarse a su inserción.
+            conexion.execute("SELECT id FROM paso WHERE id = %s FOR UPDATE", (paso_id,))
+            actual = buscar_paso(conexion, paso_id)
+            valores = cambios(datos, list(PasoCambios.model_fields))
+            tipo = valores.get("tipo", actual["tipo"])
+            if (
+                tipo != actual["tipo"]
+                and "subir" in (actual["tipo"], tipo)
+                and actual["tareas"]
+            ):
+                raise error(
+                    status.HTTP_409_CONFLICT,
+                    "No se puede cambiar desde o hacia subir un paso con tareas asignadas.",
+                )
+            if valores:
+                # Las columnas proceden del modelo, nunca de nombres de la petición.
+                asignaciones = ", ".join(
+                    f"{columna} = %({columna})s" for columna in valores
+                )
+                conexion.execute(
+                    f"UPDATE paso SET {asignaciones} WHERE id = %(id)s",
+                    valores | {"id": paso_id},
+                )
+            return buscar_paso(conexion, paso_id)
+    except psycopg.errors.ForeignKeyViolation:
+        raise error(
+            status.HTTP_422_UNPROCESSABLE_CONTENT,
+            "El país, el contenido o el hito elegido no existe.",
+        ) from None
 
 
 @router.put("/api/fases/{fase_id}/orden")

@@ -6,7 +6,6 @@ almacenamiento; los enlaces solo guardan su URL. La tabla es `contenido`
 """
 
 import math
-import os
 from datetime import datetime
 from typing import Annotated, Literal
 
@@ -17,37 +16,14 @@ from mutagen import MutagenError
 from mutagen.mp4 import MP4
 from pydantic import BaseModel
 
-from app import almacenamiento
+from app import almacenamiento, ficheros
 from app.db import obtener_conexion
+from app.ficheros import NOMBRE, SE_DESCARGAN
 
 router = APIRouter(prefix="/api/contenidos", tags=["contenidos"])
 
 Conexion = Annotated[psycopg.Connection, Depends(obtener_conexion)]
 Tipo = Literal["video", "documento", "enlace"]
-
-# Cloud Run no acepta peticiones de más de 32 MB, así que es el máximo que
-# tiene sentido. Los vídeos más grandes tendrán que subirse directamente al
-# bucket con una URL firmada cuando llegue Cloud Storage.
-MAXIMO_POR_DEFECTO = 32 * 1024 * 1024
-
-# Tipos de fichero permitidos para cada tipo de contenido, con su extensión.
-# Los vídeos solo en MP4: se ven en cualquier navegador y se puede leer su duración.
-FORMATOS: dict[str, dict[str, str]] = {
-    "video": {"video/mp4": "mp4"},
-    "documento": {
-        "application/pdf": "pdf",
-        "application/msword": "doc",
-        "application/vnd.openxmlformats-officedocument.wordprocessingml.document": "docx",
-        "image/png": "png",
-        "image/jpeg": "jpg",
-    },
-}
-
-# Los navegadores no saben enseñar un Word: se descarga.
-SE_DESCARGAN = {"doc", "docx"}
-
-# Cómo se nombra cada tipo en los mensajes de error.
-NOMBRE = {"video": "vídeo", "documento": "documento", "enlace": "enlace"}
 
 COLUMNAS = """
     id, tipo, titulo, url_externa, tipo_mime, tamano_bytes, duracion_seg, fecha_subida,
@@ -85,12 +61,6 @@ class FaseQueLoUsa(BaseModel):
     pasos: list[PasoQueLoUsa]
 
 
-def maximo_bytes() -> int:
-    """Tamaño máximo de subida (variable MAXIMO_SUBIDA_MB, en megas)."""
-    megas = os.getenv("MAXIMO_SUBIDA_MB")
-    return int(megas) * 1024 * 1024 if megas else MAXIMO_POR_DEFECTO
-
-
 def error(codigo: int, mensaje: str) -> HTTPException:
     return HTTPException(status_code=codigo, detail=mensaje)
 
@@ -117,27 +87,8 @@ def validar_url(url: str) -> str:
 def guardar_fichero(tipo: str, fichero: UploadFile) -> dict:
     """Guarda el fichero y devuelve los campos de la tabla que salen de él.
     Si no es válido, no deja nada guardado."""
-    formatos = FORMATOS[tipo]
-    if fichero.content_type not in formatos:
-        permitidos = ", ".join(formatos.values())
-        raise error(
-            status.HTTP_415_UNSUPPORTED_MEDIA_TYPE,
-            f"Formato no permitido para un {NOMBRE[tipo]}. Formatos válidos: {permitidos}.",
-        )
-    maximo = maximo_bytes()
-    try:
-        clave, tamano = almacenamiento.guardar(
-            fichero.file, "contenidos", formatos[fichero.content_type], maximo
-        )
-    except almacenamiento.FicheroDemasiadoGrande:
-        raise error(
-            status.HTTP_413_CONTENT_TOO_LARGE,
-            f"El fichero supera el máximo de {maximo // (1024 * 1024)} MB.",
-        ) from None
-    if tamano == 0:
-        almacenamiento.borrar(clave)
-        raise error(status.HTTP_422_UNPROCESSABLE_CONTENT, "El fichero está vacío.")
-
+    campos = ficheros.guardar_fichero(fichero, tipo=tipo, carpeta="contenidos")
+    clave = campos["ruta_bucket"]
     duracion = None
     if tipo == "video":
         try:
@@ -152,12 +103,7 @@ def guardar_fichero(tipo: str, fichero: UploadFile) -> dict:
             )
         duracion = max(1, math.ceil(segundos))
 
-    return {
-        "ruta_bucket": clave,
-        "tipo_mime": fichero.content_type,
-        "tamano_bytes": tamano,
-        "duracion_seg": duracion,
-    }
+    return campos | {"duracion_seg": duracion}
 
 
 def buscar(conexion: psycopg.Connection, contenido_id: int) -> dict:

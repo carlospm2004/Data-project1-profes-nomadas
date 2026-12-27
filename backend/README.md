@@ -30,6 +30,7 @@ Si el contenedor `api` de Docker está encendido, ocupa el puerto 8000: apágalo
 | `GET /api/clientas/{cliente_id}` | Su ficha: contacto, datos del proceso, estado y desde cuándo, responsable y perfil activo. De baja, los datos personales valen `null` |
 | `PATCH /api/clientas/{cliente_id}` | Cambiar solo lo que se envía; con `null` se vacía un dato opcional. `409` si el email ya lo tiene otra, si está de baja o si cambia el programa, el origen o el destino con un perfil asignado |
 | `PATCH /api/clientas/{cliente_id}/estado` | Cambiar su estado o corregir la fecha del último cambio. Recibe `{"estado": "pausada", "fecha": "2026-12-20"}` (la fecha es opcional: sin ella, hoy) y devuelve su ficha. `409` si el cambio no está permitido o ya está en ese estado; `422` si la fecha no es válida |
+| `POST /api/clientas/{cliente_id}/baja` | Darla de baja y borrar sus datos personales y sus ficheros. **No se puede deshacer.** Admite `{"fecha": "2026-12-20"}`; sin ella, hoy. `409` si ya está de baja; `422` si la fecha no es válida; `500` si no se puede borrar algún fichero: la baja no se hace y se puede repetir |
 | `GET /api/equipo` | Las personas del equipo que pueden ser responsables: `id` y `nombre` |
 | `GET /api/clientas/{cliente_id}/perfiles` | Perfiles compatibles activos con su número de pasos. Solo incluye perfiles con pasos. |
 | `POST /api/clientas/{cliente_id}/asignaciones` | Recibe `{"perfil_id": 3}` y devuelve `asignacion_id` y `tareas_generadas` (201). El primer paso queda en curso. Requiere un perfil activo con pasos del mismo programa, origen y destino. Si ya hay una asignación activa, o la clienta está colocada o de baja, devuelve 409. |
@@ -78,9 +79,12 @@ La documentación completa se genera sola en http://localhost:8000/docs.
 | `activa` | `pausada` o `colocada` | En pausa sigue abierto; al colocarla se cierra ese día |
 | `pausada` | `activa` o `colocada` | Lo mismo |
 | `colocada` | `activa` | Se reabre donde estaba |
+| Cualquiera menos `baja` | `baja`, con su propia ruta | Se cierra, si no lo estaba |
 
 - **Fechas:** ninguna puede ser futura ni anterior al cambio de estado anterior. La de colocarla, tampoco anterior al inicio de su recorrido.
 - **Corregir la fecha:** enviar el estado que ya tiene, con `fecha`, cambia la de su último cambio. En una colocada se mueve también el cierre del recorrido. La del primer estado es la fecha de alta y se corrige en la ficha.
+- **Baja:** se borran `cliente_contacto`, su `usuario`, sus `documento`s con sus ficheros, `crm_id`, `objetivo` y `titulacion`. Se quedan su recorrido y sus cambios de estado, sin nombre, para las métricas. Es definitiva: ni la ficha ni la fecha se pueden cambiar. Si vuelve, es un alta nueva, y puede usar el mismo email.
+- **Si la baja falla a medias:** los ficheros se borran lo último, justo antes de confirmar. Si alguno falla, la base de datos se queda como estaba y se puede repetir.
 - **En pausa** se pueden seguir marcando tareas.
 - **Colocada no depende del paso «Empieza a trabajar»:** son dos cosas que se marcan por separado. Con el recorrido cerrado ya no se pueden marcar pasos.
 
@@ -138,7 +142,7 @@ app/
 ├── contenidos.py       API de contenidos (un router aparte)
 ├── clientas.py         Listado de clientas y perfil activo
 ├── fichas.py           Alta, consulta y edición de una clienta, y lista del equipo
-├── estados.py          Cambios de estado de una clienta y su historial
+├── estados.py          Cambios de estado de una clienta, su historial y la baja
 ├── tareas.py           Completar, omitir, deshacer y corregir tareas; pone en curso lo siguiente
 ├── progreso.py         Avance, retrasos, ritmo y avisos de cada clienta
 ├── paises.py           Resumen de cada país para la pantalla de Países

@@ -2,8 +2,10 @@
 
 cliente.estado dice cómo está hoy; cambio_estado guarda cada cambio con su fecha
 real. Se escriben siempre en la misma transacción, para que no se contradigan.
+La baja borra sus datos personales y es definitiva.
 """
 
+import logging
 from datetime import date
 from typing import Annotated, Literal
 
@@ -11,11 +13,14 @@ import psycopg
 from fastapi import APIRouter, Depends, HTTPException
 from pydantic import BaseModel
 
+from app import almacenamiento
 from app.db import obtener_conexion
 from app.fichas import Ficha, leer_ficha
 
 router = APIRouter(tags=["clientas"])
 Conexion = Annotated[psycopg.Connection, Depends(obtener_conexion)]
+
+registro = logging.getLogger(__name__)
 
 # A qué estado se puede pasar desde cada uno. La baja va aparte: borra datos.
 CAMBIOS_PERMITIDOS = {
@@ -30,6 +35,10 @@ class CambioEstado(BaseModel):
     # El día real del cambio; si no llega, es hoy.
     # Con el estado que ya tiene, corrige la fecha de ese cambio.
     fecha: date | None = None
+
+
+class Baja(BaseModel):
+    fecha: date | None = None  # el día real; si no llega, es hoy
 
 
 def reservar_clienta(conexion: psycopg.Connection, cliente_id: int) -> dict:
@@ -162,3 +171,63 @@ def cambiar_estado(cliente_id: int, datos: CambioEstado, conexion: Conexion) -> 
             reabrir_recorrido(conexion, cliente_id, ultimo["fecha"])
         guardar_cambio(conexion, cliente_id, nuevo, fecha)
         return leer_ficha(conexion, cliente_id)
+
+
+def borrar_datos_personales(conexion: psycopg.Connection, clienta: dict) -> list[str]:
+    """Borra de la base de datos lo que la identifica y devuelve las claves de sus
+    ficheros. Se quedan su recorrido y sus cambios de estado, sin nombre."""
+    documentos = conexion.execute(
+        "DELETE FROM documento WHERE cliente_id = %s RETURNING ruta_bucket",
+        (clienta["id"],),
+    ).fetchall()
+    conexion.execute(
+        "DELETE FROM cliente_contacto WHERE cliente_id = %s", (clienta["id"],)
+    )
+    # objetivo y titulacion son textos libres: pueden llevar datos personales.
+    conexion.execute(
+        "UPDATE cliente SET usuario_id = NULL, crm_id = NULL, objetivo = NULL,"
+        " titulacion = NULL WHERE id = %s",
+        (clienta["id"],),
+    )
+    conexion.execute(
+        "DELETE FROM usuario WHERE id = %s AND rol = 'clienta'",
+        (clienta["usuario_id"],),
+    )
+    return [d["ruta_bucket"] for d in documentos]
+
+
+@router.post("/api/clientas/{cliente_id}/baja")
+def dar_de_baja(
+    cliente_id: int, conexion: Conexion, datos: Baja | None = None
+) -> Ficha:
+    """Borra sus datos personales y sus ficheros. No se puede deshacer.
+
+    Los ficheros se borran lo último, justo antes de confirmar. Si alguno falla, la
+    base de datos se queda como estaba, con las rutas de todos, y se puede repetir:
+    borrar un fichero que ya no está no da error.
+    """
+    with conexion.transaction():
+        clienta = reservar_clienta(conexion, cliente_id)
+        fecha = (datos and datos.fecha) or clienta["hoy"]
+        ultimo = clienta["cambios"][0] if clienta["cambios"] else None
+        comprobar_fecha(clienta, fecha, ultimo)
+        cerrar_recorrido(conexion, cliente_id, fecha)
+        guardar_cambio(conexion, cliente_id, "baja", fecha)
+        claves = borrar_datos_personales(conexion, clienta)
+        ficha = leer_ficha(conexion, cliente_id)
+        try:
+            for clave in claves:
+                almacenamiento.borrar(clave)
+        except (OSError, ValueError) as fallo:
+            # Sin la ruta ni el nombre del fichero, que pueden ser datos personales.
+            registro.error(
+                "Baja de la clienta %s: no se ha podido borrar un fichero (%s)",
+                cliente_id,
+                type(fallo).__name__,
+            )
+            raise HTTPException(
+                500,
+                "No se han podido borrar todos sus ficheros, así que la baja no se ha "
+                "completado. Vuelve a intentarlo.",
+            ) from None
+    return ficha

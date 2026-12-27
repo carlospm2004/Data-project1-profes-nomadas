@@ -20,7 +20,15 @@ from starlette.types import Message, Receive, Scope, Send
 
 from app import almacenamiento, ficheros
 from app.db import obtener_conexion
-from app.tareas import CambioTarea, aplicar_cambio, buscar_tarea, reservar_asignacion
+from app.tareas import (
+    CambioTarea,
+    TareaActualizada,
+    aplicar_cambio,
+    buscar_tarea,
+    comprobar_bloqueante,
+    leer_recorrido,
+    reservar_asignacion,
+)
 from app.usuarios import obtener_admin_provisional
 
 router = APIRouter(tags=["documentos"])
@@ -54,6 +62,10 @@ class Documento(BaseModel):
 
 class DocumentoConRevision(Documento):
     revisor_nombre: str | None
+
+
+class DocumentoRevisado(Documento):
+    tarea: TareaActualizada | None = None
 
 
 class DocumentoListado(DocumentoConRevision):
@@ -93,6 +105,7 @@ class DescargaDocumento(FileResponse):
 
     async def __call__(self, scope: Scope, receive: Receive, send: Send) -> None:
         scope = dict(scope)
+        solo_cabeceras = scope["method"].upper() == "HEAD"
         scope["extensions"] = {
             clave: valor
             for clave, valor in scope.get("extensions", {}).items()
@@ -107,19 +120,36 @@ class DescargaDocumento(FileResponse):
             await send(mensaje)
 
         try:
-            await super().__call__(scope, receive, enviar)
+            if solo_cabeceras:
+                # FileResponse solo comprueba stat en HEAD. Abrir aquí evita
+                # anunciar como disponible un fichero que no puede abrirse.
+                # Range solo corresponde a GET: HEAD describe el fichero entero.
+                scope["headers"] = [
+                    (nombre, valor)
+                    for nombre, valor in scope.get("headers", [])
+                    if nombre.lower() not in (b"range", b"if-range")
+                ]
+                async with self._open_file() as (_, stat):
+                    self.stat_result = stat
+                    self.set_stat_headers(stat)
+                    await super().__call__(scope, receive, enviar)
+            else:
+                await super().__call__(scope, receive, enviar)
         except OSError:
             if iniciada:
                 # Tras enviar las cabeceras no se puede sustituir el estado HTTP.
                 raise
-            await JSONResponse(
+            respuesta = JSONResponse(
                 status_code=404,
                 content={"detail": "El fichero no está disponible."},
                 headers={
                     "Cache-Control": "no-store",
                     "X-Content-Type-Options": "nosniff",
                 },
-            )(scope, receive, send)
+            )
+            if solo_cabeceras:
+                respuesta.body = b""
+            await respuesta(scope, receive, send)
 
 
 def conexion_incierta(
@@ -144,7 +174,7 @@ def conexion_incierta(
     responses={
         404: {"description": "La tarea no existe."},
         409: {
-            "description": "Asignación cerrada, tarea no entregable o documento pendiente o aceptado."
+            "description": "Asignación cerrada, tarea no entregable o bloqueada, o documento pendiente o aceptado."
         },
         413: {"description": "El fichero supera el tamaño máximo configurado."},
         415: {"description": "El formato del fichero no está permitido."},
@@ -158,7 +188,7 @@ def entregar_documento(
     conexion: Conexion,
     fichero: Annotated[UploadFile, File()],
 ) -> Documento:
-    """Entrega un fichero a una tarea de tipo subir que esté en curso.
+    """Entrega a una tarea subir pendiente o en curso, si ningún bloqueante la frena.
 
     La asignación debe estar abierta y la tarea no puede tener otra entrega
     pendiente de revisión. Crea un intento nuevo sin completar la tarea ni
@@ -173,7 +203,7 @@ def entregar_documento(
             reservar_asignacion(conexion, tarea_id)
             tarea = conexion.execute(
                 """
-                SELECT t.estado, p.tipo, a.cliente_id, a.fecha_fin
+                SELECT t.estado, t.asignacion_id, p.tipo, a.cliente_id, a.fecha_fin
                 FROM tarea_cliente t
                 JOIN paso p ON p.id = t.paso_id
                 JOIN asignacion a ON a.id = t.asignacion_id
@@ -191,9 +221,10 @@ def entregar_documento(
                 raise HTTPException(
                     409, "Solo las tareas de tipo subir admiten entregas."
                 )
-            if tarea["estado"] != "en_curso":
+            if tarea["estado"] not in ("pendiente", "en_curso"):
                 raise HTTPException(
-                    409, "Solo se pueden entregar documentos a tareas en curso."
+                    409,
+                    "Solo se pueden entregar documentos a tareas pendientes o en curso.",
                 )
             aceptado = conexion.execute(
                 "SELECT id FROM documento"
@@ -214,6 +245,9 @@ def entregar_documento(
                 raise HTTPException(
                     409, "La tarea ya tiene un documento pendiente de revisión."
                 )
+            comprobar_bloqueante(
+                leer_recorrido(conexion, tarea["asignacion_id"]), tarea_id
+            )
             if not fichero.filename or not fichero.filename.strip():
                 raise HTTPException(422, "El nombre del fichero no puede estar vacío.")
             if "\x00" in fichero.filename:
@@ -269,7 +303,7 @@ def entregar_documento(
     responses={
         404: {"description": "El documento no existe."},
         409: {
-            "description": "Documento no revisable, recorrido cerrado o tarea bloqueada."
+            "description": "Transición no permitida, recorrido cerrado, tarea incoherente o cambio incompatible con una entrega pendiente."
         },
         422: {"description": "Estado, comentario o campos de revisión incorrectos."},
         503: {"description": "El administrador provisional no está disponible."},
@@ -277,11 +311,11 @@ def entregar_documento(
 )
 def revisar_documento(
     documento_id: int, datos: RevisionDocumento, conexion: Conexion, admin: Admin
-) -> Documento:
-    """Revisa un pendiente. Aceptarlo completa su tarea en la misma transacción.
+) -> DocumentoRevisado:
+    """Revisa un pendiente o rectifica un aceptado a rechazado de forma atómica.
 
     El revisor procede de la dependencia del backend. Los documentos aceptados
-    no pueden sustituirse ni sus tareas reabrirse manualmente.
+    no pueden sustituirse. Cada entrega conserva únicamente su última revisión.
     """
     with conexion.transaction():
         # Localiza la tarea sin reservar el documento antes que la asignación.
@@ -299,17 +333,31 @@ def revisar_documento(
         ).fetchone()
         if documento is None:
             raise HTTPException(404, "No se encontró el documento.")
-        if documento["estado"] != "pendiente":
-            raise HTTPException(409, "Solo se pueden revisar documentos pendientes.")
+        rectificar = documento["estado"] == "aceptado" and datos.estado == "rechazado"
+        if documento["estado"] != "pendiente" and not rectificar:
+            raise HTTPException(
+                409,
+                "Solo se revisan pendientes o se rectifica un aceptado a rechazado.",
+            )
         tarea = buscar_tarea(conexion, tarea_id)
         if tarea["recorrido_cerrado"]:
             raise HTTPException(
                 409, "El recorrido está cerrado y no admite revisiones."
             )
-        if tarea["tipo"] != "subir" or tarea["estado"] != "en_curso":
+        estados = ("hecha",) if rectificar else ("pendiente", "en_curso")
+        if tarea["tipo"] != "subir" or tarea["estado"] not in estados:
             raise HTTPException(
-                409, "La tarea debe ser de tipo subir y estar en curso."
+                409, "El estado de la tarea documental no permite esa revisión."
             )
+        if (
+            rectificar
+            and conexion.execute(
+                "SELECT id FROM documento WHERE tarea_cliente_id = %s"
+                " AND estado = 'aceptado' AND id <> %s LIMIT 1",
+                (tarea_id, documento_id),
+            ).fetchone()
+        ):
+            raise HTTPException(409, "La tarea tiene otro documento aceptado.")
         revisor = conexion.execute(
             "SELECT id FROM usuario WHERE id = %s AND rol = 'admin' AND activo",
             (admin,),
@@ -325,11 +373,14 @@ def revisar_documento(
             """,
             (datos.estado, datos.comentario_revision, admin, documento_id),
         ).fetchone()
-        if datos.estado == "aceptado":
-            # La revisión ya no está pendiente, pero aún no se ha confirmado.
-            # Cualquier error en el avance revierte también esta aceptación.
-            aplicar_cambio(tarea_id, CambioTarea(estado="hecha"), conexion, tarea)
-        return Documento(**revisado)
+        actualizada = None
+        if datos.estado == "aceptado" or rectificar:
+            # La revisión aún no está confirmada: un fallo revierte ambas partes.
+            estado = "pendiente" if rectificar else "hecha"
+            actualizada = aplicar_cambio(
+                tarea_id, CambioTarea(estado=estado), conexion, tarea
+            )
+        return DocumentoRevisado(**revisado, tarea=actualizada)
 
 
 @router.get("/api/documentos")
@@ -366,7 +417,7 @@ def listar_documentos(
         WHERE (%(estado)s::text IS NULL OR d.estado = %(estado)s)
           AND (%(estado)s::text IS DISTINCT FROM 'pendiente' OR (
               a.id IS NOT NULL AND a.fecha_fin IS NULL
-              AND t.estado = 'en_curso' AND p.tipo = 'subir'
+              AND t.estado IN ('pendiente', 'en_curso') AND p.tipo = 'subir'
           ))
         ORDER BY d.subido_en, d.id
         """,
@@ -404,14 +455,23 @@ def historial_documentos(
     ).fetchall()
 
 
+@router.head("/api/documentos/{documento_id}/fichero", include_in_schema=False)
 @router.get(
     "/api/documentos/{documento_id}/fichero",
+    response_class=DescargaDocumento,
     responses={
-        404: {"description": "El documento no existe o su fichero no está disponible."}
+        200: {
+            "description": "PDF e imágenes inline; Word attachment, con el nombre original.",
+            "content": {
+                mime: {"schema": {"type": "string", "format": "binary"}}
+                for mime in ficheros.FORMATOS["documento"]
+            },
+        },
+        404: {"description": "El documento no existe o su fichero no está disponible."},
     },
 )
 def descargar_documento(documento_id: int, conexion: Conexion) -> DescargaDocumento:
-    """Descarga el fichero como adjunto con su nombre original.
+    """Abre PDF e imágenes; descarga Word, siempre con el nombre original.
 
     La petición solo selecciona un id; la clave se lee de PostgreSQL y se valida
     en almacenamiento. Pendiente de autenticación: exigir propiedad o rol admin
@@ -431,6 +491,10 @@ def descargar_documento(documento_id: int, conexion: Conexion) -> DescargaDocume
         ruta,
         media_type=documento["tipo_mime"],
         filename=documento["nombre_original"],
-        content_disposition_type="attachment",
+        content_disposition_type=(
+            "attachment"
+            if ruta.suffix.lstrip(".") in ficheros.SE_DESCARGAN
+            else "inline"
+        ),
         headers={"Cache-Control": "no-store", "X-Content-Type-Options": "nosniff"},
     )

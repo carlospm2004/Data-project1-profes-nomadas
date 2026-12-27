@@ -132,7 +132,9 @@ def test_no_se_revisa_dos_veces(entrega, documento, primera):
     antes, recorrido = documentos(entrega), tareas(entrega)
     respuesta = revisar(entrega, documento)
     assert respuesta.status_code == 409
-    assert respuesta.json()["detail"] == "Solo se pueden revisar documentos pendientes."
+    assert respuesta.json()["detail"] == (
+        "Solo se revisan pendientes o se rectifica un aceptado a rechazado."
+    )
     assert documentos(entrega) == antes
     assert tareas(entrega) == recorrido
 
@@ -153,7 +155,7 @@ def test_no_se_revisa_en_asignacion_cerrada(entrega, documento, estado):
 
 
 @pytest.mark.parametrize("estado", ["pendiente", "hecha", "omitida"])
-def test_revision_exige_tarea_en_curso(entrega, documento, estado):
+def test_revision_segun_estado_de_la_tarea(entrega, documento, estado):
     with conectar() as db:
         db.execute(
             "UPDATE tarea_cliente SET estado = %s,"
@@ -161,8 +163,14 @@ def test_revision_exige_tarea_en_curso(entrega, documento, estado):
             (estado, estado, entrega.tarea_id),
         )
     antes = documentos(entrega)
-    assert revisar(entrega, documento).status_code == 409
-    assert documentos(entrega) == antes
+    respuesta = revisar(entrega, documento)
+    if estado == "pendiente":
+        assert respuesta.status_code == 200
+        assert documentos(entrega)[0]["estado"] == "aceptado"
+        assert [t[3] for t in tareas(entrega)] == ["hecha", "en_curso"]
+    else:
+        assert respuesta.status_code == 409
+        assert documentos(entrega) == antes
 
 
 def test_revision_exige_tipo_subir(entrega, documento):
@@ -223,7 +231,19 @@ def test_revisor_inexistente_no_deja_revision(entrega, documento):
 
 
 @pytest.mark.parametrize("momento", ["documento", "tarea", "siguiente", "confirmar"])
-def test_fallo_revierte_revision_tarea_y_siguiente(entrega, documento, momento):
+@pytest.mark.parametrize("estado_tarea", ["pendiente", "en_curso"])
+@pytest.mark.parametrize("rectificar", [False, True])
+def test_fallo_revierte_revision_tarea_y_siguiente(
+    entrega, documento, momento, estado_tarea, rectificar
+):
+    if estado_tarea == "pendiente":
+        with conectar() as db:
+            db.execute(
+                "UPDATE tarea_cliente SET estado = 'pendiente', fecha_inicio = NULL WHERE id = %s",
+                (entrega.tarea_id,),
+            )
+    if rectificar:
+        assert revisar(entrega, documento).status_code == 200
     antes, recorrido = documentos(entrega), tareas(entrega)
     with conectar() as db:
         db.row_factory = dict_row
@@ -266,7 +286,12 @@ def test_fallo_revierte_revision_tarea_y_siguiente(entrega, documento, momento):
                 else psycopg.errors.DivisionByZero
             )
             with pytest.raises(error):
-                revisar(entrega, documento)
+                revisar(
+                    entrega,
+                    documento,
+                    "rechazado" if rectificar else "aceptado",
+                    comentario_revision="Revisión de prueba",
+                )
         finally:
             app.dependency_overrides.pop(obtener_conexion)
     assert documentos(entrega) == antes
@@ -310,7 +335,7 @@ def simultaneas(entrega, acciones):
     "estados",
     [("aceptado", "aceptado"), ("aceptado", "rechazado"), ("rechazado", "rechazado")],
 )
-def test_dos_revisiones_solo_aplican_una(entrega, documento, estados):
+def test_revisiones_simultaneas_respetan_las_transiciones(entrega, documento, estados):
     respuestas = simultaneas(
         entrega,
         [
@@ -320,8 +345,15 @@ def test_dos_revisiones_solo_aplican_una(entrega, documento, estados):
             for estado in estados
         ],
     )
-    assert sorted(r.status_code for r in respuestas) == [200, 409]
-    ganadora = next(r.json() for r in respuestas if r.status_code == 200)
+    codigos = sorted(r.status_code for r in respuestas)
+    if codigos == [200, 200]:
+        # Aceptar primero permite la rectificación posterior; al rechazar
+        # primero, la aceptación posterior debe ser rechazada con 409.
+        assert estados == ("aceptado", "rechazado")
+        ganadora = respuestas[1].json()
+    else:
+        assert codigos == [200, 409]
+        ganadora = next(r.json() for r in respuestas if r.status_code == 200)
     (guardado,) = documentos(entrega)
     assert guardado["estado"] == ganadora["estado"]
     assert guardado["comentario_revision"] == ganadora["comentario_revision"]

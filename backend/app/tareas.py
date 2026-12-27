@@ -189,6 +189,17 @@ def buscar_afectadas(recorrido: list[dict], tarea_id: int) -> list[dict]:
     return []
 
 
+def comprobar_bloqueante(recorrido: list[dict], tarea_id: int) -> None:
+    """Una entrega o finalización no puede adelantarse a un bloqueante."""
+    bloqueante = buscar_bloqueante(recorrido, tarea_id)
+    if bloqueante:
+        raise HTTPException(
+            409,
+            f"Antes hay que completar «{bloqueante['nombre']}» "
+            f"(fase «{bloqueante['fase']}»).",
+        )
+
+
 def reservar_asignacion(conexion: psycopg.Connection, tarea_id: int) -> None:
     """Serializa cambios de tareas, entregas y revisiones de una asignación."""
     conexion.execute(
@@ -243,27 +254,52 @@ def leer_tareas_con_documentos_pendientes(
 
 
 def validar_inicio_documental(conexion: psycopg.Connection, tarea: dict) -> None:
-    """Una corrección no puede situar un inicio después del historial aceptado.
-
-    Se incluyen las entregas rechazadas anteriores. Las fechas de tarea solo
-    tienen precisión de día; se usa el mismo calendario de PostgreSQL.
-    """
+    """El inicio formal puede seguir a la entrega, pero no a su aceptación."""
     limite = conexion.execute(
         """
-        SELECT min(LEAST(subido_en::date, revisado_en::date)) AS fecha
+        SELECT min(revisado_en::date) AS fecha
         FROM documento
-        WHERE tarea_cliente_id = %s AND EXISTS (
-            SELECT 1 FROM documento
-            WHERE tarea_cliente_id = %s AND estado = 'aceptado'
-        )
+        WHERE tarea_cliente_id = %s AND estado = 'aceptado'
         """,
-        (tarea["id"], tarea["id"]),
+        (tarea["id"],),
     ).fetchone()["fecha"]
     if limite is not None and tarea["fecha_inicio"] > limite:
         raise HTTPException(
             422,
             f"El inicio de «{tarea['nombre']}» no puede ser posterior al "
-            f"{limite:%d/%m/%Y}, cuando ya tenía una entrega o revisión documental.",
+            f"{limite:%d/%m/%Y}, cuando se aceptó su documento.",
+        )
+
+
+def validar_tareas_protegidas(
+    anteriores: list[dict], actuales: list[dict], *, permitir_inicio: bool = False
+) -> None:
+    """Solo la recolocación puede iniciar una tarea pendiente con una entrega.
+
+    Se llama antes y después de recolocar, para no autorizar cambios de fechas
+    o estado introducidos por la operación principal o la propagación de #68.
+    """
+    esperadas = {t["id"]: t for t in anteriores}
+    if permitir_inicio:
+        for actual in actuales:
+            anterior = esperadas.get(actual["id"])
+            if (
+                anterior is not None
+                and anterior["estado"] == "pendiente"
+                and all(
+                    anterior[c] is None
+                    for c in ("fecha_inicio", "fecha_fin", "fecha_registro")
+                )
+                and actual["estado"] == "en_curso"
+                and actual["fecha_inicio"] is not None
+            ):
+                esperadas[actual["id"]] = anterior | {
+                    "estado": "en_curso",
+                    "fecha_inicio": actual["fecha_inicio"],
+                }
+    if esperadas != {t["id"]: t for t in actuales}:
+        raise HTTPException(
+            409, "El cambio alteraría una tarea con documentos pendientes de revisión."
         )
 
 
@@ -271,10 +307,20 @@ def validar_inicio_documental(conexion: psycopg.Connection, tarea: dict) -> None
 def cambiar_tarea(
     tarea_id: int, datos: CambioTarea, conexion: Conexion
 ) -> TareaActualizada:
+    """Completa, omite, deshace o corrige fechas con las reglas del recorrido.
+
+    Una subir solo admite hecha con fecha si ya está hecha y tiene un aceptado.
+    La corrección conserva los timestamps; su autorización admin queda pendiente
+    del login, al igual que omitir y deshacer.
+    """
     with conexion.transaction():
         reservar_asignacion(conexion, tarea_id)
         tarea = buscar_tarea(conexion, tarea_id)
-        if datos.estado == "hecha" and tarea["tipo"] == "subir":
+        if (
+            datos.estado == "hecha"
+            and tarea["tipo"] == "subir"
+            and not (tarea["estado"] == "hecha" and datos.fecha is not None)
+        ):
             raise HTTPException(
                 409,
                 "Las tareas de tipo subir solo se completan al aceptar un documento.",
@@ -297,8 +343,8 @@ def aplicar_cambio(
 ) -> TareaActualizada:
     """Aplica las reglas de #60 y #68 dentro de la transacción del llamador.
 
-    El endpoint manual comprueba sus permisos antes. La revisión de documentos
-    solo llama aquí después de validar y registrar la aceptación, sin confirmarla.
+    El endpoint manual limita las operaciones documentales antes. La revisión
+    llama aquí tras registrar la aceptación o rectificación, sin confirmarla.
     No cambia las reglas de recolocación ni permite elegir ese origen por HTTP.
     """
     if not tarea:
@@ -319,15 +365,22 @@ def aplicar_cambio(
     protegidas = leer_tareas_con_documentos_pendientes(conexion, tarea["asignacion_id"])
     recorrido = leer_recorrido(conexion, tarea["asignacion_id"])
     if nuevo == "hecha" and not corregir:
-        bloqueante = buscar_bloqueante(recorrido, tarea_id)
-        if bloqueante:
-            raise HTTPException(
-                409,
-                f"Antes hay que completar «{bloqueante['nombre']}» "
-                f"(fase «{bloqueante['fase']}»).",
-            )
+        comprobar_bloqueante(recorrido, tarea_id)
 
     fecha = datos.fecha or tarea["hoy"]
+    if corregir and tarea["tipo"] == "subir":
+        entrega = conexion.execute(
+            "SELECT max(subido_en::date) AS fecha FROM documento"
+            " WHERE tarea_cliente_id = %s AND estado = 'aceptado'",
+            (tarea_id,),
+        ).fetchone()["fecha"]
+        if entrega is None:
+            raise HTTPException(409, "La tarea no tiene un documento aceptado.")
+        if fecha < entrega:
+            raise HTTPException(
+                422,
+                f"La fecha no puede ser anterior a la entrega del documento ({entrega:%d/%m/%Y}).",
+            )
     # Omitir conserva el inicio, para recuperarlo si se deshace.
     inicio, fin, registro = tarea["fecha_inicio"], None, None
     if nuevo == "hecha":
@@ -370,15 +423,16 @@ def aplicar_cambio(
         """,
         (nuevo, inicio, fin, registro, tarea_id),
     )
+    validar_tareas_protegidas(
+        protegidas,
+        leer_tareas_con_documentos_pendientes(conexion, tarea["asignacion_id"]),
+    )
     recolocar_recorrido(conexion, tarea["asignacion_id"])
-
-    if (
-        leer_tareas_con_documentos_pendientes(conexion, tarea["asignacion_id"])
-        != protegidas
-    ):
-        raise HTTPException(
-            409, "El cambio alteraría una tarea con documentos pendientes de revisión."
-        )
+    validar_tareas_protegidas(
+        protegidas,
+        leer_tareas_con_documentos_pendientes(conexion, tarea["asignacion_id"]),
+        permitir_inicio=True,
+    )
 
     actualizada = conexion.execute(
         "SELECT id, estado, fecha_inicio, fecha_fin, fecha_registro "

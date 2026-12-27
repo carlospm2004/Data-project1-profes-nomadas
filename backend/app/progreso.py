@@ -268,6 +268,9 @@ def buscar_fase_actual(tareas: list[dict]) -> tuple[FaseActual | None, int]:
 
 def buscar_avisos(tareas: list[dict], pasos: list[PasoEnCurso]) -> list[Aviso]:
     """Primero lo que hay que corregir, luego los retrasos y luego lo que puede hacer."""
+    # La espera de revisión sigue contando en la duración total del paso, pero
+    # no requiere una acción de la profe ni debe avisarle de un retraso.
+    pendientes_revision = {t["id"] for t in tareas if t["documento"] == "pendiente"}
     rechazados = {
         t["id"]: Aviso(
             tipo="documento_rechazado",
@@ -281,7 +284,7 @@ def buscar_avisos(tareas: list[dict], pasos: list[PasoEnCurso]) -> list[Aviso]:
     retrasos = [
         Aviso(tipo="paso_con_retraso", tarea_id=p.tarea_id, paso=p.nombre)
         for p in pasos
-        if p.dias_retraso
+        if p.dias_retraso and p.tarea_id not in pendientes_revision
     ]
     # Si depende del equipo o de un tercero, la profe no puede hacer nada todavía.
     disponibles = [
@@ -290,6 +293,7 @@ def buscar_avisos(tareas: list[dict], pasos: list[PasoEnCurso]) -> list[Aviso]:
         if p.depende_de == "profe"
         and not p.dias_retraso
         and p.tarea_id not in rechazados
+        and p.tarea_id not in pendientes_revision
     ]
     return [*rechazados.values(), *retrasos, *disponibles]
 

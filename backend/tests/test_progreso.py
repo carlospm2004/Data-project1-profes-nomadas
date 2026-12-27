@@ -275,7 +275,8 @@ def test_aviso_de_documento_rechazado(plan):
     ]
     # Al volver a subirlo, el rechazo anterior deja de contar.
     subir_documento(plan, "A1", "pendiente", 1)
-    assert avisos(ver(plan)) == [("paso_disponible", "A1")]
+    # La nueva entrega ya espera al equipo: tampoco requiere acción de la profe.
+    assert avisos(ver(plan)) == []
 
 
 def test_un_rechazo_en_un_paso_ya_hecho_no_avisa(plan):

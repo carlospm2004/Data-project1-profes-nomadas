@@ -206,7 +206,7 @@ def test_descarga_usa_nombre_original_y_no_expone_la_ruta(entrega, nombre):
     assert respuesta.headers["cache-control"] == "no-store"
     assert respuesta.headers["x-content-type-options"] == "nosniff"
     disposicion = respuesta.headers["content-disposition"]
-    assert disposicion.startswith("attachment;")
+    assert disposicion.startswith("inline;")
     if "filename*=" in disposicion:
         assert unquote(disposicion.split("''", 1)[1]) == nombre
     else:

@@ -22,7 +22,8 @@ from tests.test_revision_documentos import revisar
 entrega = datos_documentos.entrega
 
 
-def test_fallo_en_apertura_efectiva_devuelve_404(entrega, monkeypatch):
+@pytest.mark.parametrize("metodo", ["GET", "HEAD"])
+def test_fallo_en_apertura_efectiva_devuelve_404(entrega, monkeypatch, metodo):
     documento = subir(entrega).json()["id"]
     ruta = almacenamiento.abrir(documentos(entrega)[0]["ruta_bucket"])
     abrir_original = os.open
@@ -35,17 +36,21 @@ def test_fallo_en_apertura_efectiva_devuelve_404(entrega, monkeypatch):
         return abrir_original(destino, *args, **kwargs)
 
     monkeypatch.setattr(os, "open", apertura_denegada)
-    respuesta = entrega.api.get(f"/api/documentos/{documento}/fichero")
+    respuesta = entrega.api.request(metodo, f"/api/documentos/{documento}/fichero")
     assert intentos
     assert respuesta.status_code == 404
-    assert respuesta.json() == {"detail": "El fichero no está disponible."}
+    if metodo == "GET":
+        assert respuesta.json() == {"detail": "El fichero no está disponible."}
+    else:
+        assert respuesta.content == b""
     assert respuesta.headers["cache-control"] == "no-store"
     assert respuesta.headers["x-content-type-options"] == "nosniff"
     assert "Fallo sintético" not in respuesta.text
     assert ruta.is_file()
 
 
-def test_fallo_al_envolver_descriptor_tambien_lo_cierra(entrega, monkeypatch):
+@pytest.mark.parametrize("metodo", ["GET", "HEAD"])
+def test_fallo_al_envolver_descriptor_tambien_lo_cierra(entrega, monkeypatch, metodo):
     documento = subir(entrega).json()["id"]
     descriptores = []
 
@@ -54,7 +59,7 @@ def test_fallo_al_envolver_descriptor_tambien_lo_cierra(entrega, monkeypatch):
         raise PermissionError("No se puede utilizar el descriptor")
 
     monkeypatch.setattr(anyio, "open_file", apertura_fallida)
-    respuesta = entrega.api.get(f"/api/documentos/{documento}/fichero")
+    respuesta = entrega.api.request(metodo, f"/api/documentos/{documento}/fichero")
     assert respuesta.status_code == 404
     assert descriptores
     for descriptor in descriptores:
@@ -82,9 +87,7 @@ def test_descarga_normal_cierra_fichero_y_conserva_rangos(entrega, monkeypatch):
     assert (
         respuesta.headers["content-range"] == f"bytes 0-4/{len(datos_documentos.PDF)}"
     )
-    assert (
-        respuesta.headers["content-disposition"] == 'attachment; filename="prueba.pdf"'
-    )
+    assert respuesta.headers["content-disposition"] == 'inline; filename="prueba.pdf"'
     assert abiertos and all(f.wrapped.closed for f in abiertos)
 
 

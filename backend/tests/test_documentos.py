@@ -171,7 +171,7 @@ def test_solo_tipo_subir(entrega, tmp_path, tipo):
 
 
 @pytest.mark.parametrize("estado", ["pendiente", "hecha", "omitida"])
-def test_solo_tareas_en_curso(entrega, tmp_path, estado):
+def test_entrega_segun_estado_de_la_tarea(entrega, tmp_path, estado):
     with conectar() as db:
         db.execute(
             "UPDATE tarea_cliente SET estado = %s,"
@@ -180,13 +180,17 @@ def test_solo_tareas_en_curso(entrega, tmp_path, estado):
         )
     antes = tareas(entrega)
     respuesta = subir(entrega)
-    assert respuesta.status_code == 409
-    assert (
-        respuesta.json()["detail"]
-        == "Solo se pueden entregar documentos a tareas en curso."
-    )
-    assert documentos(entrega) == []
-    assert list(tmp_path.iterdir()) == []
+    if estado == "pendiente":
+        assert respuesta.status_code == 201
+        assert documentos(entrega)[0]["estado"] == "pendiente"
+        assert len(list(tmp_path.rglob("*.pdf"))) == 1
+    else:
+        assert respuesta.status_code == 409
+        assert respuesta.json()["detail"] == (
+            "Solo se pueden entregar documentos a tareas pendientes o en curso."
+        )
+        assert documentos(entrega) == []
+        assert list(tmp_path.iterdir()) == []
     assert tareas(entrega) == antes
 
 
@@ -352,7 +356,14 @@ def test_fallo_de_postgres_borra_el_fichero_y_revierte_la_entrega(
     assert tareas(entrega) == antes
 
 
-def test_dos_entregas_simultaneas_crean_un_solo_pendiente(entrega, tmp_path):
+@pytest.mark.parametrize("estado", ["pendiente", "en_curso"])
+def test_dos_entregas_simultaneas_crean_un_solo_pendiente(entrega, tmp_path, estado):
+    with conectar() as db:
+        db.execute(
+            "UPDATE tarea_cliente SET estado = %s,"
+            " fecha_inicio = CASE WHEN %s = 'en_curso' THEN fecha_inicio END WHERE id = %s",
+            (estado, estado, entrega.tarea_id),
+        )
     conexiones = []
 
     def conexion_identificada():

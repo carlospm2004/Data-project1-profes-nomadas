@@ -36,14 +36,14 @@ def test_corregir_una_paralela_respeta_la_entrega_pendiente(recorrido):
     assert documentos(recorrido) == historial
 
 
-def test_no_corregir_directamente_el_final_documental(recorrido):
+def test_no_corregir_el_final_documental_antes_de_la_entrega(recorrido):
     datos_tareas.poner(recorrido, datos_tareas.A2_EN_CURSO)
     documento = preparar_entrega(recorrido, "A2")
     assert revisar(recorrido, documento).status_code == 200
     antes, historial = tareas(recorrido), documentos(recorrido)
     respuesta = datos_tareas.cambiar(recorrido, "A2", "hecha", -1)
-    assert respuesta.status_code == 409
-    assert "solo se completan al aceptar" in respuesta.json()["detail"]
+    assert respuesta.status_code == 422
+    assert "anterior a la entrega" in respuesta.json()["detail"]
     assert tareas(recorrido) == antes
     assert documentos(recorrido) == historial
 
@@ -78,7 +78,7 @@ def test_corregir_un_anterior_solo_mueve_el_inicio_aceptado(recorrido, dias):
 
 
 @pytest.mark.parametrize("origen", ["entrega", "rechazo_anterior", "aceptacion"])
-def test_no_mover_inicio_despues_del_historial_documental(recorrido, origen):
+def test_inicio_puede_seguir_a_entrega_pero_no_a_aceptacion(recorrido, origen):
     datos_tareas.poner(recorrido, datos_tareas.A2_EN_CURSO)
     documento = preparar_entrega(recorrido, "A2")
     if origen == "rechazo_anterior":
@@ -108,9 +108,16 @@ def test_no_mover_inicio_despues_del_historial_documental(recorrido, origen):
         )
     antes, historial = tareas(recorrido), documentos(recorrido)
     respuesta = datos_tareas.cambiar(recorrido, "A1", "hecha", -5)
-    assert respuesta.status_code == 422
-    assert "entrega o revisión documental" in respuesta.json()["detail"]
-    assert tareas(recorrido) == antes
+    if origen == "aceptacion":
+        assert respuesta.status_code == 422
+        assert "cuando se aceptó su documento" in respuesta.json()["detail"]
+        assert tareas(recorrido) == antes
+    else:
+        assert respuesta.status_code == 200
+        resultado = datos_tareas.leer(recorrido)
+        assert resultado["A1"] == ("hecha", -30, -5)
+        assert resultado["A2"] == ("hecha", -5, 0)
+        assert resultado["A3"] == ("en_curso", 0, None)
     assert documentos(recorrido) == historial
 
 

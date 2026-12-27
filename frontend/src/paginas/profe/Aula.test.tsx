@@ -128,6 +128,22 @@ test.each([
   expect(await screen.findByText(/los verás aquí/)).toBeTruthy()
 })
 
+test('se abre por arriba, aunque se llegue desde el final de otra pantalla', async () => {
+  simularApi({ [VER_RECORRIDO]: { datos: RECORRIDO } })
+  render(
+    <MemoryRouter initialEntries={['/profe/proceso']}>
+      <App />
+    </MemoryRouter>,
+  )
+  await screen.findByRole('heading', { name: 'Mi proceso' })
+  document.documentElement.scrollTop = 500
+
+  await userEvent.click(screen.getByRole('link', { name: 'Aula' }))
+
+  expect(screen.getByRole('heading', { name: 'Aula' })).toBeTruthy()
+  expect(document.documentElement.scrollTop).toBe(0)
+})
+
 test('mientras carga, lo dice', async () => {
   abrir([fase(1, 1, paso(1, 'en_curso', VIDEO))])
   expect(screen.getByText('Cargando tu recorrido…')).toBeTruthy()

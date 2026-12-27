@@ -1,4 +1,4 @@
-import { type ReactNode, useEffect, useState } from 'react'
+import { type ReactNode, useState } from 'react'
 import { Link, useParams } from 'react-router'
 import { completarTarea, type Recorrido, type Tarea } from '../../api/clientas.ts'
 import { ErrorApi } from '../../api/contenidos.ts'
@@ -16,11 +16,6 @@ function DetallePaso() {
   const id = Number(useParams().id)
   const { recorrido } = usePortal()
   const tarea = recorrido.fases.flatMap((fase) => fase.tareas).find((t) => t.id === id)
-
-  // Se llega desde el medio de una lista larga
-  useEffect(() => {
-    document.documentElement.scrollTop = 0
-  }, [id])
 
   return (
     <>

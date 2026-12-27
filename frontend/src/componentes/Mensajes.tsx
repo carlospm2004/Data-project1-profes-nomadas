@@ -1,4 +1,4 @@
-import { type ReactNode } from 'react'
+import { type ReactNode, useState } from 'react'
 import Icono from './Icono.tsx'
 
 /** Los tres estados de una pantalla con datos (DESIGN.md, sección 6) y el aviso amarillo. */
@@ -28,6 +28,39 @@ export function Aviso({ children }: { children: ReactNode }) {
     <div className="aviso">
       <Icono nombre="info" />
       <div>{children}</div>
+    </div>
+  )
+}
+
+type PropsSinActualizar = {
+  children: ReactNode // qué no se ha podido actualizar
+  actualizar: () => Promise<void> // vuelve a pedirlo, sin repetir el cambio
+}
+
+/** El cambio se ha guardado, pero no se ha podido volver a pedir lo que se ve. */
+export function SinActualizar({ children, actualizar }: PropsSinActualizar) {
+  const [actualizando, setActualizando] = useState(false)
+
+  async function reintentar() {
+    setActualizando(true)
+    await actualizar()
+    setActualizando(false)
+  }
+
+  return (
+    <div role="alert">
+      <Aviso>
+        <strong>Tu cambio está guardado</strong>
+        <p>{children}</p>
+        <button
+          type="button"
+          className="boton-secundario boton-pequeno"
+          disabled={actualizando}
+          onClick={reintentar}
+        >
+          {actualizando ? 'Actualizando…' : 'Actualizar'}
+        </button>
+      </Aviso>
     </div>
   )
 }

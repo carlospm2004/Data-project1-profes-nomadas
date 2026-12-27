@@ -20,11 +20,11 @@ import {
   verFase,
 } from '../api/fases.ts'
 import { contarClientas, listarPaises, type Pais } from '../api/paises.ts'
-import { mensajeError, RECARGA } from '../api/peticiones.ts'
+import { mensajeCarga, mensajeError } from '../api/peticiones.ts'
 import Confirmar from '../componentes/Confirmar.tsx'
 import Etiqueta from '../componentes/Etiqueta.tsx'
 import Icono, { type NombreIcono } from '../componentes/Icono.tsx'
-import { Aviso, Cargando, MensajeError } from '../componentes/Mensajes.tsx'
+import { Aviso, Cargando, MensajeError, SinActualizar } from '../componentes/Mensajes.tsx'
 import { ICONO_TIPO } from '../componentes/iconosTipo.ts'
 import PasoFormulario from '../componentes/PasoFormulario.tsx'
 import { contarDias } from '../formato.ts'
@@ -52,11 +52,14 @@ function FaseFormulario() {
   // Paso que se está editando: su id, 'nuevo' o nada.
   const [editando, setEditando] = useState<number | 'nuevo' | null>(null)
   const [paraQuitar, setParaQuitar] = useState<Paso | null>(null)
+  // Se ha guardado un cambio en los pasos, pero los que se ven son los de antes.
+  const [desactualizada, setDesactualizada] = useState(false)
+  const sinTocar = editando !== null || desactualizada
 
   useEffect(() => {
     listarPaises()
       .then(setPaises)
-      .catch((e) => setError(mensajeError(e, 'No se han podido cargar los países.', RECARGA)))
+      .catch((e) => setError(mensajeCarga(e, 'No se han podido cargar los países.')))
     if (esNueva) return
     Promise.all([verFase(Number(id)), listarContenidos(), listarHitos()])
       .then(([datos, todosLosContenidos, todosLosHitos]) => {
@@ -67,7 +70,7 @@ function FaseFormulario() {
         setContenidos(todosLosContenidos)
         setHitos(todosLosHitos)
       })
-      .catch((e) => setError(mensajeError(e, 'No se ha podido cargar la fase.', RECARGA)))
+      .catch((e) => setError(mensajeCarga(e, 'No se ha podido cargar la fase.')))
   }, [esNueva, id])
 
   async function guardar(evento: FormEvent) {
@@ -96,9 +99,14 @@ function FaseFormulario() {
     }
   }
 
-  /** Recarga la fase después de cambiar sus pasos. */
+  /** Recarga la fase después de cambiar sus pasos. Si falla, el cambio ya está guardado. */
   async function recargar() {
-    setFase(await verFase(Number(id)))
+    try {
+      setFase(await verFase(Number(id)))
+      setDesactualizada(false)
+    } catch {
+      setDesactualizada(true)
+    }
   }
 
   async function guardarPaso(datos: DatosPaso) {
@@ -258,7 +266,7 @@ function FaseFormulario() {
         <section className="tarjeta">
           <div className="titulo-tarjeta">
             <h2>Pasos</h2>
-            {editando === null && (
+            {!sinTocar && (
               <button type="button" className="boton" onClick={() => setEditando('nuevo')}>
                 <Icono nombre="mas" /> Añadir paso
               </button>
@@ -271,7 +279,13 @@ function FaseFormulario() {
             </p>
           )}
 
-          {fase.pasos.length === 0 && editando !== 'nuevo' && (
+          {desactualizada && (
+            <SinActualizar actualizar={recargar}>
+              Pero no se han podido actualizar los pasos, y los que ves son los de antes.
+            </SinActualizar>
+          )}
+
+          {fase.pasos.length === 0 && !desactualizada && editando !== 'nuevo' && (
             <p className="estado">Todavía no tiene pasos. Añade el primero.</p>
           )}
 
@@ -319,7 +333,7 @@ function FaseFormulario() {
                       type="button"
                       className="boton-secundario boton-pequeno boton-icono"
                       aria-label={`Subir "${paso.nombre}"`}
-                      disabled={posicion === 0 || editando !== null}
+                      disabled={posicion === 0 || sinTocar}
                       onClick={() => mover(posicion, -1)}
                     >
                       <Icono nombre="arriba" />
@@ -328,7 +342,7 @@ function FaseFormulario() {
                       type="button"
                       className="boton-secundario boton-pequeno boton-icono"
                       aria-label={`Bajar "${paso.nombre}"`}
-                      disabled={posicion === fase.pasos.length - 1 || editando !== null}
+                      disabled={posicion === fase.pasos.length - 1 || sinTocar}
                       onClick={() => mover(posicion, 1)}
                     >
                       <Icono nombre="abajo" />
@@ -336,7 +350,7 @@ function FaseFormulario() {
                     <button
                       type="button"
                       className="boton-secundario boton-pequeno"
-                      disabled={editando !== null}
+                      disabled={sinTocar}
                       onClick={() => setEditando(paso.id)}
                     >
                       <Icono nombre="editar" /> Editar
@@ -345,7 +359,7 @@ function FaseFormulario() {
                       type="button"
                       className="boton-secundario boton-pequeno"
                       // Si lo tienen clientas, la API no deja borrarlo: se avisa antes.
-                      disabled={paso.tareas > 0 || editando !== null}
+                      disabled={paso.tareas > 0 || sinTocar}
                       title={
                         paso.tareas > 0
                           ? `Lo tienen ${contarClientas(paso.tareas)} en su recorrido; no se puede quitar.`

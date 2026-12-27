@@ -14,7 +14,7 @@ import {
   urlFichero,
   verContenido,
 } from '../api/contenidos.ts'
-import { mensajeError, RECARGA } from '../api/peticiones.ts'
+import { mensajeCarga, mensajeError } from '../api/peticiones.ts'
 import Icono from '../componentes/Icono.tsx'
 import IconoTipo from '../componentes/IconoTipo.tsx'
 import { Cargando, MensajeError } from '../componentes/Mensajes.tsx'
@@ -44,7 +44,7 @@ function ContenidoFormulario() {
         setTitulo(contenido.titulo)
         setUrl(contenido.url_externa ?? '')
       })
-      .catch((e) => setError(mensajeError(e, 'No se ha podido cargar el contenido.', RECARGA)))
+      .catch((e) => setError(mensajeCarga(e, 'No se ha podido cargar el contenido.')))
   }, [esNuevo, id])
 
   async function guardar(evento: FormEvent) {

@@ -11,7 +11,7 @@ import {
   type Programa,
   verPerfil,
 } from '../api/perfiles.ts'
-import { mensajeError, RECARGA } from '../api/peticiones.ts'
+import { mensajeCarga, mensajeError } from '../api/peticiones.ts'
 import CabeceraViaje from '../componentes/CabeceraViaje.tsx'
 import Etiqueta from '../componentes/Etiqueta.tsx'
 import Icono from '../componentes/Icono.tsx'
@@ -72,7 +72,7 @@ function PerfilFormulario() {
         }
         setCargado(true)
       })
-      .catch((e) => setError(mensajeError(e, 'No se ha podido cargar el perfil.', RECARGA)))
+      .catch((e) => setError(mensajeCarga(e, 'No se ha podido cargar el perfil.')))
   }, [esNuevo, id])
 
   /** Fases comunes o del país de destino: las únicas que acepta la API. */

@@ -51,5 +51,8 @@ export function mensajeError(
   return `${queFallo} ${queHacer}`
 }
 
-/** Qué hacer si falla la carga de una pantalla. */
-export const RECARGA = 'Vuelve a intentarlo recargando la página.'
+/** Lo mismo al cargar una pantalla. De la API solo interesa que algo no existe (404). */
+export function mensajeCarga(error: unknown, queFallo: string): string {
+  if (error instanceof ErrorApi && error.estado === 404 && error.message) return error.message
+  return `${queFallo} Vuelve a intentarlo recargando la página.`
+}

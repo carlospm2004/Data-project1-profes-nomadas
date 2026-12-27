@@ -194,12 +194,13 @@ Las pantallas que piden datos a la API tienen que enseñar siempre estos tres es
 | Cuándo falla | Dónde sale | Qué dice |
 | --- | --- | --- |
 | **Al cargar una pantalla** | Tarjeta de error (`MensajeError`) en el sitio de los datos | «No se han podido cargar las fases. Vuelve a intentarlo recargando la página.» |
-| **Al guardar un formulario** | Párrafo `alerta` encima de los botones, sin borrar lo escrito | Lo que explica la API («La fase está en uso») o qué ha fallado |
+| **Al guardar un formulario** | Párrafo `alerta` encima de los botones, sin borrar lo escrito | Lo que explica la API («El nombre no puede estar vacío») o qué ha fallado y qué hacer |
 | **Al hacer una acción** (borrar, ordenar, activar…) | Párrafo `alerta` encima de lo que se quería cambiar, que se queda como estaba | Igual que al guardar |
+| **Al actualizar después de guardar** | Aviso amarillo (`SinActualizar`), y se sigue viendo lo de antes | «Tu cambio está guardado», qué no se ha podido actualizar y un botón para reintentarlo |
 | **Al abrir un fichero** | Ventana sobre la pantalla (`VerFichero`) | Que no está disponible y qué hacer |
 
-- Todos llevan `role="alert"` y dicen qué hacer.
-- Nunca se enseña un error técnico: ni la respuesta de la API tal cual, ni «Error 500», ni «Failed to fetch». El texto sale de `mensajeError` (`api/peticiones.ts`).
+- Todos llevan `role="alert"`.
+- Nunca se enseña un error técnico: ni la respuesta de la API tal cual, ni «Error 500», ni «Failed to fetch». El texto sale de `mensajeError` y, al cargar una pantalla, de `mensajeCarga` (`api/peticiones.ts`).
 - Un fichero se abre siempre con `VerFichero`, nunca con un enlace directo a la API. Los enlaces a otras webs sí son enlaces normales.
 
 ### Lo mínimo que tiene que tener cada pantalla

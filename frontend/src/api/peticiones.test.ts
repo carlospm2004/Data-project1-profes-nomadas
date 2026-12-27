@@ -1,6 +1,6 @@
 import { expect, test, vi } from 'vitest'
 import { simularApi } from '../pruebas/api.ts'
-import { ErrorApi, mensajeError, pedir } from './peticiones.ts'
+import { ErrorApi, mensajeCarga, mensajeError, pedir } from './peticiones.ts'
 
 test('devuelve los datos, o nada si la respuesta viene vacía', async () => {
   simularApi({ 'GET /api/x': { datos: [1, 2] }, 'DELETE /api/x': { estado: 204 } })
@@ -32,4 +32,14 @@ test('en pantalla sale lo que explica la API, y nunca un error técnico', () => 
   expect(mensaje(new ErrorApi(413, ''))).toBe(general)
   expect(mensaje(new ErrorApi(500, 'Internal Server Error'))).toBe(general)
   expect(mensaje(new TypeError('Failed to fetch'))).toBe(general) // sin conexión
+})
+
+test('al cargar una pantalla, de la API solo se enseña que algo no existe', () => {
+  const mensaje = (e: unknown) => mensajeCarga(e, 'No se ha podido cargar la fase.')
+  const general = 'No se ha podido cargar la fase. Vuelve a intentarlo recargando la página.'
+
+  expect(mensaje(new ErrorApi(404, 'La fase no existe.'))).toBe('La fase no existe.')
+  // Una dirección como /fases/abc: no hay ningún formulario que revisar
+  expect(mensaje(new ErrorApi(422, 'Revisa los campos del formulario.'))).toBe(general)
+  expect(mensaje(new TypeError('Failed to fetch'))).toBe(general)
 })

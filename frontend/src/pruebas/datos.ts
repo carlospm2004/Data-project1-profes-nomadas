@@ -7,10 +7,16 @@ export function tarea(estado: Tarea['estado'], id = 1): Tarea {
   return {
     id,
     nombre: `Tarea ${id}`,
+    tipo: 'marcar',
+    depende_de: 'profe',
+    bloqueante: false,
     estado,
     fecha_inicio: null,
     fecha_fin: null,
     dias_en_curso: null,
+    bloqueada_por: null,
+    material: null,
+    preguntas: [],
   }
 }
 

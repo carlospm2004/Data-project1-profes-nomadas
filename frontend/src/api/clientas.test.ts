@@ -13,12 +13,12 @@ test('un recorrido a medias está en la primera fase sin terminar', () => {
   expect(partes).toEqual([1, 0.5, 0])
 })
 
-test('una tarea omitida no cuenta como hecha, pero no deja la fase a medias', () => {
-  const { hechas, faseActual, partes } = avance({
+test('una tarea omitida no cuenta, pero no deja la fase a medias', () => {
+  const { hechas, total, faseActual, partes } = avance({
     fases: [fase(tarea('hecha'), tarea('omitida')), fase(tarea('pendiente'))],
   })
 
-  expect(hechas).toBe(1)
+  expect([hechas, total]).toEqual([1, 2])
   expect(faseActual?.posicion).toBe(2)
   expect(partes).toEqual([1, 0])
 })

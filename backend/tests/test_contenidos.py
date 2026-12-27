@@ -163,6 +163,24 @@ def test_contenido_que_no_existe(cliente):
     assert cliente.delete("/api/contenidos/999999").status_code == 404
 
 
+@pytest.mark.parametrize(
+    ("tipo_mime", "disposicion"),
+    [
+        ("application/pdf", "inline"),
+        ("image/png", "inline"),
+        ("application/msword", "attachment"),
+        (
+            "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+            "attachment",
+        ),
+    ],
+)
+def test_un_word_se_descarga_y_lo_demas_se_ve(cliente, tipo_mime, disposicion):
+    contenido = crear_documento(cliente, tipo_mime=tipo_mime).json()
+    respuesta = cliente.head(f"/api/contenidos/{contenido['id']}/fichero")
+    assert respuesta.headers["content-disposition"].startswith(disposicion)
+
+
 def test_comprobar_el_fichero_sin_descargarlo(cliente, tmp_path):
     url = f"/api/contenidos/{crear_documento(cliente).json()['id']}/fichero"
 

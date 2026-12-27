@@ -11,11 +11,19 @@ export class ErrorApi extends Error {
 }
 
 export async function pedir<T>(url: string, opciones?: RequestInit): Promise<T> {
+  const respuesta = await solicitar(url, opciones)
+  return (respuesta.status === 204 ? undefined : await respuesta.json()) as T
+}
+
+/** Falla si el fichero no está disponible. Dice si se descarga en vez de verse. No lo baja. */
+export async function comprobarFichero(url: string): Promise<{ seDescarga: boolean }> {
+  const { headers } = await solicitar(url, { method: 'HEAD' })
+  return { seDescarga: headers.get('content-disposition')?.startsWith('attachment') ?? false }
+}
+
+async function solicitar(url: string, opciones?: RequestInit): Promise<Response> {
   const respuesta = await fetch(url, opciones)
-  if (respuesta.ok) {
-    const vacia = respuesta.status === 204 || opciones?.method === 'HEAD'
-    return (vacia ? undefined : await respuesta.json()) as T
-  }
+  if (respuesta.ok) return respuesta
   // FastAPI devuelve "detail" como texto en nuestros errores, o como lista
   // cuando falla la validación de los campos.
   let mensaje = ''

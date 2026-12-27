@@ -1,7 +1,7 @@
 import { type ReactNode, useEffect, useState } from 'react'
 import { Link, useParams } from 'react-router'
 import { completarTarea, type Material, type Recorrido, type Tarea } from '../../api/clientas.ts'
-import { detalle, ErrorApi, NOMBRE_TIPO } from '../../api/contenidos.ts'
+import { detalle, ErrorApi, NOMBRE_TIPO, urlFichero } from '../../api/contenidos.ts'
 import Confirmar from '../../componentes/Confirmar.tsx'
 import Etiqueta from '../../componentes/Etiqueta.tsx'
 import Icono from '../../componentes/Icono.tsx'
@@ -162,7 +162,8 @@ function MaterialPaso({ material }: { material: Material }) {
       ) : (
         <VerFichero
           className="material"
-          contenido={material}
+          url={urlFichero(material.id)}
+          titulo={material.titulo}
           siFalta="Escríbenos y te lo hacemos llegar."
         >
           {fila}

@@ -8,6 +8,7 @@ import {
   listarContenidos,
   NOMBRE_TIPO,
   type TipoContenido,
+  urlFichero,
 } from '../api/contenidos.ts'
 import { mensajeError } from '../api/peticiones.ts'
 import Confirmar from '../componentes/Confirmar.tsx'
@@ -153,7 +154,8 @@ function Contenidos() {
                       </a>
                     ) : (
                       <VerFichero
-                        contenido={contenido}
+                        url={urlFichero(contenido.id)}
+                        titulo={contenido.titulo}
                         siFalta="Para volver a subirlo, pulsa «Editar»."
                         className="boton-secundario boton-pequeno"
                       >

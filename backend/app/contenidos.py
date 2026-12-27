@@ -43,6 +43,9 @@ FORMATOS: dict[str, dict[str, str]] = {
     },
 }
 
+# Los navegadores no saben enseñar un Word: se descarga.
+SE_DESCARGAN = {"doc", "docx"}
+
 # Cómo se nombra cada tipo en los mensajes de error.
 NOMBRE = {"video": "vídeo", "documento": "documento", "enlace": "enlace"}
 
@@ -326,10 +329,13 @@ def descargar_fichero(contenido_id: int, conexion: Conexion) -> FileResponse:
         ruta = almacenamiento.abrir(actual["ruta_bucket"])
     except (FileNotFoundError, ValueError):
         raise error(status.HTTP_404_NOT_FOUND, "No se encuentra el fichero.") from None
-    # inline: el navegador lo muestra (vídeo, PDF, imagen) en vez de descargarlo.
+    extension = ruta.suffix.lstrip(".")
     return FileResponse(
         ruta,
         media_type=actual["tipo_mime"],
-        filename=f"{actual['titulo']}.{ruta.suffix.lstrip('.')}",
-        content_disposition_type="inline",
+        filename=f"{actual['titulo']}.{extension}",
+        # inline: el navegador lo muestra (vídeo, PDF, imagen) en vez de descargarlo.
+        content_disposition_type=(
+            "attachment" if extension in SE_DESCARGAN else "inline"
+        ),
     )

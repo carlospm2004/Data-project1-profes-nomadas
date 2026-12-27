@@ -41,6 +41,21 @@ test('un fichero que existe se abre en otra pestaña', async () => {
   expect(screen.queryByRole('dialog')).toBeNull()
 })
 
+test('un Word se descarga y no deja una pestaña en blanco', async () => {
+  const descargas: string[] = []
+  vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(function (this: HTMLAnchorElement) {
+    descargas.push(this.getAttribute('href')!)
+  })
+  const cabeceras = { 'content-disposition': 'attachment; filename="cv.docx"' }
+  simularApi({ ...LISTADO, [`HEAD ${FICHERO}`]: { cabeceras } })
+  const pestana = await verFichero()
+
+  await waitFor(() => expect(descargas).toEqual([FICHERO]))
+  expect(pestana.close).toHaveBeenCalled()
+  expect(pestana.location.href).toBe('')
+  expect(screen.queryByRole('dialog')).toBeNull()
+})
+
 test.each([
   ['no existe', 404, '«Plantilla de CV» no está disponible. Para volver a subirlo, pulsa «Editar».'],
   ['falla', 500, 'No se ha podido abrir «Plantilla de CV». Vuelve a intentarlo en un momento.'],

@@ -11,6 +11,7 @@ import {
   MAXIMO_MB,
   NOMBRE_TIPO,
   type TipoContenido,
+  urlFichero,
   verContenido,
 } from '../api/contenidos.ts'
 import { mensajeError, RECARGA } from '../api/peticiones.ts'
@@ -176,7 +177,8 @@ function ContenidoFormulario() {
                   .join(' · ')}
               </strong>
               <VerFichero
-                contenido={actual}
+                url={urlFichero(actual.id)}
+                titulo={actual.titulo}
                 siFalta="Elige otro en «Sustituir el fichero» y guarda."
                 className="enlace"
               >

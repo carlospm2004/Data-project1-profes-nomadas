@@ -1,20 +1,20 @@
 import { type ReactNode, useState } from 'react'
-import { comprobarFichero, urlFichero } from '../api/contenidos.ts'
-import { ErrorApi } from '../api/peticiones.ts'
+import { comprobarFichero, ErrorApi } from '../api/peticiones.ts'
 import Ventana from './Ventana.tsx'
 
 type Props = {
-  contenido: { id: number; titulo: string }
+  url: string // la del fichero en la API, que tiene que responder también a HEAD
+  titulo: string
   siFalta: string // qué puede hacer quien lo abre si el fichero no está
   className?: string
   children: ReactNode
 }
 
 /**
- * Botón que abre el fichero de un contenido en otra pestaña. Si no se puede,
+ * Botón que abre un fichero en otra pestaña o, si es un Word, lo descarga. Si no se puede,
  * lo explica en una ventana. Con un enlace directo se vería la respuesta de la API.
  */
-function VerFichero({ contenido, siFalta, className, children }: Props) {
+function VerFichero({ url, titulo, siFalta, className, children }: Props) {
   const [error, setError] = useState('')
   const [abriendo, setAbriendo] = useState(false)
 
@@ -23,15 +23,19 @@ function VerFichero({ contenido, siFalta, className, children }: Props) {
     // La pestaña se abre antes de preguntar a la API: después, Safari la bloquearía.
     const pestana = window.open('', '_blank')
     try {
-      await comprobarFichero(contenido.id)
-      if (pestana) pestana.location.href = urlFichero(contenido.id)
+      const { seDescarga } = await comprobarFichero(url)
+      if (seDescarga) {
+        // Con la pestaña abierta se quedaría en blanco. Al descargar no se sale de la pantalla.
+        pestana?.close()
+        descargar(url)
+      } else if (pestana) pestana.location.href = url
       else setError('El navegador ha bloqueado la pestaña. Permite las ventanas emergentes.')
     } catch (e) {
       pestana?.close()
       setError(
         e instanceof ErrorApi && e.estado === 404
-          ? `«${contenido.titulo}» no está disponible. ${siFalta}`
-          : `No se ha podido abrir «${contenido.titulo}». Vuelve a intentarlo en un momento.`,
+          ? `«${titulo}» no está disponible. ${siFalta}`
+          : `No se ha podido abrir «${titulo}». Vuelve a intentarlo en un momento.`,
       )
     } finally {
       setAbriendo(false)
@@ -55,6 +59,12 @@ function VerFichero({ contenido, siFalta, className, children }: Props) {
       )}
     </>
   )
+}
+
+function descargar(url: string) {
+  const enlace = document.createElement('a')
+  enlace.href = url
+  enlace.click()
 }
 
 export default VerFichero

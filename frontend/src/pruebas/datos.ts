@@ -1,0 +1,52 @@
+// Datos inventados para los tests, con la forma que devuelve la API.
+
+import { type Clienta, type Recorrido, type Tarea } from '../api/clientas.ts'
+import { type FaseResumen } from '../api/fases.ts'
+
+export function tarea(estado: Tarea['estado'], id = 1): Tarea {
+  return {
+    id,
+    nombre: `Tarea ${id}`,
+    estado,
+    fecha_inicio: null,
+    fecha_fin: null,
+    dias_en_curso: null,
+  }
+}
+
+/** Recorrido a medias: la primera fase, hecha; la segunda, por la mitad; la tercera, sin empezar. */
+export const RECORRIDO: Recorrido = {
+  nombre: 'Marina',
+  apellidos: 'Prueba',
+  programa: 'crèche',
+  origen: 'España',
+  destino: 'Irlanda',
+  perfil: 'Crèche · España → Irlanda',
+  fecha_inicio: '2026-09-01',
+  fecha_fin: null,
+  fases: [
+    { id: 1, nombre: 'Punto de partida', orden: 1, tareas: [tarea('hecha', 1)] },
+    { id: 2, nombre: 'CV y carta', orden: 2, tareas: [tarea('hecha', 2), tarea('en_curso', 3)] },
+    { id: 3, nombre: 'Llegada', orden: 3, tareas: [tarea('pendiente', 4)] },
+  ],
+}
+
+export const CLIENTA: Clienta = {
+  id: 7,
+  nombre: 'Marina',
+  apellidos: 'Prueba',
+  estado: 'activa',
+  programa: 'crèche',
+  destino: 'Irlanda',
+  perfil: null,
+}
+
+export const FASE: FaseResumen = {
+  id: 3,
+  nombre: 'CV y carta',
+  descripcion: null,
+  pais_id: null,
+  pais: null,
+  total_pasos: 4,
+  total_perfiles: 0,
+}

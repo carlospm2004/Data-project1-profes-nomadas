@@ -91,3 +91,14 @@ export function formatearDuracion(segundos: number | null): string {
   const s = String(segundos % 60).padStart(2, '0')
   return h ? `${h}:${String(m).padStart(2, '0')}:${s}` : `${m}:${s}`
 }
+
+/** Dato corto para el listado: "7 min", "35 KB" o "teachingcouncil.ie". */
+export function detalle(contenido: Contenido): string {
+  if (contenido.url_externa) return dominio(contenido.url_externa)
+  if (contenido.duracion_seg === null) return formatearTamano(contenido.tamano_bytes)
+  return `${Math.max(1, Math.round(contenido.duracion_seg / 60))} min`
+}
+
+function dominio(url: string): string {
+  return URL.canParse(url) ? new URL(url).hostname.replace(/^www\./, '') : url
+}

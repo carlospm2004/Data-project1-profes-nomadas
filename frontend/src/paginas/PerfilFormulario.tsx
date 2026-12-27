@@ -2,7 +2,7 @@ import { type FormEvent, useEffect, useState } from 'react'
 import { Link, useNavigate, useParams } from 'react-router'
 import { contarPasos } from '../api/contenidos.ts'
 import { type FaseResumen, listarFases } from '../api/fases.ts'
-import { listarPaises, type Pais } from '../api/paises.ts'
+import { contarClientas, listarPaises, type Pais } from '../api/paises.ts'
 import {
   crearPerfil,
   editarPerfil,
@@ -11,6 +11,11 @@ import {
   type Programa,
   verPerfil,
 } from '../api/perfiles.ts'
+import CabeceraViaje from '../componentes/CabeceraViaje.tsx'
+import Etiqueta from '../componentes/Etiqueta.tsx'
+import Icono from '../componentes/Icono.tsx'
+import { Aviso, Cargando, MensajeError } from '../componentes/Mensajes.tsx'
+import { conMayuscula } from '../formato.ts'
 
 type Elegida = { fase: FaseResumen; orden: number }
 
@@ -121,8 +126,8 @@ function PerfilFormulario() {
   }
 
   const volver = (
-    <Link className="volver" to="/perfiles">
-      ← Perfiles
+    <Link className="enlace volver" to="/perfiles">
+      <Icono nombre="volver" /> Volver a perfiles
     </Link>
   )
 
@@ -130,19 +135,18 @@ function PerfilFormulario() {
     return (
       <div className="pagina">
         <div>{volver}</div>
-        {error ? (
-          <div className="tarjeta estado error" role="alert">
-            {error}
-          </div>
-        ) : (
-          <div className="tarjeta estado">Cargando…</div>
-        )}
+        {error ? <MensajeError>{error}</MensajeError> : <Cargando />}
       </div>
     )
   }
 
   // Las fases ordenadas como las verá la clienta (las paralelas, juntas).
-  const enOrden = [...elegidas].sort((a, b) => a.orden - b.orden || a.fase.nombre.localeCompare(b.fase.nombre))
+  const enOrden = elegidas
+    .map((e) => ({ ...e, paralela: elegidas.some((o) => o !== e && o.orden === e.orden) }))
+    .sort((a, b) => a.orden - b.orden || a.fase.nombre.localeCompare(b.fase.nombre))
+
+  const nombreDe = (lista: { id: number; nombre: string }[], elegido: string) =>
+    lista.find((e) => String(e.id) === elegido)?.nombre
 
   return (
     <div className="pagina">
@@ -150,21 +154,34 @@ function PerfilFormulario() {
         <div>
           {volver}
           <h1>{esNuevo ? 'Añadir perfil' : perfil?.nombre}</h1>
-          <p>Elige para quién es el recorrido y qué fases sigue, en orden.</p>
+          <p>Configura los datos del perfil y el orden de las fases.</p>
         </div>
+        {perfil && (
+          <Etiqueta color={perfil.activo ? 'verde' : 'crema'}>
+            {perfil.activo ? 'Activo' : 'Desactivado'}
+          </Etiqueta>
+        )}
       </header>
 
       {perfil && perfil.clientas_activas > 0 && (
-        <div className="aviso">
-          <strong>Lo tienen {perfil.clientas_activas} clienta(s) ahora</strong>
-          <p>Si cambias sus fases, les cambia el recorrido a partir de ahora.</p>
-        </div>
+        <Aviso>
+          <strong>Ahora lo tiene{perfil.clientas_activas === 1 ? '' : 'n'} {contarClientas(perfil.clientas_activas)}.</strong>{' '}
+          Si cambias sus fases, cambia su recorrido a partir de ahora.
+        </Aviso>
       )}
 
       <form className="formulario" onSubmit={guardar}>
-        <div className="dos-columnas">
-          <section className="tarjeta formulario">
-            <h2>Datos del perfil</h2>
+        <div className="rejilla">
+          <section className="tarjeta tarjeta-viaje">
+            <CabeceraViaje
+              programa={nombreDe(programas, programaId)}
+              origen={nombreDe(paises, origenId)}
+              destino={nombreDe(paises, destinoId)}
+            >
+              <h2>Datos del perfil</h2>
+            </CabeceraViaje>
+            <div className="corte" />
+            <div className="datos-perfil formulario">
             <label>
               Nombre
               <input
@@ -186,7 +203,7 @@ function PerfilFormulario() {
                 </option>
                 {programas.map((programa) => (
                   <option key={programa.id} value={programa.id}>
-                    {programa.nombre}
+                    {conMayuscula(programa.nombre)}
                   </option>
                 ))}
               </select>
@@ -225,28 +242,30 @@ function PerfilFormulario() {
                 Activo: se puede asignar a clientas nuevas
               </label>
             )}
+            </div>
           </section>
 
           <section className="tarjeta formulario">
             <h2>Fases</h2>
-            <p className="subtitulo-tarjeta">
-              Dos fases con el mismo número van a la vez. Solo salen las comunes y las del país de destino.
+            <p className="nota">
+              Las fases con el mismo número se hacen en paralelo. Solo puedes añadir las comunes y las
+              del país de destino.
             </p>
 
             {quitadas.length > 0 && (
-              <p className="aviso" role="status">
-                Se han quitado por ser de otro país: {quitadas.join(', ')}.
-              </p>
+              <div role="status">
+                <Aviso>Se han quitado por ser de otro país: {quitadas.join(', ')}.</Aviso>
+              </div>
             )}
 
             {enOrden.length === 0 ? (
               <p className="estado">Todavía no tiene fases.</p>
             ) : (
-              <ol className="pasos">
-                {enOrden.map(({ fase, orden }) => (
-                  <li key={fase.id} className="paso">
+              <ol className="lista">
+                {enOrden.map(({ fase, orden, paralela }) => (
+                  <li key={fase.id}>
                     <input
-                      className="orden-fase"
+                      className={paralela ? 'orden-fase paralela' : 'orden-fase'}
                       type="number"
                       min={1}
                       max={100}
@@ -255,18 +274,19 @@ function PerfilFormulario() {
                       value={orden}
                       onChange={(e) => cambiarOrden(fase.id, Number(e.target.value))}
                     />
-                    <div className="paso-texto">
-                      <strong>{fase.nombre}</strong>
-                      <div className="paso-etiquetas">
-                        <span className={fase.pais ? 'etiqueta azul' : 'etiqueta gris'}>
-                          {fase.pais ?? 'Común'}
-                        </span>
-                        <span className="etiqueta gris">{contarPasos(fase.total_pasos)}</span>
-                      </div>
+                    <div className="lista-texto">
+                      <Link className="enlace" to={`/fases/${fase.id}`}>
+                        {fase.nombre} <Icono nombre="siguiente" />
+                      </Link>
+                      <p className="nota">
+                        {contarPasos(fase.total_pasos)} · {fase.pais ?? 'Común'}
+                      </p>
                     </div>
+                    {paralela && <Etiqueta color="azul">En paralelo</Etiqueta>}
                     <button
                       type="button"
-                      className="boton-enlace"
+                      className="boton-secundario boton-pequeno"
+                      aria-label={`Quitar "${fase.nombre}"`}
                       onClick={() => setElegidas(elegidas.filter((e) => e.fase.id !== fase.id))}
                     >
                       Quitar
@@ -293,11 +313,11 @@ function PerfilFormulario() {
               </select>
               <button
                 type="button"
-                className="boton-secundario boton-pequeno"
+                className="boton-secundario"
                 disabled={!paraAnadir}
                 onClick={anadirFase}
               >
-                Añadir
+                <Icono nombre="mas" /> Añadir fase
               </button>
             </div>
           </section>
@@ -310,12 +330,12 @@ function PerfilFormulario() {
         )}
 
         <div className="botones">
-          <button type="submit" className="boton" disabled={guardando}>
-            {guardando ? 'Guardando…' : 'Guardar'}
-          </button>
           <Link className="boton-secundario" to="/perfiles">
             Cancelar
           </Link>
+          <button type="submit" className="boton" disabled={guardando}>
+            <Icono nombre="hecho" /> {guardando ? 'Guardando…' : 'Guardar cambios'}
+          </button>
         </div>
       </form>
     </div>

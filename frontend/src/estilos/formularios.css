@@ -1,41 +1,52 @@
 /* Formularios según DESIGN.md. Los colores salen de las variables de index.css. */
 
-/* --- Formularios ----------------------------------------------------------- */
-
 .formulario {
   display: grid;
   gap: 20px;
 }
 
-.formulario > label,
+.formulario label,
 .campo {
   display: grid;
-  gap: 6px;
-  font-weight: 700;
+  gap: 7px;
+  min-width: 0;
+  font-size: 14px;
+  font-weight: 650;
 }
 
-.formulario input:not([type='file']),
-.formulario select {
-  padding: 10px 12px;
+.formulario input:not([type]),
+.formulario input:is([type='text'], [type='url'], [type='number']),
+.formulario select,
+.campo select {
+  width: 100%;
+  min-height: 44px;
+  padding: 0 13px;
   border: 1px solid var(--pn-borde);
   border-radius: var(--pn-radio-campo);
   background: var(--pn-blanco);
   color: var(--pn-texto);
   font: inherit;
+  font-size: 16px;
   font-weight: 400;
 }
 
-.formulario input:focus,
-.formulario select:focus {
+:is(.formulario, .campo, .anadir-fase) select {
+  padding-right: 40px;
+  background: var(--pn-blanco) url('../recursos/desplegar.svg') no-repeat right 11px center;
+  text-overflow: ellipsis;
+  appearance: none;
+}
+
+.formulario :is(input, select):focus {
   border-color: var(--pn-rojo-oscuro);
-  outline: none;
 }
 
 .formulario input[type='file'] {
+  min-width: 0;
   padding: 16px;
   border: 1.5px dashed var(--pn-borde);
   border-radius: var(--pn-radio-campo);
-  background: #faf9f4;
+  background: var(--pn-crema);
   font: inherit;
   font-weight: 400;
 }
@@ -46,36 +57,47 @@
   font-weight: 400;
 }
 
+/* Botones del final, separados por una línea */
+.botones {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 12px;
+  padding-top: 20px;
+  border-top: 1px solid var(--pn-borde);
+}
+
 /* Selector del tipo de contenido con tres opciones grandes */
 .selector-tipo {
   display: grid;
   gap: 12px;
-  grid-template-columns: repeat(3, 1fr);
+  grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
   margin: 0;
   padding: 0;
   border: none;
 }
 
 .selector-tipo legend {
-  margin-bottom: 6px;
+  margin-bottom: 7px;
   padding: 0;
-  font-weight: 700;
+  font-size: 14px;
+  font-weight: 650;
 }
 
 .selector-tipo label {
   display: flex;
   align-items: center;
   gap: 10px;
-  padding: 12px;
-  border: 1.5px solid var(--pn-borde);
+  padding: 10px 12px;
+  border: 1px solid var(--pn-borde);
   border-radius: var(--pn-radio-campo);
-  font-weight: 600;
+  font-size: 15px;
   cursor: pointer;
 }
 
 .selector-tipo label:has(input:checked) {
-  border-color: var(--pn-rojo-oscuro);
-  background: #fdf3f3;
+  border-color: var(--pn-texto);
+  background: var(--pn-crema);
 }
 
 .selector-tipo input {
@@ -88,12 +110,6 @@
   outline-offset: 2px;
 }
 
-@media (max-width: 520px) {
-  .selector-tipo {
-    grid-template-columns: 1fr;
-  }
-}
-
 .fichero-actual {
   display: flex;
   flex-wrap: wrap;
@@ -104,24 +120,40 @@
   background: var(--pn-crema);
 }
 
-.botones {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 12px;
-  padding-top: 4px;
-}
-
-/* Formulario a la izquierda y "Dónde se usa" a la derecha */
-.dos-columnas {
+/* Dos campos uno al lado del otro; en el móvil, uno debajo del otro */
+.campos-en-linea {
   display: grid;
-  gap: 16px;
-  grid-template-columns: minmax(0, 3fr) minmax(0, 2fr);
+  gap: 20px 16px;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 200px), 1fr));
   align-items: start;
 }
 
-@media (max-width: 1023px) {
-  .dos-columnas {
-    grid-template-columns: 1fr;
-  }
+.formulario label.casilla {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  font-size: 15px;
+  font-weight: 400;
+}
+
+.casilla input {
+  flex: none;
+  width: 19px;
+  height: 19px;
+  margin: 0;
+  accent-color: var(--pn-verde);
+}
+
+/* Filtros encima de una tabla */
+.filtros {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: end;
+  justify-content: space-between;
+  gap: 16px;
+  padding: 20px 24px;
+}
+
+.filtros .campo {
+  width: min(100%, 300px);
 }

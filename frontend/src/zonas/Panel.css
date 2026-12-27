@@ -1,0 +1,221 @@
+/* Estructura del panel del admin (barra, menú lateral y páginas) según DESIGN.md. Los colores salen de las variables de index.css. */
+
+/* --- Estructura: barra de arriba, menú lateral y contenido ------------------ */
+
+.app {
+  --alto-barra: 68px;
+  display: grid;
+  grid-template-columns: 116px minmax(0, 1fr);
+  grid-template-rows: var(--alto-barra) 1fr;
+  min-height: 100vh;
+}
+
+.barra {
+  position: sticky; /* la barra y el menú siguen a la vista en páginas largas */
+  top: 0;
+  z-index: 2;
+  grid-column: 1 / -1;
+  display: flex;
+  align-items: center;
+  gap: 24px;
+  padding: 0 28px;
+  background: var(--pn-blanco);
+  border-bottom: 1px solid var(--pn-borde);
+}
+
+.logo {
+  color: var(--pn-rojo);
+  font-family: var(--pn-fuente-titulos);
+  font-size: 20px;
+  font-weight: 800;
+  letter-spacing: -0.75px;
+  text-decoration: none;
+  white-space: nowrap;
+}
+
+.barra-zona {
+  margin-right: auto;
+  padding-left: 24px;
+  border-left: 1px solid var(--pn-borde);
+  color: var(--pn-gris);
+  font-size: 15px;
+}
+
+.barra-usuario {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding-left: 24px;
+  border-left: 1px solid var(--pn-borde);
+  font-size: 15px;
+  font-weight: 700;
+}
+
+.inicial {
+  display: grid;
+  place-items: center;
+  width: 36px;
+  height: 36px;
+  background: var(--pn-lila);
+  border-radius: var(--pn-radio-redondo);
+}
+
+.menu-abrir {
+  display: none;
+  padding: 8px;
+  background: none;
+  border: none;
+  color: inherit;
+  cursor: pointer;
+}
+
+.menu {
+  position: sticky;
+  top: var(--alto-barra);
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  height: calc(100vh - var(--alto-barra));
+  padding: 24px 8px;
+  overflow-y: auto;
+  background: var(--pn-blanco);
+  border-right: 1px solid var(--pn-borde);
+}
+
+.menu a {
+  display: grid;
+  flex: none;
+  align-content: center;
+  justify-items: center;
+  gap: 4px;
+  height: 68px;
+  color: var(--pn-texto);
+  font-size: 13px;
+  font-weight: 550;
+  text-decoration: none;
+}
+
+.menu a .icono-linea {
+  width: 56px;
+  height: 34px;
+  padding: 7px 0;
+  border-radius: var(--pn-radio-redondo);
+}
+
+.menu a:hover .icono-linea {
+  background: var(--pn-crema);
+}
+
+/* React Router pone la clase "active" al enlace de la página actual */
+.menu a.active {
+  font-weight: 750;
+}
+
+.menu a.active .icono-linea {
+  background: var(--pn-lila);
+}
+
+.menu hr {
+  width: 68px;
+  margin: 0 auto;
+  border: none;
+  border-top: 1px solid var(--pn-borde);
+}
+
+.contenido {
+  width: 100%;
+  max-width: 1324px; /* 1252 px de contenido más los márgenes */
+  padding: 28px 36px;
+}
+
+/* En el móvil el menú se abre con un botón, debajo de la barra */
+@media (max-width: 767px) {
+  .app {
+    --alto-barra: 56px;
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: var(--alto-barra) auto 1fr;
+  }
+
+  .barra {
+    gap: 12px;
+    padding: 0 8px 0 16px;
+  }
+
+  .logo {
+    margin-right: auto;
+    font-size: 18px;
+  }
+
+  .barra-zona,
+  .barra-usuario {
+    display: none;
+  }
+
+  .menu-abrir {
+    display: grid;
+  }
+
+  .menu {
+    display: none;
+    z-index: 1;
+    grid-template-columns: repeat(3, 1fr);
+    height: auto;
+    padding: 16px;
+    border-right: none;
+    border-bottom: 1px solid var(--pn-borde);
+  }
+
+  .menu.abierto {
+    display: grid;
+  }
+
+  .menu hr {
+    display: none;
+  }
+
+  .contenido {
+    grid-row: 3;
+    padding: 24px 16px 40px;
+  }
+}
+
+/* --- Cabecera de página ---------------------------------------------------- */
+
+.pagina {
+  display: grid;
+  gap: 20px;
+}
+
+.cabecera-pagina {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 16px;
+  margin-bottom: 4px;
+}
+
+.cabecera-pagina p {
+  margin-top: 5px;
+  color: var(--pn-gris);
+}
+
+.volver {
+  display: flex;
+  width: fit-content;
+  margin-bottom: 14px;
+}
+
+/* Datos de la página debajo del título: etiquetas y texto */
+.datos-pagina {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 10px;
+}
+
+.titulo-con-dibujo {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}

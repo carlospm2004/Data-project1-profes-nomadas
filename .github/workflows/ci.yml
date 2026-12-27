@@ -317,9 +317,10 @@ jobs:
       - name: Comprobación de tipos (tsc)
         if: steps.detectar.outputs.frontend == 'true'
         run: npm run typecheck --if-present
+      # Sin --if-present: si falta el script o no hay ningún test, el job falla.
       - name: Tests (Vitest)
         if: steps.detectar.outputs.frontend == 'true'
-        run: npm test --if-present
+        run: npm test
       - name: Build (Vite)
         if: steps.detectar.outputs.frontend == 'true'
         run: npm run build

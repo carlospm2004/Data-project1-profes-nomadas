@@ -8,21 +8,24 @@ import {
   listarPerfiles,
   type PerfilResumen,
 } from '../api/perfiles.ts'
+import Confirmar from '../componentes/Confirmar.tsx'
+import Etiqueta from '../componentes/Etiqueta.tsx'
+import Icono from '../componentes/Icono.tsx'
+import { Aviso, Cargando, MensajeError, SinDatos } from '../componentes/Mensajes.tsx'
+import Tabla from '../componentes/Tabla.tsx'
+import { conMayuscula } from '../formato.ts'
 
 /** Listado de perfiles: los recorridos completos que se asignan a las clientas. */
 function Perfiles() {
   const [perfiles, setPerfiles] = useState<PerfilResumen[] | null>(null)
-  const [error, setError] = useState<string | null>(null)
+  const [error, setError] = useState(false)
   const [aviso, setAviso] = useState<string | null>(null)
+  const [paraBorrar, setParaBorrar] = useState<PerfilResumen | null>(null)
 
   useEffect(() => {
     listarPerfiles()
       .then(setPerfiles)
-      .catch(() =>
-        setError(
-          'No se han podido cargar los perfiles. Comprueba que el backend y la base de datos están encendidos.',
-        ),
-      )
+      .catch(() => setError(true))
   }, [])
 
   async function cambiarActivo(perfil: PerfilResumen) {
@@ -36,7 +39,6 @@ function Perfiles() {
   }
 
   async function borrar(perfil: PerfilResumen) {
-    if (!window.confirm(`¿Borrar el perfil "${perfil.nombre}"? No se puede deshacer.`)) return
     setAviso(null)
     try {
       await borrarPerfil(perfil.id)
@@ -47,17 +49,17 @@ function Perfiles() {
     }
   }
 
-  const activos = perfiles?.filter((p) => p.activo).length ?? 0
+  const desactivados = perfiles?.filter((p) => !p.activo).length ?? 0
 
   return (
     <div className="pagina">
       <header className="cabecera-pagina">
         <div>
           <h1>Perfiles</h1>
-          <p>Los recorridos completos: las fases que sigue una clienta según su programa y su destino.</p>
+          <p>Cada perfil reúne las fases de un programa y un destino.</p>
         </div>
         <Link className="boton" to="/perfiles/nuevo">
-          Añadir perfil <span aria-hidden="true">→</span>
+          <Icono nombre="mas" /> Añadir perfil
         </Link>
       </header>
 
@@ -66,83 +68,92 @@ function Perfiles() {
           {aviso}
         </p>
       )}
+      {error && (
+        <MensajeError>
+          No se han podido cargar los perfiles. Comprueba que el backend y la base de datos están
+          encendidos.
+        </MensajeError>
+      )}
+      {!error && !perfiles && <Cargando>Cargando perfiles…</Cargando>}
+      {perfiles?.length === 0 && <SinDatos>Todavía no hay perfiles. Añade el primero.</SinDatos>}
 
-      <section className="tarjeta">
-        {perfiles && perfiles.length > 0 && (
-          <p className="subtitulo-tarjeta recuento">
+      {perfiles && perfiles.length > 0 && (
+        <>
+          <p className="nota">
             {perfiles.length === 1 ? '1 perfil' : `${perfiles.length} perfiles`}
-            {activos < perfiles.length && ` · ${perfiles.length - activos} desactivado(s)`}
+            {desactivados > 0 &&
+              ` · ${desactivados} ${desactivados === 1 ? 'desactivado' : 'desactivados'}`}
           </p>
-        )}
-        {error && (
-          <p className="estado error" role="alert">
-            {error}
-          </p>
-        )}
-        {!error && !perfiles && <p className="estado">Cargando perfiles…</p>}
-        {perfiles && perfiles.length === 0 && (
-          <p className="estado">Todavía no hay perfiles. Añade el primero.</p>
-        )}
-        {perfiles && perfiles.length > 0 && (
-          <div className="tabla-envoltorio">
-            <table className="tabla">
-              <thead>
-                <tr>
-                  <th scope="col">Perfil</th>
-                  <th scope="col">Fases</th>
-                  <th scope="col">Clientas</th>
-                  <th scope="col">Estado</th>
-                  <th scope="col">
-                    <span className="visualmente-oculto">Acciones</span>
-                  </th>
-                </tr>
-              </thead>
-              <tbody>
-                {perfiles.map((perfil) => (
-                  <tr key={perfil.id} className={perfil.activo ? undefined : 'apagada'}>
-                    <td className="principal">
-                      <Link to={`/perfiles/${perfil.id}`}>{perfil.nombre}</Link>
-                      <div className="nota">
-                        {perfil.programa} · {perfil.origen} → {perfil.destino}
-                      </div>
-                    </td>
-                    <td className="sin-cortes">{contarFases(perfil.total_fases)}</td>
-                    <td className="sin-cortes">{contarClientas(perfil.clientas_activas)}</td>
-                    <td>
-                      {perfil.activo ? (
-                        <span className="etiqueta verde">Activo</span>
-                      ) : (
-                        <span className="etiqueta gris">Desactivado</span>
-                      )}
-                    </td>
-                    <td className="acciones">
-                      <Link className="boton-enlace" to={`/perfiles/${perfil.id}`}>
-                        Editar
-                      </Link>
-                      <button type="button" className="boton-enlace" onClick={() => cambiarActivo(perfil)}>
-                        {perfil.activo ? 'Desactivar' : 'Activar'}
-                      </button>
+          <Tabla
+            nombre="Listado de perfiles"
+            columnas={['Perfil', 'Fases', 'Clientas ahora', 'Estado', 'Acciones']}
+          >
+            {perfiles.map((perfil) => (
+              <tr key={perfil.id} className={perfil.activo ? undefined : 'apagada'}>
+                <td className="principal">
+                  <div className="con-icono">
+                    <span className="disco azul">
+                      <Icono nombre="perfiles" />
+                    </span>
+                    <div>
+                      <strong>{perfil.nombre}</strong>
+                      <p className="nota">
+                        {perfil.descripcion ??
+                          `${conMayuscula(perfil.programa)} · ${perfil.origen} → ${perfil.destino}`}
+                      </p>
+                    </div>
+                  </div>
+                </td>
+                <td className="sin-cortes">{contarFases(perfil.total_fases)}</td>
+                <td className="sin-cortes">{contarClientas(perfil.clientas_activas)}</td>
+                <td>
+                  <Etiqueta color={perfil.activo ? 'verde' : 'crema'}>
+                    {perfil.activo ? 'Activo' : 'Desactivado'}
+                  </Etiqueta>
+                </td>
+                <td>
+                  <div className="acciones a-la-izquierda">
+                    <Link className="enlace" to={`/perfiles/${perfil.id}`}>
+                      Ver perfil <Icono nombre="ir" />
+                    </Link>
+                    <button
+                      type="button"
+                      className="boton-secundario boton-pequeno"
+                      onClick={() => cambiarActivo(perfil)}
+                    >
+                      {perfil.activo ? 'Desactivar' : 'Activar'}
+                    </button>
+                    {perfil.clientas_activas === 0 && (
                       <button
                         type="button"
-                        className="boton-enlace"
-                        disabled={perfil.clientas_activas > 0}
-                        title={
-                          perfil.clientas_activas > 0
-                            ? 'Lo tienen clientas ahora; desactívalo en lugar de borrarlo.'
-                            : undefined
-                        }
-                        onClick={() => borrar(perfil)}
+                        className="boton-secundario boton-pequeno"
+                        onClick={() => setParaBorrar(perfil)}
                       >
                         Borrar
                       </button>
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
-        )}
-      </section>
+                    )}
+                  </div>
+                </td>
+              </tr>
+            ))}
+          </Tabla>
+          <Aviso>
+            <strong>¿Qué pasa al desactivar un perfil?</strong> Dejará de estar disponible para
+            nuevas asignaciones.
+          </Aviso>
+        </>
+      )}
+
+      {paraBorrar && (
+        <Confirmar
+          titulo="¿Borrar el perfil?"
+          accion="Borrar el perfil"
+          confirmar={() => borrar(paraBorrar)}
+          cerrar={() => setParaBorrar(null)}
+        >
+          Se borrará «{paraBorrar.nombre}». Sus fases se conservan. No se puede deshacer.
+        </Confirmar>
+      )}
     </div>
   )
 }

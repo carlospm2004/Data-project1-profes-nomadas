@@ -155,5 +155,22 @@ def test_recorrido_cerrado(cliente, ficha_temporal):
     assert cliente.get(f"{url}/recorrido").json()["fecha_fin"] is None
 
 
+def test_recorrido_con_viaje_y_orden_de_fases(cliente, ficha_temporal):
+    cliente_id, perfil_id = ficha_temporal
+    url = f"/api/clientas/{cliente_id}"
+    # El programa y el trayecto se saben aunque todavía no tenga perfil.
+    detalle = cliente.get(f"{url}/recorrido").json()
+    viaje = (detalle["programa"], detalle["origen"], detalle["destino"])
+    assert viaje == ("crèche", "España", "Irlanda")
+
+    cliente.post(f"{url}/asignaciones", json={"perfil_id": perfil_id})
+    perfil = cliente.get(f"/api/perfiles/{perfil_id}").json()
+    orden = {f["nombre"]: f["orden"] for f in perfil["fases"]}
+    fases = cliente.get(f"{url}/recorrido").json()["fases"]
+    assert {f["nombre"]: f["orden"] for f in fases} == orden
+    # Las paralelas comparten número.
+    assert len(set(orden.values())) < len(orden)
+
+
 def test_clienta_inexistente(cliente):
     assert cliente.get("/api/clientas/0/recorrido").status_code == 404

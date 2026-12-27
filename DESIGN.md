@@ -9,6 +9,8 @@ Se basa en dos fuentes de la empresa:
 
 > **Importante:** la referencia visual es el prototipo de la empresa, **no** las pantallas que hay ahora en el código (Inicio y Países). Esas pantallas son del esqueleto: solo sirven para comprobar que el frontend, la API y la base de datos se comunican. No tienen diseño y no se deben copiar.
 
+El resultado de aplicar esta guía a cada pantalla está en el [mockup](docs/mockup/README.md): 21 capturas con la issue de cada una.
+
 Si una pantalla necesita algo que no está aquí, se usa lo más parecido de esta guía y se propone añadirlo en una PR. No se inventan colores, fuentes ni componentes nuevos por cuenta propia.
 
 ---
@@ -74,9 +76,9 @@ La presentación de la marca usa dos fuentes:
 | --- | --- | --- | --- |
 | Título de página | 28 px | 800 | «Buenos días, Sonia» |
 | Título de tarjeta | 20 px | 800 | «Línea de tiempo vs. lo normal» |
-| Número destacado | 32 px | 800 | «87» clientas activas |
+| Número destacado | 34 px | 800 | «87» clientas activas |
 | Texto normal | 16 px | 400 | Textos de las tarjetas |
-| Texto de tabla | 15 px | 400 | Filas de una tabla |
+| Texto de tabla | 16 px | 400 | Filas de una tabla |
 | Texto pequeño | 13 px | 400 | Fechas, notas, etiquetas |
 
 - Interlineado de 1,5 en el texto y de 1,2 en los títulos.
@@ -87,9 +89,9 @@ La presentación de la marca usa dos fuentes:
 ## 4. Espacios, bordes y sombras
 
 - **Espacios**: siempre múltiplos de 4 px. Los más usados: 8, 12, 16, 24 y 32 px.
-  - Dentro de una tarjeta: 16 px (20 px en escritorio).
-  - Entre tarjetas: 16 px.
-  - Márgenes de la página: 16 px en el móvil y 24 px en el escritorio.
+  - Dentro de una tarjeta: 16 px (24 px en escritorio).
+  - Entre tarjetas: 12 px en el móvil y 20 px en el escritorio.
+  - Márgenes de la página: 16 px en el móvil y 36 px en el escritorio.
 - **Esquinas redondeadas**:
   - Tarjetas: 16 px.
   - Botones del menú y campos de formulario: 8 px.
@@ -104,46 +106,50 @@ La presentación de la marca usa dos fuentes:
 ### Panel del equipo (escritorio)
 
 ```
-┌───────────────┬──────────────────────────────────────────────┐
-│ Profes ★      │  Título de la página                         │
-│ nómadas       │  Subtítulo en gris                           │
-│               │                                              │
-│ ▌Resumen      │  ┌────────┐ ┌────────┐ ┌────────┐ ┌────────┐ │
-│  Bandeja      │  │ Número │ │ Número │ │ Número │ │ Número │ │
-│  Expedientes  │  └────────┘ └────────┘ └────────┘ └────────┘ │
-│  Tareas       │                                              │
-│  Directorio   │  ┌──────────────────────────────────────────┐│
-│  Contenido    │  │ Tarjeta con tabla                        ││
-│  Datos al día │  └──────────────────────────────────────────┘│
-└───────────────┴──────────────────────────────────────────────┘
+┌──────────────────────────────────────────────────────────────┐
+│ Profes ★ Nómadas │ Panel del equipo  Ver como profe (L) Laura│
+├──────────┬───────────────────────────────────────────────────┤
+│   (▦)    │  Título de la página                              │
+│ Resumen  │  Subtítulo en gris                                │
+│          │                                                   │
+│    ☺     │  ┌────────┐ ┌────────┐ ┌────────┐ ┌────────┐      │
+│ Clientas │  │ Número │ │ Número │ │ Número │ │ Número │      │
+│ ──────── │  └────────┘ └────────┘ └────────┘ └────────┘      │
+│    ⇄     │  ┌───────────────────────────────────────────┐    │
+│  Fases   │  │ Tarjeta con tabla                         │    │
+│    …     │  └───────────────────────────────────────────┘    │
+└──────────┴───────────────────────────────────────────────────┘
 ```
 
-- Menú lateral fijo, de 220 px, fondo blanco y logotipo arriba.
-- La opción activa lleva fondo `--pn-lila`, texto `--pn-rojo-oscuro` y negrita.
-- Contenido con un ancho máximo de 1200 px.
+- Barra fija arriba, de 68 px y fondo blanco: logotipo, nombre de la zona, botón para cambiar de vista y persona que ha entrado.
+- Menú lateral fijo, de 116 px y fondo blanco. Cada opción es un icono de línea con su nombre debajo.
+- La opción activa lleva una píldora `--pn-lila` detrás del icono.
+- Contenido con un ancho máximo de 1252 px.
 
 ### Portal de la clienta (móvil)
 
 ```
 ┌──────────────────────────┐
-│ Hola, Lucía · Crèche     │  ← cabecera con degradado rojo → lila
-│ Fase 4 de 7 · Busco...   │
-│ ▬ ▬ ▬ ▬ ▭ ▭ ▭            │  ← progreso por fases
+│ Profes ★ Nómadas    Ver… │  ← barra blanca con el logotipo
 ├──────────────────────────┤
+│ ┌──────────────────────┐ │
+│ │ Hola, Lucía          │ │  ← tarjeta de viaje, en todas las pantallas:
+│ │ Fase 2 de 6 ▬ ▬ ▭ ▭  │ │    el saludo, la fase y el progreso
+│ └──────────────────────┘ │
 │ ┌──────────────────────┐ │
 │ │ ¿Voy bien?           │ │  ← tarjetas una debajo de otra
 │ └──────────────────────┘ │
-│ ┌──────────────────────┐ │
-│ │ Tu próximo paso  [→] │ │
-│ └──────────────────────┘ │
 ├──────────────────────────┤
-│ Proceso  Aula  Papeles … │  ← barra de navegación inferior
+│ Inicio  Proceso  Aula  … │  ← barra de navegación inferior
 └──────────────────────────┘
 ```
 
 - Una sola columna, ancho máximo de 480 px.
-- Cabecera con el saludo, la fase actual y la barra de progreso por fases.
-- Barra de navegación fija abajo, con un máximo de 5 opciones. La activa, en `--pn-rojo-oscuro`.
+- Barra fija arriba, de 56 px y fondo blanco: logotipo y botón para cambiar de vista.
+- Todas las pantallas empiezan con la tarjeta de viaje: cabecera azul con el programa, el saludo, el trayecto y el sello del país; debajo, la fase actual y la barra de progreso por fases.
+- Barra de navegación fija abajo, con un máximo de 5 opciones: icono de línea y nombre. La activa, con una píldora `--pn-lila` detrás del icono.
+
+Los iconos son de línea, como en el [mockup](docs/mockup/README.md).
 
 ### Tamaños de pantalla
 
@@ -160,15 +166,18 @@ La presentación de la marca usa dos fuentes:
 | Componente | Cómo es |
 | --- | --- |
 | **Tarjeta** | Fondo blanco, borde de 1 px, esquinas de 16 px. Título arriba (20 px, 800) y contenido debajo |
-| **Tarjeta de resumen** | Tarjeta pequeña con una etiqueta en gris arriba y un número grande debajo (32 px). En rojo si es una alerta («Fuera de lo normal: 9») |
-| **Tabla** | Dentro de una tarjeta. Cabecera en gris sin fondo, filas separadas por una línea `--pn-borde` y sin bordes verticales. Columnas de números alineadas a la derecha |
-| **Botón principal** | Fondo `--pn-rojo-oscuro`, texto blanco, negrita, totalmente redondo. Puede llevar una flecha `→` al final. Uno por tarjeta como máximo |
-| **Botón secundario** | Fondo blanco, borde de 1,5 px en `--pn-texto`, totalmente redondo («Descargar carpeta (ZIP)») |
-| **Etiqueta (chip)** | Texto pequeño en negrita, fondo de color suave y totalmente redonda. Programa en lila; estado en amarillo |
-| **Casilla de tarea** | Cuadrado de 18 px con esquinas de 4 px. Hecha: relleno verde. Pendiente: borde gris. Atrasada: borde rojo |
-| **Barra de progreso por fases** | Un segmento por fase. Hecha: verde. Actual: rojo. Pendiente: blanco semitransparente |
+| **Números principales** | Una fila sobre el fondo, sin tarjetas: número grande (34 px) y su texto al lado, separados por líneas. En rojo si es una alerta |
+| **Tarjeta de viaje** | Tarjeta con cabecera azul: programa, título, trayecto y sello del país. Debajo puede llevar un corte de billete (línea de puntos con muescas) |
+| **Tabla** | Dentro de una tarjeta. Cabecera en gris sin fondo, filas separadas por una línea `--pn-borde` y sin bordes verticales. La última columna lleva los botones: a la derecha si es un solo enlace, y con el título «Acciones» si hay varios |
+| **Botón principal** | Fondo `--pn-rojo-oscuro`, texto blanco, negrita, totalmente redondo. Puede llevar un icono delante. Uno por tarjeta como máximo |
+| **Botón secundario** | Fondo blanco, borde de 1 px en `--pn-borde`, totalmente redondo. En la cabecera de la página, sin fondo y con el borde en `--pn-texto` |
+| **Enlace** | Texto en `--pn-rojo-oscuro` y negrita, con una flecha al final («Ver perfil →») |
+| **Etiqueta (chip)** | Texto pequeño en negrita, fondo de color suave y totalmente redonda. Programa en lila, país en azul, dato neutro en crema |
+| **Marca de tarea** | Círculo de 20 px. Hecha: relleno verde. Pendiente: borde gris. En curso: borde y punto rojos |
+| **Barra de progreso por fases** | Un segmento por fase, sobre `--pn-borde`, relleno de verde según lo que lleva hecho |
 | **Barra «¿Voy bien?»** | Línea con la franja normal (p25–p75) sombreada en verde claro y una marca roja en los días que lleva la clienta |
-| **Aviso informativo** | Caja con fondo `--pn-amarillo`, esquinas de 16 px y título en negrita |
+| **Aviso informativo** | Caja con fondo `--pn-amarillo`, esquinas de 12 px, icono y título en negrita |
+| **Ventana de confirmación** | Antes de borrar algo: qué va a pasar y un botón que dice lo que hace («Borrar la fase») |
 | **Columna por fase (tablero)** | Columna con el nombre de la fase y el número de clientas. Cada clienta es una tarjeta pequeña con una franja de color a la izquierda según su semáforo |
 | **Menú lateral** | Ver la sección 5 |
 
@@ -185,7 +194,7 @@ Las pantallas que piden datos a la API tienen que enseñar siempre estos tres es
 Ninguna pantalla puede quedarse en «un título y una tabla». Como mínimo:
 
 1. **Cabecera de página**: título (28 px, 800) y una línea en gris que explique para qué sirve la pantalla.
-2. **Resumen arriba** cuando haya números que importen: tarjetas de resumen con lo más relevante (por ejemplo, cuántas clientas hay y cuántas van fuera de plazo).
+2. **Resumen arriba** cuando haya números que importen: los números principales con lo más relevante (por ejemplo, cuántas clientas hay y cuántas van fuera de plazo).
 3. **Contenido dentro de tarjetas**, nunca suelto sobre el fondo crema.
 4. **Información con contexto**: etiquetas de estado, semáforo, fechas en formato legible y comparación con lo normal. No columnas con códigos o identificadores internos (`id`, `crm_id`) que no le dicen nada a quien lo mira.
 5. **Interacción visible**: las filas que se pueden abrir cambian de fondo al pasar el ratón (`--pn-crema`) y llevan una flecha `→` o un botón.
@@ -211,9 +220,9 @@ Cada estado del modelo de datos tiene siempre el mismo color, en todas las panta
 
 | Estado | Cómo se ve |
 | --- | --- |
-| `pendiente` | Casilla vacía con borde gris |
-| `en_curso` | Casilla vacía con borde rojo y texto «llevas X» |
-| `hecha` | Casilla rellena de verde |
+| `pendiente` | Marca vacía con borde gris |
+| `en_curso` | Marca con borde y punto rojos, y los días que lleva |
+| `hecha` | Marca rellena de verde |
 | `omitida` | Texto tachado en gris |
 
 ### Documentos (`documento.estado`)
@@ -228,10 +237,10 @@ Cada estado del modelo de datos tiene siempre el mismo color, en todas las panta
 
 | Estado | Etiqueta |
 | --- | --- |
-| `activa` | Fondo verde claro, texto verde oscuro |
+| `activa` | Fondo crema, texto verde oscuro y punto verde |
 | `pausada` | Fondo amarillo |
 | `colocada` | Fondo lila |
-| `baja` | Fondo crema, texto gris |
+| `baja` | Fondo crema |
 
 > El color nunca va solo: siempre se acompaña de un texto o un icono. Así se entiende aunque alguien no distinga bien los colores.
 
@@ -323,4 +332,3 @@ Reglas:
 
 - Licencia web de las fuentes Hagrid y Object Sans.
 - Logotipo en SVG (el texto «nómadas» va en letra manuscrita y no se debe imitar).
-- Iconos de la barra de navegación del móvil.

@@ -8,6 +8,7 @@ from fastapi import APIRouter, Depends, HTTPException, status
 from pydantic import BaseModel, Field
 
 from app.db import obtener_conexion
+from app.pausas import contar_dias_activa, leer_paradas
 from app.progreso import Avance, calcular_avances
 from app.tareas import (
     buscar_bloqueante,
@@ -67,11 +68,16 @@ def asignar_perfil(
 ) -> AsignacionCreada:
     with conexion.transaction():
         clienta = conexion.execute(
-            "SELECT programa_id, pais_origen_id, pais_destino_id FROM cliente WHERE id = %s FOR SHARE",
+            "SELECT estado, programa_id, pais_origen_id, pais_destino_id FROM cliente WHERE id = %s FOR SHARE",
             (cliente_id,),
         ).fetchone()
         if not clienta:
             raise HTTPException(404, "No se encontró la clienta.")
+        estado = clienta.pop("estado")
+        if estado == "colocada":
+            raise HTTPException(409, "La clienta está colocada. Pásala antes a activa.")
+        if estado == "baja":
+            raise HTTPException(409, "La clienta está de baja.")
         perfil = conexion.execute(
             "SELECT activo, programa_id, pais_origen_id, pais_destino_id FROM perfil WHERE id = %s FOR SHARE",
             (datos.perfil_id,),
@@ -168,7 +174,7 @@ class Tarea(BaseModel):
     estado: Literal["pendiente", "en_curso", "hecha", "omitida"]
     fecha_inicio: date | None
     fecha_fin: date | None
-    dias_en_curso: int | None
+    dias_en_curso: int | None  # sin los que ha estado parada
     # El paso que hay que completar antes. Vacío si nada la frena o ya está terminada.
     bloqueada_por: PasoBloqueante | None
     material: Material | None
@@ -224,9 +230,7 @@ def ver_recorrido(cliente_id: int, conexion: Conexion) -> Recorrido:
         """
         SELECT f.id AS fase_id, f.nombre AS fase, pf.orden, t.id, p.nombre, p.tipo,
                p.depende_de, p.bloqueante, t.estado, t.fecha_inicio, t.fecha_fin,
-               CASE WHEN t.estado = 'en_curso' AND t.fecha_inicio IS NOT NULL
-                    THEN coalesce(%s::date, current_date) - t.fecha_inicio
-               END AS dias_en_curso,
+               coalesce(%s::date, current_date) AS hasta,
                CASE WHEN c.id IS NOT NULL THEN json_build_object(
                    'id', c.id, 'tipo', c.tipo, 'titulo', c.titulo,
                    'url_externa', c.url_externa, 'tamano_bytes', c.tamano_bytes,
@@ -248,6 +252,7 @@ def ver_recorrido(cliente_id: int, conexion: Conexion) -> Recorrido:
         (ficha["fecha_fin"], ficha["perfil_id"], ficha["asignacion_id"]),
     ).fetchall()
     recorrido = leer_recorrido(conexion, ficha["asignacion_id"])
+    paradas = leer_paradas(conexion, [cliente_id])[cliente_id]
     fases: list[FaseRecorrido] = []
     for fila in filas:
         if not fases or fases[-1].id != fila["fase_id"]:
@@ -259,6 +264,11 @@ def ver_recorrido(cliente_id: int, conexion: Conexion) -> Recorrido:
                     tareas=[],
                 )
             )
+        dias = None
+        if fila["estado"] == "en_curso" and fila["fecha_inicio"]:
+            dias = contar_dias_activa(fila["fecha_inicio"], fila["hasta"], paradas)
         frena = sin_terminar(fila) and buscar_bloqueante(recorrido, fila["id"])
-        fases[-1].tareas.append(Tarea(**fila, bloqueada_por=frena or None))
+        fases[-1].tareas.append(
+            Tarea(**fila, dias_en_curso=dias, bloqueada_por=frena or None)
+        )
     return Recorrido(**ficha, fases=fases)

@@ -48,6 +48,7 @@ erDiagram
 ```mermaid
 erDiagram
     cliente ||--o{ asignacion : "cliente_id"
+    cliente ||--o{ cambio_estado : "cliente_id"
     cliente ||--o{ documento : "cliente_id"
     cliente ||--o| cliente_contacto : "cliente_id"
     pais ||--o{ cliente : "pais_destino_id"
@@ -79,6 +80,13 @@ erDiagram
         text crm_id UK
         date fecha_alta
         date fecha_prevista_salida
+    }
+    cambio_estado {
+        integer id PK
+        integer cliente_id FK
+        text estado
+        date fecha
+        timestamp_with_time_zone registrado_en
     }
     cliente_contacto {
         integer cliente_id FK,PK
@@ -237,6 +245,7 @@ erDiagram
 erDiagram
     asignacion ||--o{ tarea_cliente : "asignacion_id"
     cliente ||--o{ asignacion : "cliente_id"
+    cliente ||--o{ cambio_estado : "cliente_id"
     cliente ||--o{ documento : "cliente_id"
     cliente ||--o| cliente_contacto : "cliente_id"
     contenido |o--o{ paso : "contenido_id"
@@ -301,6 +310,13 @@ erDiagram
         text crm_id UK
         date fecha_alta
         date fecha_prevista_salida
+    }
+    cambio_estado {
+        integer id PK
+        integer cliente_id FK
+        text estado
+        date fecha
+        timestamp_with_time_zone registrado_en
     }
     cliente_contacto {
         integer cliente_id FK,PK

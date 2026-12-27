@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from 'react'
-import { Link, NavLink, Outlet } from 'react-router'
+import { Link, NavLink, Outlet, useLocation, useMatch, useNavigationType } from 'react-router'
 import { type Recorrido, verRecorrido } from '../api/clientas.ts'
 import Icono from '../componentes/Icono.tsx'
 import { Cargando, MensajeError, SinActualizar } from '../componentes/Mensajes.tsx'
@@ -16,6 +16,9 @@ import { PROFE_ID } from './usuarios.ts'
 function Portal() {
   const [recorrido, setRecorrido] = useState<Recorrido | null>(null)
   const [error, setError] = useState(false)
+  const { pathname } = useLocation()
+  const enInicio = useMatch('/profe') !== null
+  const alVolver = useNavigationType() === 'POP' // con el botón de atrás del navegador
 
   // Las páginas la llaman después de cambiar algo. Mientras llega, o si falla, se ve lo de antes.
   const cargar = useCallback(
@@ -32,6 +35,12 @@ function Portal() {
   useEffect(() => {
     void cargar()
   }, [cargar])
+
+  // Cada pantalla se abre por arriba, aunque se llegue desde el final de otra. Al volver atrás,
+  // el navegador recupera el sitio en el que estaba.
+  useEffect(() => {
+    if (!alVolver) document.documentElement.scrollTop = 0
+  }, [pathname, alVolver])
 
   return (
     <div className="portal">
@@ -51,7 +60,8 @@ function Portal() {
         {!error && !recorrido && <Cargando>Cargando tu recorrido…</Cargando>}
         {recorrido && (
           <>
-            <TarjetaViaje recorrido={recorrido} />
+            {/* Inicio pone la suya, con el próximo paso dentro */}
+            {!enInicio && <TarjetaViaje recorrido={recorrido} />}
             {error && (
               <SinActualizar actualizar={cargar}>
                 Pero no hemos podido actualizar tu recorrido, y lo que ves es lo de antes.

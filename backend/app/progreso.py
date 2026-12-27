@@ -3,6 +3,8 @@
 Son dos comparaciones distintas:
 - Retraso: los días que lleva en un paso, frente a los que espera el admin.
 - Ritmo: los días desde el último hito, frente a lo que tardaron otras profes.
+
+En las dos se cuentan solo los días en que ha estado activa (ver pausas.py).
 """
 
 from typing import Annotated, Literal
@@ -12,6 +14,7 @@ from fastapi import APIRouter, Depends, HTTPException
 from pydantic import BaseModel
 
 from app.db import obtener_conexion
+from app.pausas import contar_dias_activa, leer_paradas
 
 router = APIRouter(tags=["progreso"])
 Conexion = Annotated[psycopg.Connection, Depends(obtener_conexion)]
@@ -113,9 +116,8 @@ def leer_tareas(
     """
     filas = conexion.execute(
         """
-        SELECT t.asignacion_id, t.id, t.estado, t.fecha_fin,
-               current_date - t.fecha_inicio AS dias_desde_inicio,
-               current_date - t.fecha_fin AS dias_desde_fin,
+        SELECT t.asignacion_id, t.id, t.estado, t.fecha_inicio, t.fecha_fin,
+               a.cliente_id, current_date AS hoy,
                p.nombre, p.depende_de, p.dias_esperados,
                f.id AS fase_id, f.nombre AS fase,
                h.id AS hito_id, h.nombre AS hito, h.orden AS orden_hito,
@@ -140,7 +142,15 @@ def leer_tareas(
         (asignaciones,),
     ).fetchall()
     tareas: dict[int, list[dict]] = {id_: [] for id_ in asignaciones}
+    paradas = leer_paradas(conexion, list({f["cliente_id"] for f in filas}))
     for fila in filas:
+        for dias, fecha in (
+            ("dias_desde_inicio", fila["fecha_inicio"]),
+            ("dias_desde_fin", fila["fecha_fin"]),
+        ):
+            fila[dias] = fecha and contar_dias_activa(
+                fecha, fila["hoy"], paradas[fila["cliente_id"]]
+            )
         tareas[fila["asignacion_id"]].append(fila)
     return tareas
 

@@ -21,9 +21,11 @@
   border-bottom: 1px solid var(--pn-borde);
 }
 
-/* El hueco de abajo evita que el menú fijo tape el final de la página */
+/* El hueco de abajo evita que el menú fijo tape el final de la página. Un texto largo sin
+   espacios se parte, para que no ensanche la pantalla. */
 .portal-contenido {
   display: grid;
+  overflow-wrap: anywhere;
   gap: 12px;
   padding: 12px 16px 96px;
 }
@@ -75,4 +77,23 @@
   display: grid;
   gap: 10px;
   padding: 14px 18px;
+}
+
+.portal-contenido > .tarjeta:not(.tarjeta-viaje, .estado, .fase-recorrido) {
+  padding: 16px 18px;
+}
+
+/* Título de una pantalla del portal, con un dato a la derecha */
+.titulo-portal {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 4px 12px;
+  margin: 4px 5px 0;
+}
+
+/* Lo que va dentro de la tarjeta de viaje, debajo del corte */
+.bajo-corte {
+  padding: 18px;
 }

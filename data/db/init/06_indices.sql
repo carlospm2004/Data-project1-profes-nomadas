@@ -13,6 +13,7 @@ CREATE INDEX cliente_responsable_id_idx  ON cliente (responsable_id);
 CREATE INDEX cliente_programa_id_idx     ON cliente (programa_id);
 CREATE INDEX cliente_pais_origen_id_idx  ON cliente (pais_origen_id);
 CREATE INDEX cliente_pais_destino_id_idx ON cliente (pais_destino_id);
+CREATE INDEX cambio_estado_cliente_id_idx ON cambio_estado (cliente_id, fecha);
 
 -- Recorridos (paso.fase_id ya está cubierto por paso_orden_unico y
 -- perfil_fase.perfil_id por su clave primaria)

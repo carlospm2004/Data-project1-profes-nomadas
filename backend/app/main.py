@@ -8,7 +8,9 @@ from app import (
     clientas,
     contenidos,
     documentos,
+    estados,
     fases,
+    fichas,
     paises,
     perfiles,
     progreso,
@@ -20,6 +22,8 @@ app = FastAPI(title="API Profes Nómadas")
 app.include_router(clientas.router)
 app.include_router(contenidos.router)
 app.include_router(documentos.router)
+app.include_router(estados.router)
+app.include_router(fichas.router)
 app.include_router(paises.router)
 app.include_router(fases.router)
 app.include_router(perfiles.router)

@@ -81,6 +81,20 @@ export function verRecorrido(id: number) {
   return pedir<Recorrido>(`/api/clientas/${id}/recorrido`)
 }
 
+/** Lo que hay que decirle a la profe sobre un paso, de lo más urgente a lo menos. */
+export type AvisoProgreso = {
+  tipo: 'documento_rechazado' | 'paso_con_retraso' | 'paso_disponible'
+  tarea_id: number
+  comentario: string | null // por qué se rechazó el documento
+}
+
+/** De la respuesta, lo que usa el portal. En pausa o terminada no hay avisos. */
+export type Progreso = { estado: Clienta['estado']; avisos: AvisoProgreso[] }
+
+export function verProgreso(id: number) {
+  return pedir<Progreso>(`/api/clientas/${id}/progreso`)
+}
+
 const terminada = (tarea: Tarea) => tarea.estado === 'hecha' || tarea.estado === 'omitida'
 
 /** Marca una tarea como hecha, con la fecha de hoy. */

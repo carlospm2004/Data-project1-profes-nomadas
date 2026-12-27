@@ -90,3 +90,8 @@
   gap: 4px 12px;
   margin: 4px 5px 0;
 }
+
+/* Lo que va dentro de la tarjeta de viaje, debajo del corte */
+.bajo-corte {
+  padding: 18px;
+}

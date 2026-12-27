@@ -1,0 +1,176 @@
+import { render, screen, within } from '@testing-library/react'
+import userEvent from '@testing-library/user-event'
+import { MemoryRouter } from 'react-router'
+import { expect, test } from 'vitest'
+import {
+  type AvisoProgreso,
+  type FaseRecorrido,
+  type Progreso,
+  type Recorrido,
+  type Tarea,
+} from '../../api/clientas.ts'
+import App from '../../App.tsx'
+import { simularApi } from '../../pruebas/api.ts'
+import { RECORRIDO, tarea } from '../../pruebas/datos.ts'
+import { PROFE_ID } from '../../zonas/usuarios.ts'
+
+const VER_RECORRIDO = `GET /api/clientas/${PROFE_ID}/recorrido`
+const VER_PROGRESO = `GET /api/clientas/${PROFE_ID}/progreso`
+
+const paso = (id: number, estado: Tarea['estado'], datos: Partial<Tarea> = {}): Tarea => ({
+  ...tarea(estado, id),
+  ...datos,
+})
+const fase = (id: number, orden: number, ...tareas: Tarea[]): FaseRecorrido => ({
+  id,
+  nombre: `Fase ${id}`,
+  orden,
+  tareas,
+})
+const aviso = (
+  tipo: AvisoProgreso['tipo'],
+  tarea_id: number,
+  comentario: string | null = null,
+): AvisoProgreso => ({ tipo, tarea_id, comentario })
+
+function abrir(
+  recorrido: Partial<Recorrido>,
+  progreso: Partial<Progreso> = {},
+  respuestas: Parameters<typeof simularApi>[0] = {},
+) {
+  simularApi({
+    [VER_RECORRIDO]: { datos: { ...RECORRIDO, ...recorrido } },
+    [VER_PROGRESO]: { datos: { estado: 'activa', avisos: [], ...progreso } },
+    ...respuestas,
+  })
+  render(
+    <MemoryRouter initialEntries={['/profe']}>
+      <App />
+    </MemoryRouter>,
+  )
+}
+
+/** La tarjeta del próximo paso. */
+const proximo = async () => (await screen.findByText('Tu próximo paso')).closest('section')!
+
+/** Los pasos de una de las listas de abajo. */
+function pasosDe(titulo: string) {
+  const lista = screen.getByRole('heading', { name: titulo }).closest('section')!
+  return within(lista)
+    .getAllByRole('listitem')
+    .map((fila) => fila.querySelector('a')!.textContent)
+}
+
+test('enseña el próximo paso, que se puede abrir, y los dos siguientes', async () => {
+  abrir(
+    {
+      fases: [
+        fase(1, 1, paso(1, 'hecha'), paso(2, 'en_curso'), paso(3, 'omitida'), paso(4, 'pendiente')),
+        fase(2, 2, paso(5, 'pendiente'), paso(6, 'pendiente')),
+      ],
+    },
+    { avisos: [aviso('paso_disponible', 2)] },
+  )
+
+  const tarjeta = await proximo()
+  expect(tarjeta.textContent).toContain('Tarea 2')
+  expect(tarjeta.textContent).toContain('Te toca a ti')
+  expect(tarjeta.textContent).toContain('Ya puedes hacerlo.')
+  expect(pasosDe('Después')).toEqual(['Tarea 4', 'Tarea 5'])
+  expect(screen.queryByText('También ahora')).toBeNull()
+  expect(screen.getAllByRole('heading', { level: 1 })).toHaveLength(1)
+
+  await userEvent.click(within(tarjeta).getByRole('link', { name: 'Ver el paso' }))
+  expect(screen.getByRole('link', { name: 'Volver a mi proceso' })).toBeTruthy()
+})
+
+test('si depende del equipo, le dice que no tiene que hacer nada', async () => {
+  abrir({ fases: [fase(1, 1, paso(1, 'en_curso', { depende_de: 'equipo' }))] })
+
+  const { textContent } = await proximo()
+  expect(textContent).toContain('Lo hacemos nosotras')
+  expect(textContent).toContain('No tienes que hacer nada por ahora.')
+  expect(screen.queryByText('Después')).toBeNull()
+})
+
+test('con dos fases a la vez, primero va lo que le toca a ella', async () => {
+  abrir({
+    fases: [
+      fase(1, 1, paso(1, 'en_curso', { depende_de: 'externo' })),
+      fase(2, 1, paso(2, 'en_curso'), paso(3, 'pendiente')),
+    ],
+  })
+
+  expect((await proximo()).textContent).toContain('Tarea 2')
+  expect(pasosDe('También ahora')).toEqual(['Tarea 1'])
+  expect(pasosDe('Después')).toEqual(['Tarea 3'])
+})
+
+test('un documento rechazado va antes que todo, con el motivo', async () => {
+  abrir(
+    {
+      fases: [
+        fase(1, 1, paso(1, 'en_curso')),
+        fase(2, 1, paso(2, 'en_curso', { tipo: 'subir', nombre: 'Subir tu CV' })),
+      ],
+    },
+    {
+      avisos: [
+        aviso('documento_rechazado', 2, 'Falta la segunda página.'),
+        aviso('paso_disponible', 1),
+      ],
+    },
+  )
+
+  const { textContent } = await proximo()
+  expect(textContent).toContain('Subir tu CV')
+  expect(textContent).toContain('Hay que corregir tu documento')
+  expect(textContent).toContain('Falta la segunda página.')
+  expect(pasosDe('También ahora')).toEqual(['Tarea 1'])
+})
+
+test('no enseña tiempos ni que va con retraso', async () => {
+  abrir(
+    { fases: [fase(1, 1, paso(1, 'en_curso', { dias_en_curso: 40 }))] },
+    { avisos: [aviso('paso_con_retraso', 1)] },
+  )
+
+  expect((await proximo()).textContent).toContain('Ya puedes hacerlo.')
+  expect(document.body.textContent).not.toMatch(/días|retraso|Vas bien/)
+})
+
+test('en pausa lo dice y no le pide que haga nada', async () => {
+  abrir({ fases: [fase(1, 1, paso(1, 'en_curso'))] }, { estado: 'pausada' })
+
+  expect((await proximo()).textContent).not.toContain('Ya puedes hacerlo.')
+  expect(screen.getByText('Tu recorrido está en pausa')).toBeTruthy()
+})
+
+test.each<[string, Partial<Recorrido>, RegExp]>([
+  ['sin perfil', { fases: [] }, /aquí verás tu próximo paso/],
+  ['con todo hecho', { fases: [fase(1, 1, paso(1, 'hecha'), paso(2, 'omitida'))] }, /Enhorabuena/],
+  [
+    'con el recorrido cerrado a medias',
+    { fecha_fin: '2026-12-01', fases: [fase(1, 1, paso(1, 'en_curso'))] },
+    /ya está cerrado/,
+  ],
+])('%s, lo dice y no hay próximo paso', async (_, recorrido, mensaje) => {
+  abrir(recorrido)
+  expect(await screen.findByText(mensaje)).toBeTruthy()
+  expect(screen.queryByText('Tu próximo paso')).toBeNull()
+})
+
+test('mientras carga, lo dice', async () => {
+  abrir({})
+  expect(await screen.findByText('Cargando tu próximo paso…')).toBeTruthy()
+  expect(await proximo()).toBeTruthy()
+})
+
+test('si no carga el progreso, lo dice y sigue viendo su viaje', async () => {
+  abrir({}, {}, { [VER_PROGRESO]: { estado: 500 } })
+
+  expect((await screen.findByRole('alert')).textContent).toContain(
+    'No hemos podido cargar tu próximo paso.',
+  )
+  expect(screen.getByRole('heading', { name: 'Hola, Marina' })).toBeTruthy()
+})

@@ -1,9 +1,15 @@
+import { type ReactNode } from 'react'
 import { avance, type Recorrido } from '../api/clientas.ts'
 import BarraProgreso from '../componentes/BarraProgreso.tsx'
 import CabeceraViaje from '../componentes/CabeceraViaje.tsx'
 
+type Props = {
+  recorrido: Recorrido
+  children?: ReactNode // lo que va debajo del corte del billete
+}
+
 /** Primera tarjeta de todas las pantallas del portal: a dónde va la profe y en qué fase está. */
-function TarjetaViaje({ recorrido }: { recorrido: Recorrido }) {
+function TarjetaViaje({ recorrido, children }: Props) {
   const { fases, nombre, origen, destino, programa } = recorrido
   const { faseActual, actuales, partes } = avance(recorrido)
   const nombres =
@@ -35,6 +41,12 @@ function TarjetaViaje({ recorrido }: { recorrido: Recorrido }) {
           </>
         )}
       </div>
+      {children && (
+        <>
+          <div className="corte" />
+          <div className="bajo-corte">{children}</div>
+        </>
+      )}
     </section>
   )
 }

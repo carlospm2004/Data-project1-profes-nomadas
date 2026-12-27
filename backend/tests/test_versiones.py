@@ -444,3 +444,34 @@ def test_quitar_un_paso_cuya_copia_ya_no_tiene_nadie(perfil):
     )
     assert r.status_code == 200
     assert r.json() == {"retirado": False, "conservan": []}
+
+
+def test_quitar_un_paso_con_un_documento_entregado_lo_conserva(perfil):
+    # Ana entrega por adelantado el documento de F2, que aún tiene pendiente.
+    with conectar() as db:
+        tarea = db.execute(
+            "SELECT id FROM tarea_cliente WHERE asignacion_id = %s AND paso_id = %s",
+            (perfil.asignaciones["Ana"], perfil.pasos["F2"]),
+        ).fetchone()[0]
+        documento = db.execute(
+            "INSERT INTO documento (cliente_id, tarea_cliente_id, ruta_bucket,"
+            " nombre_original, tipo_mime, tamano_bytes)"
+            " VALUES (%s, %s, 'prueba/titulo.pdf', 'titulo.pdf', 'application/pdf', 10)"
+            " RETURNING id",
+            (perfil.clientas["Ana"], tarea),
+        ).fetchone()[0]
+    todas = list(perfil.clientas.values())
+    r = perfil.api.request(
+        "DELETE", f"/api/pasos/{perfil.pasos['F2']}", json={"clientas": todas}
+    )
+    assert r.status_code == 200
+    assert r.json() == {"retirado": True, "conservan": ["Ana Prueba"]}
+    assert recorrido(perfil, "Ana")["F2"][0] == "pendiente"
+    assert "F2" not in recorrido(perfil, "Bea")
+    with conectar() as db:
+        assert (
+            db.execute(
+                "SELECT tarea_cliente_id FROM documento WHERE id = %s", (documento,)
+            ).fetchone()[0]
+            == tarea
+        )

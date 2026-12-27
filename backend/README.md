@@ -60,7 +60,7 @@ Si el contenedor `api` de Docker está encendido, ocupa el puerto 8000: apágalo
 | `DELETE /api/fases/{id}` | Borrarla con sus pasos; `409` si la usa algún perfil o sus pasos los tienen clientas |
 | `POST /api/fases/{id}/pasos` | Paso nuevo, al final de la fase. Llega a las clientas de `clientas` |
 | `PATCH /api/pasos/{id}` | Editar un paso. Lo ven las clientas de `clientas`; las demás siguen con el de antes |
-| `DELETE /api/pasos/{id}` | Quitar un paso a las clientas de `clientas` que lo tienen pendiente. Devuelve `retirado` y quiénes lo conservan |
+| `DELETE /api/pasos/{id}` | Quitar un paso a las clientas de `clientas` que lo tienen pendiente y sin documentos entregados. Devuelve `retirado` y quiénes lo conservan |
 | `GET /api/pasos/{id}/clientas` | Quién tiene el paso pendiente o en curso en un recorrido abierto: a quién preguntar al editarlo o quitarlo |
 | `GET /api/fases/{id}/clientas` | Quién tiene un recorrido abierto con la fase: a quién preguntar al añadir un paso |
 | `PUT /api/fases/{id}/orden` | Reordenar los pasos de la plantilla (todos sus ids en el orden nuevo) |
@@ -89,7 +89,7 @@ El admin elige qué clientas reciben el cambio en `clientas` (una lista de ids).
 |---|---|---|
 | Editar | Ven el cambio | Su tarea pasa a una copia del paso de antes |
 | Añadir | Se les crea la tarea; si ya habían terminado lo anterior, empieza hoy | No se les crea |
-| Quitar | Se les quita si la tenían pendiente; en curso la conservan | Lo conservan |
+| Quitar | Se les quita si la tenían pendiente; si está en curso o ya entregaron un documento, la conservan | Lo conservan |
 
 - Las tareas hechas u omitidas y las de recorridos cerrados no cambian nunca: pasan a la copia.
 - Las copias (`paso.version_de` apunta al original) y los pasos quitados que aún tiene alguien (`paso.retirado_en`) no están en la plantilla: las asignaciones nuevas cogen siempre la última versión.

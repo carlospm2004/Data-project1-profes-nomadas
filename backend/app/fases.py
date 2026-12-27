@@ -465,7 +465,8 @@ def ordenar_pasos(fase_id: int, datos: OrdenPasos, conexion: Conexion) -> Fase:
 def quitar_paso(
     paso_id: int, conexion: Conexion, datos: Destinatarias | None = None
 ) -> PasoQuitado:
-    """Se les quita a las elegidas si lo tenían pendiente; el resto lo conserva.
+    """Se les quita a las elegidas si lo tenían pendiente y sin documentos; el resto
+    lo conserva.
 
     Si nadie lo tiene, se borra y los de detrás suben un puesto. Si alguien lo
     conserva, se retira de la plantilla y no se renumera nada: quien lo tiene seguiría
@@ -475,10 +476,22 @@ def quitar_paso(
         paso = buscar_paso_de_plantilla(conexion, paso_id)
         afectadas = clientas_con_el_paso(conexion, paso_id)
         reciben = elegidas(afectadas, datos)
+        # Una tarea con algún documento (entregado por adelantado) se conserva, como
+        # las que están en curso: si se borrara, el documento se quedaría sin paso.
+        con_documento = {
+            d["tarea_cliente_id"]
+            for d in conexion.execute(
+                "SELECT DISTINCT tarea_cliente_id FROM documento"
+                " WHERE tarea_cliente_id = ANY(%s::int[])",
+                ([a["tarea_id"] for a in afectadas],),
+            ).fetchall()
+        }
         quitadas = [
             a
             for a in afectadas
-            if a["id"] in reciben and a["estado_tarea"] == "pendiente"
+            if a["id"] in reciben
+            and a["estado_tarea"] == "pendiente"
+            and a["tarea_id"] not in con_documento
         ]
         conexion.execute(
             "DELETE FROM tarea_cliente WHERE id = ANY(%s::int[])",

@@ -28,7 +28,15 @@ export type Paso = {
   contenido: string | null // su título
   hito_id: number | null
   hito: string | null
-  tareas: number // cuántas clientas lo tienen en su recorrido
+  tareas: number // cuántas clientas lo tienen en su recorrido, con esta versión u otra
+}
+
+/** Una clienta a la que le afecta cambiar un paso (backend/app/versiones.py). */
+export type ClientaAfectada = {
+  id: number
+  nombre: string
+  estado_tarea: 'pendiente' | 'en_curso' | null // vacío si aún no tiene el paso
+  version_anterior: boolean // sigue con una versión anterior del paso
 }
 
 export type Fase = FaseResumen & {
@@ -77,10 +85,20 @@ export const editarFase = (id: number, datos: DatosFase): Promise<Fase> =>
 export const borrarFase = (id: number): Promise<void> =>
   pedir(`/api/fases/${id}`, { method: 'DELETE' })
 
+// Al añadir o editar un paso que ya tienen clientas, la API pide cuáles reciben el
+// cambio. Hasta que la pantalla lo pregunte (#45), se hace lo de siempre: el paso
+// nuevo no llega a nadie y la edición llega a todas (menos a las tareas hechas).
+export const clientasConElPaso = (id: number): Promise<ClientaAfectada[]> =>
+  pedir(`/api/pasos/${id}/clientas`)
+export const clientasDeLaFase = (faseId: number): Promise<ClientaAfectada[]> =>
+  pedir(`/api/fases/${faseId}/clientas`)
 export const crearPaso = (faseId: number, datos: DatosPaso): Promise<Paso> =>
-  pedir(`/api/fases/${faseId}/pasos`, json('POST', datos))
-export const editarPaso = (id: number, datos: DatosPaso): Promise<Paso> =>
-  pedir(`/api/pasos/${id}`, json('PATCH', datos))
+  pedir(`/api/fases/${faseId}/pasos`, json('POST', { ...datos, clientas: [] }))
+export async function editarPaso(id: number, datos: DatosPaso): Promise<Paso> {
+  const afectadas = await clientasConElPaso(id)
+  const clientas = afectadas.map((clienta) => clienta.id)
+  return pedir(`/api/pasos/${id}`, json('PATCH', { ...datos, clientas }))
+}
 export const borrarPaso = (id: number): Promise<void> =>
   pedir(`/api/pasos/${id}`, { method: 'DELETE' })
 export const ordenarPasos = (faseId: number, pasos: number[]): Promise<Fase> =>

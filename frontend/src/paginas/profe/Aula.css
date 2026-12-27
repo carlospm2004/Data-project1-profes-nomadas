@@ -1,0 +1,19 @@
+/* Contenidos de cada fase en el aula. Los colores salen de las variables de index.css. */
+
+.fase-aula .titulo-tarjeta {
+  margin-bottom: 0;
+}
+
+.fase-aula h3 {
+  font-size: 20px;
+}
+
+.materiales {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.materiales li + li {
+  border-top: 1px solid var(--pn-borde);
+}

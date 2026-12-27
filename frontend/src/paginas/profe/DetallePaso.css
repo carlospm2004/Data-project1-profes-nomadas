@@ -6,10 +6,6 @@
   padding: 8px 0;
 }
 
-.portal-contenido > .tarjeta:not(.tarjeta-viaje, .estado, .fase-recorrido) {
-  padding: 16px 18px;
-}
-
 .que-hacer .titulo-tarjeta {
   margin-bottom: 10px;
 }
@@ -23,35 +19,6 @@
   margin-top: 12px;
 }
 
-.material {
-  display: flex;
-  align-items: center;
-  gap: 12px;
-  width: 100%;
-  margin-top: 6px;
-  padding: 9px 0;
-  border: none;
-  background: none;
-  color: inherit;
-  font: inherit;
-  text-align: left;
-  text-decoration: none;
-  cursor: pointer;
-}
-
-.material:hover strong {
-  text-decoration: underline;
-}
-
-.material .nota {
-  display: block;
-}
-
-.material .lista-texto > * + * {
-  margin-top: 3px;
-}
-
-.material > .icono-linea,
 .preguntas summary .icono-linea {
   color: var(--pn-gris);
 }

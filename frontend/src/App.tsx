@@ -13,6 +13,7 @@ import Paises from './paginas/Paises.tsx'
 import PerfilFormulario from './paginas/PerfilFormulario.tsx'
 import Perfiles from './paginas/Perfiles.tsx'
 import RecorridoClienta from './paginas/RecorridoClienta.tsx'
+import Aula from './paginas/profe/Aula.tsx'
 import DetallePaso from './paginas/profe/DetallePaso.tsx'
 import EnPreparacion from './paginas/profe/EnPreparacion.tsx'
 import MiProceso from './paginas/profe/MiProceso.tsx'
@@ -45,7 +46,7 @@ function App() {
         <Route index element={<EnPreparacion titulo="Inicio" />} />
         <Route path="proceso" element={<MiProceso />} />
         <Route path="proceso/:id" element={<DetallePaso />} />
-        <Route path="aula" element={<EnPreparacion titulo="Aula" />} />
+        <Route path="aula" element={<Aula />} />
         <Route path="papeles" element={<EnPreparacion titulo="Mis papeles" />} />
         <Route path="dudas" element={<EnPreparacion titulo="Dudas" />} />
         <Route path="*" element={<NoEncontrada inicio="/profe" />} />

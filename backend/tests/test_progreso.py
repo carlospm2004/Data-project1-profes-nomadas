@@ -11,7 +11,7 @@ plazos propios, para que el resultado no dependa del histórico:
 import pytest
 
 from tests.conftest import PREFIJO, conectar
-from tests.test_tareas import A2_EN_CURSO, AL_EMPEZAR, B2_Y_C, FALTA_D1, poner
+from tests.test_tareas import A2_EN_CURSO, AL_EMPEZAR, B2_Y_C, FALTA_D1, dia, poner
 from tests.test_tareas import recorrido  # noqa: F401 (es una fixture)
 
 HITOS = {"A1": "H1", "B1": "H2", "C1": "H3", "D1": "H4"}
@@ -305,3 +305,73 @@ def test_progreso_de_una_clienta_inexistente(cliente):
     respuesta = cliente.get("/api/clientas/0/progreso")
     assert respuesta.status_code == 404
     assert respuesta.json()["detail"] == "No se encontró la clienta."
+
+
+def poner_estados(plan, *cambios):
+    """Su historial, desde el alta hace 60 días. Se queda en el último estado."""
+    with conectar() as db:
+        for estado, dias in (("activa", -60), *cambios):
+            db.execute(
+                "INSERT INTO cambio_estado (cliente_id, estado, fecha)"
+                " VALUES (%s, %s, current_date + %s::int)",
+                (plan.cliente_id, estado, dias),
+            )
+    cambiar_clienta(plan, cambios[-1][0])
+
+
+@pytest.mark.parametrize(
+    "cambios, dias",
+    [
+        # A2 empezó hace 25 días.
+        ([("pausada", -20), ("activa", -5)], 10),
+        ([("pausada", -30), ("activa", -20)], 20),  # empezó durante la pausa
+        ([("pausada", -50), ("activa", -30)], 25),  # la pausa acabó antes
+        ([("pausada", -20), ("activa", -15), ("pausada", -10), ("activa", -4)], 14),
+        ([("colocada", -20), ("activa", -5)], 10),
+        ([("pausada", -20), ("colocada", -10), ("activa", -5)], 10),
+        ([("pausada", -8), ("activa", -8)], 25),  # el mismo día
+        ([("pausada", -20)], 5),  # sigue en pausa
+    ],
+)
+def test_los_dias_parada_no_cuentan(plan, cambios, dias):
+    poner(plan, {"A1": ("hecha", -30, -25), "A2": ("en_curso", -25, None)})
+    poner_estados(plan, *cambios)
+    progreso = ver(plan)
+    paso = progreso["pasos_en_curso"][0]
+    assert paso["dias"] == dias
+    # El recorrido dice lo mismo.
+    detalle = plan.api.get(f"/api/clientas/{plan.cliente_id}/recorrido").json()
+    tareas = [t for fase in detalle["fases"] for t in fase["tareas"]]
+    assert [t["dias_en_curso"] for t in tareas if t["estado"] == "en_curso"] == [dias]
+    if progreso["estado"] == "activa":
+        assert paso["dias_retraso"] == max(dias - DIAS_ESPERADOS["A2"], 0)
+        # El último hito es A1, que acabó el mismo día en que empezó A2.
+        assert progreso["ritmo"]["tramo"]["dias"] == dias
+
+
+def test_una_pausa_cambia_el_ritmo(plan):
+    poner(plan, {"A1": ("hecha", -30, -25), "A2": ("en_curso", -25, None)})
+    assert ver(plan)["ritmo"]["resultado"] == "empujon"
+    poner_estados(plan, ("pausada", -20), ("activa", -3))
+    assert ver(plan)["ritmo"]["resultado"] == "bien"
+
+
+def test_colocada_antes_de_empezar_el_paso_no_da_dias_negativos(plan):
+    poner(plan, {"A1": ("hecha", -30, -5), "A2": ("en_curso", -5, None)})
+    respuesta = plan.api.patch(
+        f"/api/clientas/{plan.cliente_id}/estado",
+        json={"estado": "colocada", "fecha": dia(-10).isoformat()},
+    )
+    assert respuesta.status_code == 200
+    detalle = plan.api.get(f"/api/clientas/{plan.cliente_id}/recorrido").json()
+    assert detalle["fases"][0]["tareas"][1]["dias_en_curso"] == 0
+
+
+def test_andrea_solo_lleva_los_dias_que_estuvo_activa(cliente):
+    """De los datos de prueba: 45 días en el paso y 40 en pausa."""
+    with conectar() as db:
+        andrea = db.execute(
+            "SELECT id FROM cliente WHERE crm_id = 'CRM-0009'"
+        ).fetchone()[0]
+    progreso = cliente.get(f"/api/clientas/{andrea}/progreso").json()
+    assert progreso["pasos_en_curso"][0]["dias"] == 5

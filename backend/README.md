@@ -122,7 +122,8 @@ Son dos comparaciones distintas, y pueden no coincidir. Se calculan en cada peti
 - **Sin datos no se inventa nada:** sin `dias_esperados`, `dias_retraso` es `null`. Si el tramo no tiene datos de al menos 5 profes, el ritmo es `sin-datos`; no se salta a otro hito.
 - **Último hito:** el más avanzado de los hechos. Si queda uno anterior sin marcar, no se tiene en cuenta.
 - **Fuera de Irlanda** el ritmo es `sin-datos`: el histórico es solo de allí y `duracion_normal` no distingue países.
-- **En pausa** no hay retraso, ritmo ni avisos. No se guarda cuándo empieza una pausa, así que al volver esos días cuentan.
+- **En pausa** no hay retraso, ritmo ni avisos.
+- **Solo cuentan los días activa:** se restan los que ha estado en pausa o colocada, aquí y en los `dias_en_curso` del recorrido. Con 45 días en un paso y 40 en pausa, lleva 5. El histórico no dice si las otras profes pararon, así que tras una pausa el ritmo sale algo más favorable.
 - **Omitidos:** no cuentan en el avance (ni hechos ni en el total) ni como hitos.
 - **Pasos en curso:** hay más de uno con fases en paralelo; el primero es el próximo paso.
 - **Avisos:** `documento_rechazado` (si el último documento del paso está rechazado), `paso_con_retraso` y `paso_disponible` (el paso depende de la profe y va a tiempo).
@@ -143,6 +144,7 @@ app/
 ├── clientas.py         Listado de clientas y perfil activo
 ├── fichas.py           Alta, consulta y edición de una clienta, y lista del equipo
 ├── estados.py          Cambios de estado de una clienta, su historial y la baja
+├── pausas.py           Días en que una clienta ha estado activa
 ├── tareas.py           Completar, omitir, deshacer y corregir tareas; pone en curso lo siguiente
 ├── progreso.py         Avance, retrasos, ritmo y avisos de cada clienta
 ├── paises.py           Resumen de cada país para la pantalla de Países

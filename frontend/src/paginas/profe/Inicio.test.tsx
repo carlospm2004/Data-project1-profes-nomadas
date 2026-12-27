@@ -129,6 +129,18 @@ test('un documento rechazado va antes que todo, con el motivo', async () => {
   expect(pasosDe('También ahora')).toEqual(['Tarea 1'])
 })
 
+test('con dos documentos rechazados, el segundo también se ve en la lista', async () => {
+  abrir(
+    { fases: [fase(1, 1, paso(1, 'en_curso')), fase(2, 1, paso(2, 'en_curso'))] },
+    { avisos: [aviso('documento_rechazado', 1, ''), aviso('documento_rechazado', 2, 'Borroso.')] },
+  )
+
+  // Sin motivo, le dice cómo saberlo
+  expect((await proximo()).textContent).toContain('Escríbenos y te contamos qué falta.')
+  const lista = screen.getByRole('heading', { name: 'También ahora' }).closest('section')!
+  expect(lista.textContent).toContain('Hay que corregir tu documento')
+})
+
 test('no enseña tiempos ni que va con retraso', async () => {
   abrir(
     { fases: [fase(1, 1, paso(1, 'en_curso', { dias_en_curso: 40 }))] },
@@ -139,23 +151,39 @@ test('no enseña tiempos ni que va con retraso', async () => {
   expect(document.body.textContent).not.toMatch(/días|retraso|Vas bien/)
 })
 
-test('en pausa lo dice y no le pide que haga nada', async () => {
-  abrir({ fases: [fase(1, 1, paso(1, 'en_curso'))] }, { estado: 'pausada' })
+test.each(['profe', 'externo'] as const)('en pausa no le pide un paso de %s', async (depende_de) => {
+  abrir({ fases: [fase(1, 1, paso(1, 'en_curso', { depende_de }))] }, { estado: 'pausada' })
 
-  expect((await proximo()).textContent).not.toContain('Ya puedes hacerlo.')
+  expect((await proximo()).textContent).not.toMatch(/Ya puedes hacerlo|márcalo/)
   expect(screen.getByText('Tu recorrido está en pausa')).toBeTruthy()
 })
 
-test.each<[string, Partial<Recorrido>, RegExp]>([
-  ['sin perfil', { fases: [] }, /aquí verás tu próximo paso/],
-  ['con todo hecho', { fases: [fase(1, 1, paso(1, 'hecha'), paso(2, 'omitida'))] }, /Enhorabuena/],
+const A_MEDIAS = [fase(1, 1, paso(1, 'en_curso'))]
+
+test.each<[string, Partial<Recorrido>, Progreso['estado'], RegExp]>([
+  ['sin perfil', { fases: [] }, 'activa', /aquí verás tu próximo paso/],
+  [
+    'con todo hecho',
+    { fases: [fase(1, 1, paso(1, 'hecha'), paso(2, 'omitida'))] },
+    'activa',
+    /no te queda ningún paso/,
+  ],
   [
     'con el recorrido cerrado a medias',
-    { fecha_fin: '2026-12-01', fases: [fase(1, 1, paso(1, 'en_curso'))] },
+    { fecha_fin: '2026-12-01', fases: A_MEDIAS },
+    'activa',
     /ya está cerrado/,
   ],
-])('%s, lo dice y no hay próximo paso', async (_, recorrido, mensaje) => {
-  abrir(recorrido)
+  ['de baja', { fases: A_MEDIAS }, 'baja', /ya está cerrado/],
+  ['colocada', { fases: A_MEDIAS }, 'colocada', /Enhorabuena por tu trabajo/],
+  [
+    'colocada, con el recorrido cerrado y pasos sin hacer',
+    { fecha_fin: '2026-12-01', fases: A_MEDIAS },
+    'colocada',
+    /Enhorabuena por tu trabajo/,
+  ],
+])('%s, lo dice y no hay próximo paso', async (_, recorrido, estado, mensaje) => {
+  abrir(recorrido, { estado })
   expect(await screen.findByText(mensaje)).toBeTruthy()
   expect(screen.queryByText('Tu próximo paso')).toBeNull()
 })

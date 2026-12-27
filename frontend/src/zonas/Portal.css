@@ -21,9 +21,11 @@
   border-bottom: 1px solid var(--pn-borde);
 }
 
-/* El hueco de abajo evita que el menú fijo tape el final de la página */
+/* El hueco de abajo evita que el menú fijo tape el final de la página. Un texto largo sin
+   espacios se parte, para que no ensanche la pantalla. */
 .portal-contenido {
   display: grid;
+  overflow-wrap: anywhere;
   gap: 12px;
   padding: 12px 16px 96px;
 }

@@ -20,11 +20,6 @@
   text-decoration: underline;
 }
 
-/* Un título puede ser el nombre de un fichero, sin espacios */
-.material strong {
-  overflow-wrap: anywhere;
-}
-
 .material .nota {
   display: block;
 }

@@ -17,6 +17,7 @@ import './Inicio.css'
 import { QUIEN } from './quien.ts'
 
 const CUANTOS_DESPUES = 2
+const CORREGIR = 'Hay que corregir tu documento'
 
 /**
  * Qué tiene que hacer ahora la profe y qué viene después. No enseña ningún tiempo, ni el
@@ -33,8 +34,7 @@ function Inicio() {
       .catch(() => setError(true))
   }, [])
 
-  // Sin pasos que hacer, no hace falta esperar al progreso
-  const final = mensajeFinal(recorrido)
+  const final = mensajeFinal(recorrido, progreso)
   if (final) return <TarjetaViaje recorrido={recorrido}>{final}</TarjetaViaje>
   if (!progreso) {
     return (
@@ -63,9 +63,9 @@ function Inicio() {
           <p>Cuando quieras retomarlo, escríbenos.</p>
         </Aviso>
       )}
-      {ahora.length > 0 && <ListaPasos titulo="También ahora" tareas={ahora} />}
+      {ahora.length > 0 && <ListaPasos titulo="También ahora" tareas={ahora} progreso={progreso} />}
       {despues.length > 0 && (
-        <ListaPasos titulo="Después" tareas={despues}>
+        <ListaPasos titulo="Después" tareas={despues} progreso={progreso}>
           <Link className="enlace" to="/profe/proceso">
             Ver todo <Icono nombre="ir" />
           </Link>
@@ -75,15 +75,20 @@ function Inicio() {
   )
 }
 
-/** Lo que se dice si no hay ningún paso que hacer; vacío si lo hay. */
-function mensajeFinal(recorrido: Recorrido) {
+/** Lo que se dice si no hay ningún paso que hacer; vacío si lo hay o si aún no se sabe. */
+function mensajeFinal(recorrido: Recorrido, progreso: Progreso | null) {
   if (recorrido.fases.length === 0) {
     return <p className="nota">Cuando esté listo, aquí verás tu próximo paso.</p>
   }
   if (!avance(recorrido).faseActual) {
     return <p>¡Enhorabuena! Ya no te queda ningún paso por hacer.</p>
   }
-  if (recorrido.fecha_fin) return <p>Tu recorrido ya está cerrado. Si tienes dudas, escríbenos.</p>
+  if (!progreso) return null
+  // Una colocada ha terminado, aunque le queden pasos sin marcar
+  if (progreso.estado === 'colocada') return <p>¡Enhorabuena por tu trabajo!</p>
+  if (recorrido.fecha_fin || progreso.estado === 'baja') {
+    return <p>Tu recorrido ya está cerrado. Si tienes dudas, escríbenos.</p>
+  }
   return null
 }
 
@@ -116,8 +121,10 @@ const NOTA: Record<Tarea['depende_de'], string> = {
 
 function ProximoPaso({ tarea, progreso }: { tarea: Tarea; progreso: Progreso }) {
   const rechazado = rechazo(progreso, tarea)
-  // En pausa no hay avisos: no se le pide que haga nada
-  const disponible = progreso.avisos.some((aviso) => aviso.tarea_id === tarea.id)
+  // En pausa no se le pide que haga nada. Si le toca a ella, la API avisa cuando ya puede hacerlo.
+  const conNota =
+    progreso.estado === 'activa' &&
+    (tarea.depende_de !== 'profe' || progreso.avisos.some((aviso) => aviso.tarea_id === tarea.id))
   return (
     <section className="proximo-paso">
       <p className="nota">Tu próximo paso</p>
@@ -127,11 +134,11 @@ function ProximoPaso({ tarea, progreso }: { tarea: Tarea; progreso: Progreso }) 
       </div>
       {rechazado ? (
         <Aviso>
-          <strong>Hay que corregir tu documento</strong>
-          <p>{rechazado.comentario ?? 'Escríbenos y te contamos qué falta.'}</p>
+          <strong>{CORREGIR}</strong>
+          <p>{rechazado.comentario || 'Escríbenos y te contamos qué falta.'}</p>
         </Aviso>
       ) : (
-        (disponible || tarea.depende_de !== 'profe') && <p>{NOTA[tarea.depende_de]}</p>
+        conNota && <p>{NOTA[tarea.depende_de]}</p>
       )}
       <Link className="boton" to={`/profe/proceso/${tarea.id}`}>
         Ver el paso
@@ -143,10 +150,11 @@ function ProximoPaso({ tarea, progreso }: { tarea: Tarea; progreso: Progreso }) 
 type PropsLista = {
   titulo: string
   tareas: Tarea[]
+  progreso: Progreso
   children?: ReactNode // a la derecha del título
 }
 
-function ListaPasos({ titulo, tareas, children }: PropsLista) {
+function ListaPasos({ titulo, tareas, progreso, children }: PropsLista) {
   return (
     <section className="tarjeta lista-pasos">
       <div className="titulo-tarjeta">
@@ -161,7 +169,9 @@ function ListaPasos({ titulo, tareas, children }: PropsLista) {
               <Link className="abrir-paso" to={`/profe/proceso/${tarea.id}`}>
                 {tarea.nombre}
               </Link>
-              <p className="nota">{QUIEN[tarea.depende_de]}</p>
+              <p className="nota">
+                {rechazo(progreso, tarea) ? CORREGIR : QUIEN[tarea.depende_de]}
+              </p>
             </div>
             <Icono nombre="siguiente" />
           </li>

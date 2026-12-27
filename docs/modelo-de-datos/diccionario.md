@@ -167,7 +167,7 @@ Tarea concreta dentro de una fase.
 | `hito_id` | smallint | sí |  | FK → `hito` | Hito del histórico al que corresponde; vacío si no tiene histórico. |
 | `depende_de` | text | no |  |  | De quién depende avanzar: la profe, el equipo o alguien externo. |
 | `bloqueante` | boolean | no | `false` |  | Si es true, no se puede avanzar hasta completarlo. |
-| `dias_esperados` | smallint | sí |  |  | Plazo puesto a mano, para los pasos sin histórico. |
+| `dias_esperados` | smallint | sí |  |  | Días que el admin espera que dure el paso; si se superan, va con retraso. Vacío: no se avisa. |
 
 **Reglas:**
 
@@ -255,7 +255,7 @@ Estado de cada paso del recorrido de una clienta.
 | `paso_id` | integer | no |  | FK → `paso` | Paso de la plantilla que corresponde a esta tarea. |
 | `estado` | text | no | `'pendiente'::text` |  | Cómo va la tarea: pendiente, en_curso, hecha u omitida. |
 | `fecha_inicio` | date | sí |  |  | Día en que empezó la tarea. |
-| `fecha_fin` | date | sí |  |  | Fecha real en que terminó el paso. |
+| `fecha_fin` | date | sí |  |  | Fecha real en que terminó el paso o se omitió estando en curso. |
 | `fecha_registro` | timestamp with time zone | sí |  |  | Momento en que se marcó en la app; puede ser posterior a fecha_fin. |
 
 **Reglas:**

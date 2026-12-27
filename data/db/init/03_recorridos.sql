@@ -38,6 +38,9 @@ COMMENT ON TABLE  fase         IS 'Bloque de pasos que se reutiliza en varios pe
 COMMENT ON COLUMN fase.pais_id IS 'País de la fase; vacío si es común a todos los países.';
 
 -- Tarea concreta dentro de una fase ("Subir tu CV").
+-- Cuando se cambia un paso que ya tienen clientas, las que siguen con lo que tenían
+-- pasan a una copia del paso antiguo (version_de), que no está en la plantilla
+-- (retirado_en). Un paso que se quita y aún tienen clientas también se retira.
 CREATE TABLE paso (
     id              integer  GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
     fase_id         integer  NOT NULL REFERENCES fase (id),
@@ -49,12 +52,20 @@ CREATE TABLE paso (
     depende_de      text     NOT NULL,
     bloqueante      boolean  NOT NULL DEFAULT false,
     dias_esperados  smallint,                       -- plazo puesto a mano
-    CONSTRAINT paso_orden_unico UNIQUE (fase_id, orden),
+    version_de      integer  REFERENCES paso (id),  -- en una copia, el paso original
+    retirado_en     timestamptz,                    -- vacío mientras está en la plantilla
     CONSTRAINT paso_orden_positivo CHECK (orden > 0),
     CONSTRAINT paso_tipo_valido CHECK (tipo IN ('ver', 'subir', 'marcar')),
     CONSTRAINT paso_depende_de_valido CHECK (depende_de IN ('profe', 'equipo', 'externo')),
-    CONSTRAINT paso_dias_esperados_positivo CHECK (dias_esperados > 0)
+    CONSTRAINT paso_dias_esperados_positivo CHECK (dias_esperados > 0),
+    -- Una copia nunca está en la plantilla.
+    CONSTRAINT paso_copia_retirada CHECK (version_de IS NULL OR retirado_en IS NOT NULL)
 );
+
+-- Dos pasos originales de una fase no comparten número, aunque alguno esté retirado:
+-- si no, una clienta que conserva el retirado tendría dos pasos a la vez. Las copias
+-- llevan el número de su original, así que no cuentan.
+CREATE UNIQUE INDEX paso_orden_unico ON paso (fase_id, orden) WHERE version_de IS NULL;
 
 COMMENT ON TABLE  paso                IS 'Tarea concreta dentro de una fase.';
 COMMENT ON COLUMN paso.tipo           IS 'ver: un contenido; subir: un documento; marcar: confirmar que está hecho.';
@@ -62,6 +73,8 @@ COMMENT ON COLUMN paso.hito_id        IS 'Hito del histórico al que corresponde
 COMMENT ON COLUMN paso.depende_de     IS 'De quién depende avanzar: la profe, el equipo o alguien externo.';
 COMMENT ON COLUMN paso.bloqueante     IS 'Si es true, no se puede avanzar hasta completarlo.';
 COMMENT ON COLUMN paso.dias_esperados IS 'Días que el admin espera que dure el paso; si se superan, va con retraso. Vacío: no se avisa.';
+COMMENT ON COLUMN paso.version_de     IS 'En una copia, el paso original del que es copia; vacío en los originales.';
+COMMENT ON COLUMN paso.retirado_en    IS 'Cuándo salió de la plantilla; vacío si está en ella. Lo conservan las clientas que lo tenían.';
 
 -- Preguntas frecuentes, de un paso o generales.
 CREATE TABLE faq (

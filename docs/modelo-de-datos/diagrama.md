@@ -109,6 +109,7 @@ erDiagram
     pais ||--o{ perfil : "pais_destino_id"
     pais ||--o{ perfil : "pais_origen_id"
     paso |o--o{ faq : "paso_id"
+    paso |o--o{ paso : "version_de"
     paso ||--o{ tarea_cliente : "paso_id"
     perfil ||--o{ asignacion : "perfil_id"
     perfil ||--o{ perfil_fase : "perfil_id"
@@ -141,6 +142,8 @@ erDiagram
         text depende_de
         boolean bloqueante
         smallint dias_esperados
+        integer version_de FK
+        timestamp_with_time_zone retirado_en
     }
     faq {
         integer id PK
@@ -262,6 +265,7 @@ erDiagram
     pais ||--o{ perfil : "pais_destino_id"
     pais ||--o{ perfil : "pais_origen_id"
     paso |o--o{ faq : "paso_id"
+    paso |o--o{ paso : "version_de"
     paso ||--o{ tarea_cliente : "paso_id"
     perfil ||--o{ asignacion : "perfil_id"
     perfil ||--o{ perfil_fase : "perfil_id"
@@ -353,6 +357,8 @@ erDiagram
         text depende_de
         boolean bloqueante
         smallint dias_esperados
+        integer version_de FK
+        timestamp_with_time_zone retirado_en
     }
     faq {
         integer id PK

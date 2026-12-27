@@ -20,7 +20,7 @@ base de datos resuelve sola; ver el [diccionario](diccionario.md)).
 | 1 | [`perfil`](diccionario.md#perfil) | Recorridos | `pais`, `programa` |
 | 2 | [`cambio_estado`](diccionario.md#cambio_estado) | Usuarios y clientas | `cliente` |
 | 2 | [`cliente_contacto`](diccionario.md#cliente_contacto) | Usuarios y clientas | `cliente` |
-| 2 | [`paso`](diccionario.md#paso) | Recorridos | `contenido`, `fase`, `hito` |
+| 2 | [`paso`](diccionario.md#paso) | Recorridos | `contenido`, `fase`, `hito`, `paso` |
 | 2 | [`perfil_fase`](diccionario.md#perfil_fase) | Recorridos | `fase`, `perfil` |
 | 2 | [`asignacion`](diccionario.md#asignacion) | Seguimiento | `cliente`, `perfil` |
 | 2 | [`historico_paso`](diccionario.md#historico_paso) | Plazos | `hito` |

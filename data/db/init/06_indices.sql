@@ -20,6 +20,7 @@ CREATE INDEX cambio_estado_cliente_id_idx ON cambio_estado (cliente_id, fecha);
 CREATE INDEX fase_pais_id_idx           ON fase (pais_id);
 CREATE INDEX paso_contenido_id_idx      ON paso (contenido_id);
 CREATE INDEX paso_hito_id_idx           ON paso (hito_id);
+CREATE INDEX paso_version_de_idx        ON paso (version_de);
 CREATE INDEX faq_paso_id_idx            ON faq (paso_id);
 CREATE INDEX perfil_programa_id_idx     ON perfil (programa_id);
 CREATE INDEX perfil_pais_origen_id_idx  ON perfil (pais_origen_id);

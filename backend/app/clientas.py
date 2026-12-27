@@ -67,11 +67,16 @@ def asignar_perfil(
 ) -> AsignacionCreada:
     with conexion.transaction():
         clienta = conexion.execute(
-            "SELECT programa_id, pais_origen_id, pais_destino_id FROM cliente WHERE id = %s FOR SHARE",
+            "SELECT estado, programa_id, pais_origen_id, pais_destino_id FROM cliente WHERE id = %s FOR SHARE",
             (cliente_id,),
         ).fetchone()
         if not clienta:
             raise HTTPException(404, "No se encontró la clienta.")
+        estado = clienta.pop("estado")
+        if estado == "colocada":
+            raise HTTPException(409, "La clienta está colocada. Pásala antes a activa.")
+        if estado == "baja":
+            raise HTTPException(409, "La clienta está de baja.")
         perfil = conexion.execute(
             "SELECT activo, programa_id, pais_origen_id, pais_destino_id FROM perfil WHERE id = %s FOR SHARE",
             (datos.perfil_id,),

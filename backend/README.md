@@ -29,9 +29,10 @@ Si el contenedor `api` de Docker está encendido, ocupa el puerto 8000: apágalo
 | `POST /api/clientas` | Alta de una clienta con su contacto. Obligatorios: `nombre`, `apellidos`, `email`, `programa_id`, `pais_origen_id` y `pais_destino_id`. Empieza activa, desde `fecha_alta` (sin ella, hoy). `409` si el email ya lo tiene otra; `422` si un dato no es válido o la responsable no es del equipo |
 | `GET /api/clientas/{cliente_id}` | Su ficha: contacto, datos del proceso, estado y desde cuándo, responsable y perfil activo. De baja, los datos personales valen `null` |
 | `PATCH /api/clientas/{cliente_id}` | Cambiar solo lo que se envía; con `null` se vacía un dato opcional. `409` si el email ya lo tiene otra, si está de baja o si cambia el programa, el origen o el destino con un perfil asignado |
+| `PATCH /api/clientas/{cliente_id}/estado` | Cambiar su estado o corregir la fecha del último cambio. Recibe `{"estado": "pausada", "fecha": "2026-12-20"}` (la fecha es opcional: sin ella, hoy) y devuelve su ficha. `409` si el cambio no está permitido o ya está en ese estado; `422` si la fecha no es válida |
 | `GET /api/equipo` | Las personas del equipo que pueden ser responsables: `id` y `nombre` |
 | `GET /api/clientas/{cliente_id}/perfiles` | Perfiles compatibles activos con su número de pasos. Solo incluye perfiles con pasos. |
-| `POST /api/clientas/{cliente_id}/asignaciones` | Recibe `{"perfil_id": 3}` y devuelve `asignacion_id` y `tareas_generadas` (201). El primer paso queda en curso. Requiere un perfil activo con pasos del mismo programa, origen y destino. Si ya hay una asignación activa devuelve 409. |
+| `POST /api/clientas/{cliente_id}/asignaciones` | Recibe `{"perfil_id": 3}` y devuelve `asignacion_id` y `tareas_generadas` (201). El primer paso queda en curso. Requiere un perfil activo con pasos del mismo programa, origen y destino. Si ya hay una asignación activa, o la clienta está colocada o de baja, devuelve 409. |
 | `GET /api/clientas/{cliente_id}/recorrido` | Programa, origen y destino de la clienta, y sus tareas por fase: las de la asignación activa o la última cerrada. Cada tarea lleva su estado, sus fechas, el tipo de paso, de quién depende, si es bloqueante, su `material`, sus `preguntas` activas y `bloqueada_por`: el paso que hay que completar antes, o nulo. Cada fase lleva su `orden` (las paralelas lo comparten; nulo si el perfil ya no la lleva). Sin asignaciones devuelve perfil nulo y fases vacías. |
 | `GET /api/clientas/{cliente_id}/progreso` | Lo mismo que `avance` en el listado, más la fase actual y los avisos. `404` si la clienta no existe |
 | `PATCH /api/tareas/{id}` | Completar, omitir o deshacer una tarea, o corregir la fecha de una ya hecha. Recibe `{"estado": "hecha", "fecha": "2026-12-20"}` (`hecha`, `omitida` o `pendiente` para deshacer; la fecha es opcional al completar y al omitir el paso en curso: sin ella, hoy) y devuelve la tarea como queda, con sus fechas y `posteriores_afectadas`. `404` si no existe; `409` si el cambio no está permitido, la frena un paso bloqueante o el recorrido está cerrado; `422` si el estado o la fecha no son válidos |
@@ -67,6 +68,21 @@ La documentación completa se genera sola en http://localhost:8000/docs.
 - Una **fase** se puede usar en varios perfiles: cambiarla la cambia en todos.
 - En un **perfil**, dos fases con el mismo número de orden van a la vez. Solo admite fases comunes o de su país de destino.
 - Lo que ya usan las clientas no se borra (`409`): un paso con tareas, una fase que lleva algún perfil o un perfil que ha tenido alguna clienta. Un perfil se desactiva para que no se asigne más.
+
+## Estados de una clienta
+
+`cliente.estado` dice cómo está hoy y `cambio_estado` guarda cada cambio con su fecha real. Se escriben a la vez.
+
+| Desde | Puede pasar a | Qué pasa con su recorrido |
+|---|---|---|
+| `activa` | `pausada` o `colocada` | En pausa sigue abierto; al colocarla se cierra ese día |
+| `pausada` | `activa` o `colocada` | Lo mismo |
+| `colocada` | `activa` | Se reabre donde estaba |
+
+- **Fechas:** ninguna puede ser futura ni anterior al cambio de estado anterior. La de colocarla, tampoco anterior al inicio de su recorrido.
+- **Corregir la fecha:** enviar el estado que ya tiene, con `fecha`, cambia la de su último cambio. En una colocada se mueve también el cierre del recorrido. La del primer estado es la fecha de alta y se corrige en la ficha.
+- **En pausa** se pueden seguir marcando tareas.
+- **Colocada no depende del paso «Empieza a trabajar»:** son dos cosas que se marcan por separado. Con el recorrido cerrado ya no se pueden marcar pasos.
 
 ## Tareas
 
@@ -122,6 +138,7 @@ app/
 ├── contenidos.py       API de contenidos (un router aparte)
 ├── clientas.py         Listado de clientas y perfil activo
 ├── fichas.py           Alta, consulta y edición de una clienta, y lista del equipo
+├── estados.py          Cambios de estado de una clienta y su historial
 ├── tareas.py           Completar, omitir, deshacer y corregir tareas; pone en curso lo siguiente
 ├── progreso.py         Avance, retrasos, ritmo y avisos de cada clienta
 ├── paises.py           Resumen de cada país para la pantalla de Países

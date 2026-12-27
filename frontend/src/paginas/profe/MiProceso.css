@@ -7,3 +7,29 @@
   gap: 4px 12px;
   margin: 4px 5px 0;
 }
+
+/* Se puede pulsar toda la fila, no solo el nombre del paso */
+.portal .tareas li:has(.abrir-paso) {
+  position: relative;
+}
+
+.portal .tareas li:has(.abrir-paso):hover {
+  background: var(--pn-crema);
+}
+
+.abrir-paso {
+  color: var(--pn-texto);
+  font-weight: 700;
+  text-decoration: none;
+}
+
+.abrir-paso::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+}
+
+.portal .tareas li > .icono-linea {
+  margin-left: auto;
+  color: var(--pn-gris);
+}

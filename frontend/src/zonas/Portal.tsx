@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useCallback, useEffect, useState } from 'react'
 import { Link, NavLink, Outlet } from 'react-router'
 import { type Recorrido, verRecorrido } from '../api/clientas.ts'
 import Icono from '../componentes/Icono.tsx'
@@ -6,21 +6,29 @@ import { Cargando, MensajeError } from '../componentes/Mensajes.tsx'
 import CambiarVista from './CambiarVista.tsx'
 import './Portal.css'
 import TarjetaViaje from './TarjetaViaje.tsx'
+import { type DatosPortal } from './usePortal.ts'
 import { PROFE_ID } from './usuarios.ts'
 
 /**
  * Zona de la profe, pensada para el móvil: barra de arriba, su viaje, la página abierta y
- * menú abajo. Las páginas reciben su recorrido con `useOutletContext<Recorrido>()`.
+ * menú abajo. Las páginas reciben su recorrido con `usePortal()`.
  */
 function Portal() {
   const [recorrido, setRecorrido] = useState<Recorrido | null>(null)
   const [error, setError] = useState(false)
 
+  // Las páginas la llaman después de cambiar algo; mientras llega, se ve lo de antes.
+  const cargar = useCallback(
+    () =>
+      verRecorrido(PROFE_ID)
+        .then(setRecorrido)
+        .catch(() => setError(true)),
+    [],
+  )
+
   useEffect(() => {
-    verRecorrido(PROFE_ID)
-      .then(setRecorrido)
-      .catch(() => setError(true))
-  }, [])
+    void cargar()
+  }, [cargar])
 
   return (
     <div className="portal">
@@ -38,10 +46,10 @@ function Portal() {
           </MensajeError>
         )}
         {!error && !recorrido && <Cargando>Cargando tu recorrido…</Cargando>}
-        {recorrido && (
+        {!error && recorrido && (
           <>
             <TarjetaViaje recorrido={recorrido} />
-            <Outlet context={recorrido} />
+            <Outlet context={{ recorrido, recargar: cargar } satisfies DatosPortal} />
           </>
         )}
       </main>

@@ -83,6 +83,15 @@ export function verRecorrido(id: number) {
 
 const terminada = (tarea: Tarea) => tarea.estado === 'hecha' || tarea.estado === 'omitida'
 
+/** Marca una tarea como hecha, con la fecha de hoy. */
+export function completarTarea(id: number) {
+  return pedir<{ id: number; estado: string }>(`/api/tareas/${id}`, {
+    method: 'PATCH',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ estado: 'hecha' }),
+  })
+}
+
 /** Cuántas tareas hay hechas y en total. Las omitidas no cuentan, igual que en la API. */
 export function contarHechas(tareas: Tarea[]) {
   return {

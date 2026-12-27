@@ -1,23 +1,19 @@
-import { useOutletContext } from 'react-router'
-import { contarHechas, type Recorrido, type Tarea } from '../../api/clientas.ts'
-import { type DependeDe } from '../../api/fases.ts'
+import { Link } from 'react-router'
+import { contarHechas, type Tarea } from '../../api/clientas.ts'
 import Etiqueta from '../../componentes/Etiqueta.tsx'
 import FasesRecorrido from '../../componentes/FasesRecorrido.tsx'
+import Icono from '../../componentes/Icono.tsx'
 import { SinDatos } from '../../componentes/Mensajes.tsx'
+import { usePortal } from '../../zonas/usePortal.ts'
 import './MiProceso.css'
-
-const QUIEN: Record<DependeDe, string> = {
-  profe: 'Te toca a ti',
-  equipo: 'Lo hacemos nosotras',
-  externo: 'Depende de un tercero',
-}
+import { QUIEN } from './quien.ts'
 
 /**
  * Todo el recorrido de la profe, por fases. No enseña ningún tiempo: hasta la #66 no se puede
  * saber en qué pasos quiere el admin que los vea.
  */
 function MiProceso() {
-  const { fases } = useOutletContext<Recorrido>()
+  const { fases } = usePortal().recorrido
   const { hechas, total } = contarHechas(fases.flatMap((fase) => fase.tareas))
 
   return (
@@ -50,14 +46,19 @@ function Paso({ tarea }: { tarea: Tarea }) {
   }
   const hecha = tarea.estado === 'hecha'
   return (
-    <div>
-      <strong>{tarea.nombre}</strong>
-      <p className="nota">{hecha ? 'Hecho' : QUIEN[tarea.depende_de]}</p>
-      {tarea.bloqueada_por && (
-        <p className="nota">Antes hay que completar «{tarea.bloqueada_por.nombre}»</p>
-      )}
-      {tarea.bloqueante && !hecha && <Etiqueta color="azul">Imprescindible</Etiqueta>}
-    </div>
+    <>
+      <div>
+        <Link className="abrir-paso" to={`/profe/proceso/${tarea.id}`}>
+          {tarea.nombre}
+        </Link>
+        <p className="nota">{hecha ? 'Hecho' : QUIEN[tarea.depende_de]}</p>
+        {tarea.bloqueada_por && (
+          <p className="nota">Antes hay que completar «{tarea.bloqueada_por.nombre}»</p>
+        )}
+        {tarea.bloqueante && !hecha && <Etiqueta color="azul">Imprescindible</Etiqueta>}
+      </div>
+      <Icono nombre="siguiente" />
+    </>
   )
 }
 

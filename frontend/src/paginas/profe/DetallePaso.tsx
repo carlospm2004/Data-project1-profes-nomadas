@@ -1,15 +1,14 @@
 import { type ReactNode, useEffect, useState } from 'react'
 import { Link, useParams } from 'react-router'
-import { completarTarea, type Material, type Recorrido, type Tarea } from '../../api/clientas.ts'
-import { detalle, ErrorApi, NOMBRE_TIPO, urlFichero } from '../../api/contenidos.ts'
+import { completarTarea, type Recorrido, type Tarea } from '../../api/clientas.ts'
+import { ErrorApi } from '../../api/contenidos.ts'
 import Confirmar from '../../componentes/Confirmar.tsx'
 import Etiqueta from '../../componentes/Etiqueta.tsx'
 import Icono from '../../componentes/Icono.tsx'
-import IconoTipo from '../../componentes/IconoTipo.tsx'
 import { Aviso, SinDatos } from '../../componentes/Mensajes.tsx'
-import VerFichero from '../../componentes/VerFichero.tsx'
 import { usePortal } from '../../zonas/usePortal.ts'
 import './DetallePaso.css'
+import FilaMaterial from './FilaMaterial.tsx'
 import { QUIEN } from './quien.ts'
 
 /** Un paso del recorrido: qué hay que hacer, su material y sus preguntas frecuentes. */
@@ -31,7 +30,12 @@ function DetallePaso() {
       {tarea ? (
         <>
           <QueHacer key={tarea.id} tarea={tarea} recorrido={recorrido} />
-          {tarea.material && <MaterialPaso material={tarea.material} />}
+          {tarea.material && (
+            <section className="tarjeta">
+              <h2>Material</h2>
+              <FilaMaterial material={tarea.material} />
+            </section>
+          )}
           {tarea.preguntas.length > 0 && <Preguntas preguntas={tarea.preguntas} />}
         </>
       ) : (
@@ -138,39 +142,6 @@ function Situacion({ tarea, cerrado, children }: PropsSituacion) {
     return <p className="nota">Pronto podrás subir aquí tu documento.</p>
   }
   return children
-}
-
-function MaterialPaso({ material }: { material: Material }) {
-  const datos = [NOMBRE_TIPO[material.tipo], detalle(material)].filter(Boolean).join(' · ')
-  const fila = (
-    <>
-      <IconoTipo tipo={material.tipo} />
-      <span className="lista-texto">
-        <strong>{material.titulo}</strong>
-        <span className="nota">{datos}</span>
-      </span>
-      <Icono nombre="siguiente" />
-    </>
-  )
-  return (
-    <section className="tarjeta">
-      <h2>Material</h2>
-      {material.url_externa ? (
-        <a className="material" href={material.url_externa} target="_blank" rel="noreferrer">
-          {fila}
-        </a>
-      ) : (
-        <VerFichero
-          className="material"
-          url={urlFichero(material.id)}
-          titulo={material.titulo}
-          siFalta="Escríbenos y te lo hacemos llegar."
-        >
-          {fila}
-        </VerFichero>
-      )}
-    </section>
-  )
 }
 
 function Preguntas({ preguntas }: { preguntas: Tarea['preguntas'] }) {

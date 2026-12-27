@@ -99,7 +99,8 @@ function QueHacer({ tarea, recorrido }: { tarea: Tarea; recorrido: Recorrido }) 
               Todavía tienes pasos anteriores sin completar. ¿Seguro que ya has hecho este?{' '}
             </strong>
           )}
-          Vamos a marcar «{tarea.nombre}» como hecho. Si te equivocas, escríbenos y lo cambiamos.
+          Vamos a marcar «{tarea.nombre}» como hecho con la fecha de hoy. Si fue otro día o te
+          equivocas, escríbenos y lo cambiamos.
         </Confirmar>
       )}
     </section>

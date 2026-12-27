@@ -21,10 +21,12 @@ function abrir(fases: Recorrido['fases']) {
 /** La fila de un paso, por su nombre. */
 const paso = async (nombre: string) => within((await screen.findByText(nombre)).closest('li')!)
 
-test('enseña cuántos pasos lleva y abre solo la fase actual', async () => {
+test('mientras carga lo dice, y después enseña cuántos pasos lleva y abre la fase actual', async () => {
   abrir(RECORRIDO.fases)
 
+  expect(screen.getByRole('status').textContent).toBe('Cargando tu recorrido…')
   expect(await screen.findByRole('heading', { name: 'Mi proceso' })).toBeTruthy()
+  expect(screen.queryByRole('status')).toBeNull()
   expect(screen.getByText('2 de 4 pasos hechos')).toBeTruthy()
   const abiertas = screen.getAllByRole('group').filter((fase) => fase.hasAttribute('open'))
   expect(abiertas).toHaveLength(1)

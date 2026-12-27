@@ -44,6 +44,7 @@ test('al marcarlo pide confirmación y actualiza el avance', async () => {
 
   await userEvent.click(await screen.findByRole('button', MARCAR))
   expect(peticiones).toHaveLength(1) // todavía no se ha marcado nada
+  expect(screen.getByRole('dialog').textContent).toContain('con la fecha de hoy')
   respuestas[VER_RECORRIDO] = { datos: con({ estado: 'hecha' }) }
   await userEvent.click(screen.getAllByRole('button', MARCAR)[1])
 

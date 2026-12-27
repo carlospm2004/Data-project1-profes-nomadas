@@ -70,7 +70,9 @@ Mientras no hay login, un botón cambia de una zona a otra y cada una usa un usu
 | `BarraProgreso` | Avance con un tramo por fase, o con uno solo |
 | `Confirmar` | Ventana que pide confirmación antes de borrar. Usa `Ventana`, que sirve para cualquier otra |
 | `Cargando`, `MensajeError`, `SinDatos`, `Aviso` | Los estados de una pantalla con datos y el aviso amarillo (`Mensajes.tsx`) |
+| `SinActualizar` | Aviso de que el cambio está guardado, pero no se ha podido volver a pedir lo que se ve |
 | `FasesRecorrido` | Las fases de un recorrido, desplegables. Las actuales salen abiertas; cada zona pinta sus pasos |
+| `VerFichero` | Botón que abre un fichero (un Word lo descarga) y, si no está, lo explica en una ventana |
 | `CabeceraViaje` | Cabecera azul con el programa, el trayecto y el sello del país |
 | `Icono`, `IconoTipo` | Iconos de línea; `IconoTipo` es el de un vídeo, documento o enlace |
 

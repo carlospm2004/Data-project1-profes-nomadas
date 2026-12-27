@@ -19,7 +19,7 @@ function UsosContenido({ contenidoId }: { contenidoId: number }) {
   if (error)
     return (
       <p className="alerta" role="alert">
-        No se ha podido cargar dónde se usa.
+        No se ha podido cargar dónde se usa. Vuelve a intentarlo recargando la página.
       </p>
     )
   if (!fases) return <p className="nota">Cargando…</p>

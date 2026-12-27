@@ -44,8 +44,7 @@ function Paises() {
 
       {error && (
         <MensajeError>
-          No se han podido cargar los países. Comprueba que el backend y la base de datos están
-          encendidos.
+          No se han podido cargar los países. Vuelve a intentarlo recargando la página.
         </MensajeError>
       )}
       {!error && !paises && <Cargando>Cargando países…</Cargando>}

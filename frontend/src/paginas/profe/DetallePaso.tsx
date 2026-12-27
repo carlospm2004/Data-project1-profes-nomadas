@@ -7,6 +7,7 @@ import Etiqueta from '../../componentes/Etiqueta.tsx'
 import Icono from '../../componentes/Icono.tsx'
 import IconoTipo from '../../componentes/IconoTipo.tsx'
 import { Aviso, SinDatos } from '../../componentes/Mensajes.tsx'
+import VerFichero from '../../componentes/VerFichero.tsx'
 import { usePortal } from '../../zonas/usePortal.ts'
 import './DetallePaso.css'
 import { QUIEN } from './quien.ts'
@@ -141,22 +142,33 @@ function Situacion({ tarea, cerrado, children }: PropsSituacion) {
 
 function MaterialPaso({ material }: { material: Material }) {
   const datos = [NOMBRE_TIPO[material.tipo], detalle(material)].filter(Boolean).join(' · ')
+  const fila = (
+    <>
+      <IconoTipo tipo={material.tipo} />
+      <span className="lista-texto">
+        <strong>{material.titulo}</strong>
+        <span className="nota">{datos}</span>
+      </span>
+      <Icono nombre="siguiente" />
+    </>
+  )
   return (
     <section className="tarjeta">
       <h2>Material</h2>
-      <a
-        className="material"
-        href={material.url_externa ?? urlFichero(material.id)}
-        target="_blank"
-        rel="noreferrer"
-      >
-        <IconoTipo tipo={material.tipo} />
-        <span className="lista-texto">
-          <strong>{material.titulo}</strong>
-          <span className="nota">{datos}</span>
-        </span>
-        <Icono nombre="siguiente" />
-      </a>
+      {material.url_externa ? (
+        <a className="material" href={material.url_externa} target="_blank" rel="noreferrer">
+          {fila}
+        </a>
+      ) : (
+        <VerFichero
+          className="material"
+          url={urlFichero(material.id)}
+          titulo={material.titulo}
+          siFalta="Escríbenos y te lo hacemos llegar."
+        >
+          {fila}
+        </VerFichero>
+      )}
     </section>
   )
 }

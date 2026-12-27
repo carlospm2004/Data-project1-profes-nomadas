@@ -2,7 +2,7 @@ import { useCallback, useEffect, useState } from 'react'
 import { Link, NavLink, Outlet } from 'react-router'
 import { type Recorrido, verRecorrido } from '../api/clientas.ts'
 import Icono from '../componentes/Icono.tsx'
-import { Aviso, Cargando, MensajeError } from '../componentes/Mensajes.tsx'
+import { Cargando, MensajeError, SinActualizar } from '../componentes/Mensajes.tsx'
 import CambiarVista from './CambiarVista.tsx'
 import './Portal.css'
 import TarjetaViaje from './TarjetaViaje.tsx'
@@ -16,7 +16,6 @@ import { PROFE_ID } from './usuarios.ts'
 function Portal() {
   const [recorrido, setRecorrido] = useState<Recorrido | null>(null)
   const [error, setError] = useState(false)
-  const [actualizando, setActualizando] = useState(false)
 
   // Las páginas la llaman después de cambiar algo. Mientras llega, o si falla, se ve lo de antes.
   const cargar = useCallback(
@@ -33,12 +32,6 @@ function Portal() {
   useEffect(() => {
     void cargar()
   }, [cargar])
-
-  async function actualizar() {
-    setActualizando(true)
-    await cargar()
-    setActualizando(false)
-  }
 
   return (
     <div className="portal">
@@ -60,20 +53,9 @@ function Portal() {
           <>
             <TarjetaViaje recorrido={recorrido} />
             {error && (
-              <div role="alert">
-                <Aviso>
-                  <strong>Tu cambio está guardado</strong>
-                  <p>Pero no hemos podido actualizar tu recorrido, y lo que ves es lo de antes.</p>
-                  <button
-                    type="button"
-                    className="boton-secundario boton-pequeno portal-actualizar"
-                    disabled={actualizando}
-                    onClick={actualizar}
-                  >
-                    {actualizando ? 'Actualizando…' : 'Actualizar'}
-                  </button>
-                </Aviso>
-              </div>
+              <SinActualizar actualizar={cargar}>
+                Pero no hemos podido actualizar tu recorrido, y lo que ves es lo de antes.
+              </SinActualizar>
             )}
             <Outlet
               context={

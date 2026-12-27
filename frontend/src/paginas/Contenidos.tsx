@@ -10,6 +10,7 @@ import {
   type TipoContenido,
   urlFichero,
 } from '../api/contenidos.ts'
+import { mensajeError } from '../api/peticiones.ts'
 import Confirmar from '../componentes/Confirmar.tsx'
 import Etiqueta from '../componentes/Etiqueta.tsx'
 import Icono from '../componentes/Icono.tsx'
@@ -17,6 +18,7 @@ import IconoTipo from '../componentes/IconoTipo.tsx'
 import { Cargando, MensajeError, SinDatos } from '../componentes/Mensajes.tsx'
 import Tabla from '../componentes/Tabla.tsx'
 import UsosContenido from '../componentes/UsosContenido.tsx'
+import VerFichero from '../componentes/VerFichero.tsx'
 
 function Contenidos() {
   const [tipo, setTipo] = useState<TipoContenido | ''>('')
@@ -44,7 +46,7 @@ function Contenidos() {
       setContenidos((actuales) => actuales?.filter((c) => c.id !== contenido.id) ?? null)
     } catch (e) {
       // Por ejemplo, un 409 porque lo usa algún paso: la API dice cuáles.
-      setAviso(e instanceof Error ? e.message : 'No se ha podido borrar.')
+      setAviso(mensajeError(e, 'No se ha podido borrar.'))
     }
   }
 
@@ -95,8 +97,7 @@ function Contenidos() {
       )}
       {error && (
         <MensajeError>
-          No se han podido cargar los contenidos. Comprueba que el backend y la base de datos están
-          encendidos.
+          No se han podido cargar los contenidos. Vuelve a intentarlo recargando la página.
         </MensajeError>
       )}
       {!error && !contenidos && <Cargando>Cargando contenidos…</Cargando>}
@@ -142,14 +143,25 @@ function Contenidos() {
                 </td>
                 <td>
                   <div className="acciones a-la-izquierda">
-                    <a
-                      className="boton-secundario boton-pequeno"
-                      href={contenido.url_externa ?? urlFichero(contenido.id)}
-                      target="_blank"
-                      rel="noreferrer"
-                    >
-                      <Icono nombre="ojo" /> Ver
-                    </a>
+                    {contenido.url_externa ? (
+                      <a
+                        className="boton-secundario boton-pequeno"
+                        href={contenido.url_externa}
+                        target="_blank"
+                        rel="noreferrer"
+                      >
+                        <Icono nombre="ojo" /> Ver
+                      </a>
+                    ) : (
+                      <VerFichero
+                        url={urlFichero(contenido.id)}
+                        titulo={contenido.titulo}
+                        siFalta="Para volver a subirlo, pulsa «Editar»."
+                        className="boton-secundario boton-pequeno"
+                      >
+                        <Icono nombre="ojo" /> Ver
+                      </VerFichero>
+                    )}
                     <Link className="boton-secundario boton-pequeno" to={`/contenidos/${contenido.id}`}>
                       <Icono nombre="editar" /> Editar
                     </Link>

@@ -18,7 +18,7 @@ from pydantic import BaseModel
 
 from app import almacenamiento, ficheros
 from app.db import obtener_conexion
-from app.ficheros import NOMBRE
+from app.ficheros import NOMBRE, SE_DESCARGAN
 
 router = APIRouter(prefix="/api/contenidos", tags=["contenidos"])
 
@@ -262,6 +262,8 @@ def borrar_contenido(contenido_id: int, conexion: Conexion) -> None:
         almacenamiento.borrar(actual["ruta_bucket"])
 
 
+# HEAD responde lo mismo sin el fichero: la webapp lo usa antes de abrirlo.
+@router.head("/{contenido_id}/fichero", include_in_schema=False)
 @router.get("/{contenido_id}/fichero")
 def descargar_fichero(contenido_id: int, conexion: Conexion) -> FileResponse:
     actual = buscar(conexion, contenido_id)
@@ -273,10 +275,13 @@ def descargar_fichero(contenido_id: int, conexion: Conexion) -> FileResponse:
         ruta = almacenamiento.abrir(actual["ruta_bucket"])
     except (FileNotFoundError, ValueError):
         raise error(status.HTTP_404_NOT_FOUND, "No se encuentra el fichero.") from None
-    # inline: el navegador lo muestra (vídeo, PDF, imagen) en vez de descargarlo.
+    extension = ruta.suffix.lstrip(".")
     return FileResponse(
         ruta,
         media_type=actual["tipo_mime"],
-        filename=f"{actual['titulo']}.{ruta.suffix.lstrip('.')}",
-        content_disposition_type="inline",
+        filename=f"{actual['titulo']}.{extension}",
+        # inline: el navegador lo muestra (vídeo, PDF, imagen) en vez de descargarlo.
+        content_disposition_type=(
+            "attachment" if extension in SE_DESCARGAN else "inline"
+        ),
     )

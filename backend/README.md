@@ -45,7 +45,7 @@ Si el contenedor `api` de Docker está encendido, ocupa el puerto 8000: apágalo
 | `PATCH /api/contenidos/{id}` | Cambiar el título, la URL o el fichero |
 | `DELETE /api/contenidos/{id}` | Borrarlo con su fichero; `409` si lo usa algún paso |
 | `GET /api/contenidos/{id}/pasos` | Dónde se usa, agrupado por fase |
-| `GET /api/contenidos/{id}/fichero` | El fichero, para verlo en el navegador |
+| `GET /api/contenidos/{id}/fichero` | El fichero, para verlo en el navegador (un Word se descarga). Con `HEAD`, solo si está disponible |
 | `GET /api/fases` | Las fases, con cuántos pasos tienen y en cuántos perfiles se usan |
 | `GET /api/fases/{id}` | Una fase con sus pasos en orden y los perfiles que la usan |
 | `POST /api/fases` · `PATCH /api/fases/{id}` | Alta y edición de una fase (nombre, descripción y país; sin país es común) |

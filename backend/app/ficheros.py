@@ -19,6 +19,8 @@ FORMATOS: dict[str, dict[str, str]] = {
     },
 }
 NOMBRE = {"video": "vídeo", "documento": "documento", "enlace": "enlace"}
+# Mismo criterio en contenidos y entregas: el navegador no puede mostrar Word.
+SE_DESCARGAN = {"doc", "docx"}
 
 
 def maximo_bytes() -> int:

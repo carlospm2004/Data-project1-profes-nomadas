@@ -30,7 +30,7 @@ CREATE TABLE tarea_cliente (
     paso_id         integer     NOT NULL REFERENCES paso (id),
     estado          text        NOT NULL DEFAULT 'pendiente',
     fecha_inicio    date,                  -- cuándo empezó de verdad
-    fecha_fin       date,                  -- cuándo terminó de verdad
+    fecha_fin       date,                  -- cuándo terminó de verdad (o se omitió)
     fecha_registro  timestamptz,           -- cuándo se marcó como hecha en la app
     CONSTRAINT tarea_cliente_paso_unico UNIQUE (asignacion_id, paso_id),
     CONSTRAINT tarea_cliente_estado_valido CHECK (
@@ -42,7 +42,7 @@ CREATE TABLE tarea_cliente (
 );
 
 COMMENT ON TABLE  tarea_cliente                IS 'Estado de cada paso del recorrido de una clienta.';
-COMMENT ON COLUMN tarea_cliente.fecha_fin      IS 'Fecha real en que terminó el paso.';
+COMMENT ON COLUMN tarea_cliente.fecha_fin      IS 'Fecha real en que terminó el paso o se omitió estando en curso.';
 COMMENT ON COLUMN tarea_cliente.fecha_registro IS 'Momento en que se marcó en la app; puede ser posterior a fecha_fin.';
 
 -- Ficheros que sube la clienta, ligados o no a un paso.

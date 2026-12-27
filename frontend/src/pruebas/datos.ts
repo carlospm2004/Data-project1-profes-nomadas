@@ -2,6 +2,7 @@
 
 import { type Clienta, type Recorrido, type Tarea } from '../api/clientas.ts'
 import { type FaseResumen } from '../api/fases.ts'
+import { type Ficha } from '../api/fichas.ts'
 
 export function tarea(estado: Tarea['estado'], id = 1): Tarea {
   return {
@@ -55,4 +56,28 @@ export const FASE: FaseResumen = {
   pais: null,
   total_pasos: 4,
   total_perfiles: 0,
+}
+
+export const FICHA: Ficha = {
+  id: 7,
+  nombre: 'Marina',
+  apellidos: 'Prueba',
+  email: 'marina@example.com',
+  telefono: null,
+  estado: 'activa',
+  estado_desde: '2026-09-01',
+  programa_id: 1,
+  programa: 'crèche',
+  pais_origen_id: 3,
+  origen: 'España',
+  pais_destino_id: 1,
+  destino: 'Irlanda',
+  responsable_id: 2,
+  responsable: 'Carles',
+  nivel_ingles: null,
+  titulacion: null,
+  objetivo: null,
+  fecha_alta: '2026-09-01',
+  fecha_prevista_salida: null,
+  perfil: null,
 }

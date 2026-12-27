@@ -1,0 +1,63 @@
+/* Ficha de una clienta según DESIGN.md. Los colores salen de las variables de index.css. */
+
+.ficha {
+  display: grid;
+  grid-template-columns: minmax(0, 1.55fr) minmax(0, 1fr);
+  align-items: start;
+  gap: 20px;
+}
+
+.ficha-lateral {
+  display: grid;
+  gap: 20px;
+}
+
+.ficha section > h2 + p {
+  margin-top: 12px;
+}
+
+.ficha-perfil {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 20px 24px;
+}
+
+.ficha-separador {
+  width: 100%;
+  margin: 4px 0;
+  border: none;
+  border-top: 1px solid var(--pn-borde);
+}
+
+.con-candado {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+}
+
+.ficha-estado .alerta,
+.ficha-estado .enlace {
+  margin-top: 16px;
+}
+
+.ficha-estado .acciones {
+  flex-wrap: wrap;
+}
+
+.ficha-estado .titulo-tarjeta:last-child {
+  margin-bottom: 0;
+}
+
+.ficha-baja .boton-secundario {
+  margin-top: 20px;
+}
+
+/* Con menos ancho, el sello no cabe en la columna de la derecha */
+@media (max-width: 1199px) {
+  .ficha {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}

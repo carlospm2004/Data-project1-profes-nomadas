@@ -14,3 +14,10 @@ export function conMayuscula(texto: string): string {
 export function contarDias(dias: number): string {
   return dias === 1 ? '1 día' : `${dias} días`
 }
+
+/** El día de hoy en este ordenador, como lo espera un campo de fecha: "2026-12-20". */
+export function hoy(): string {
+  const dia = new Date()
+  const dosCifras = (n: number) => String(n).padStart(2, '0')
+  return `${dia.getFullYear()}-${dosCifras(dia.getMonth() + 1)}-${dosCifras(dia.getDate())}`
+}

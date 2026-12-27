@@ -154,6 +154,12 @@
   background: var(--pn-crema);
 }
 
+/* Para lo que borra datos y no se puede deshacer */
+.boton-secundario.peligro {
+  border-color: var(--pn-rojo-oscuro);
+  color: var(--pn-rojo-oscuro);
+}
+
 .boton-secundario:disabled {
   color: var(--pn-gris);
   font-weight: 400;

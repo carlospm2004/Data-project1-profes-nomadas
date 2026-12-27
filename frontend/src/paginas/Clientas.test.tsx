@@ -59,3 +59,15 @@ test('una clienta sin nombre se puede abrir igual', async () => {
   const enlace = screen.getByRole('link', { name: /Ver recorrido/ })
   expect(enlace.getAttribute('href')).toBe('/clientas/7/recorrido')
 })
+
+test('se puede dar de alta y abrir una ficha, y a una de baja no se le asigna perfil', async () => {
+  simularApi({ 'GET /api/clientas': { datos: [{ ...CLIENTA, estado: 'baja' }] } })
+  abrir()
+
+  const ficha = await screen.findByRole('link', { name: 'Ver ficha' })
+  expect(ficha.getAttribute('href')).toBe('/clientas/7')
+  expect(screen.getByRole('link', { name: 'Nueva clienta' }).getAttribute('href')).toBe(
+    '/clientas/nueva',
+  )
+  expect(screen.queryByRole('button', { name: 'Asignar perfil' })).toBeNull()
+})

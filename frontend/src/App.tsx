@@ -6,6 +6,7 @@ import Clientas from './paginas/Clientas.tsx'
 import ContenidoFormulario from './paginas/ContenidoFormulario.tsx'
 import Contenidos from './paginas/Contenidos.tsx'
 import FaseFormulario from './paginas/FaseFormulario.tsx'
+import FichaClienta from './paginas/FichaClienta.tsx'
 import Fases from './paginas/Fases.tsx'
 import Inicio from './paginas/Inicio.tsx'
 import NoEncontrada from './paginas/NoEncontrada.tsx'
@@ -28,6 +29,8 @@ function App() {
       <Route element={<Panel />}>
         <Route path="/" element={<Inicio />} />
         <Route path="/clientas/:id/recorrido" element={<RecorridoClienta />} />
+        <Route path="/clientas/nueva" element={<FichaClienta />} />
+        <Route path="/clientas/:id" element={<FichaClienta />} />
         <Route path="/clientas" element={<Clientas />} />
         <Route path="/contenidos" element={<Contenidos />} />
         <Route path="/contenidos/nuevo" element={<ContenidoFormulario />} />

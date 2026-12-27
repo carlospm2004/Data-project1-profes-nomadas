@@ -1,6 +1,6 @@
 // Llamadas a la API de perfiles (backend/app/perfiles.py).
 
-import { pedir } from './peticiones.ts'
+import { json, pedir } from './peticiones.ts'
 
 export type PerfilResumen = {
   id: number
@@ -39,12 +39,6 @@ export type DatosPerfil = {
   pais_destino_id: number
   fases: FaseElegida[]
 }
-
-const json = (metodo: string, datos: unknown): RequestInit => ({
-  method: metodo,
-  headers: { 'Content-Type': 'application/json' },
-  body: JSON.stringify(datos),
-})
 
 export const listarPerfiles = (): Promise<PerfilResumen[]> => pedir('/api/perfiles')
 export const verPerfil = (id: number): Promise<Perfil> => pedir(`/api/perfiles/${id}`)

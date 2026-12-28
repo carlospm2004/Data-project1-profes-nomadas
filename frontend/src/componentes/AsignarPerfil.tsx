@@ -1,7 +1,7 @@
 import { useEffect, useState, type FormEvent } from 'react'
 import { asignarPerfil, perfilesDisponibles, type Clienta, type PerfilDisponible } from '../api/clientas.ts'
 import { mensajeError } from '../api/peticiones.ts'
-import { conMayuscula } from '../formato.ts'
+import { conMayuscula, contarHecho, fecha } from '../formato.ts'
 import Ventana from './Ventana.tsx'
 
 type Props = {
@@ -13,9 +13,18 @@ type Props = {
 export default function AsignarPerfil({ clienta, cerrar, guardar }: Props) {
   const [perfiles, setPerfiles] = useState<PerfilDisponible[] | null>(null)
   const [id, setId] = useState('')
+  // El recorrido guardado en el que sigue; sin él, empieza de cero
+  const [seguirEn, setSeguirEn] = useState<number>()
   const [enviando, setEnviando] = useState(false)
   const [error, setError] = useState('')
   const elegido = perfiles?.find((p) => p.id === Number(id))
+  const anteriores = elegido?.anteriores ?? []
+
+  function elegir(valor: string) {
+    setId(valor)
+    // Sale marcado el último, que no pierde nada
+    setSeguirEn(perfiles?.find((p) => p.id === Number(valor))?.anteriores[0]?.asignacion_id)
+  }
 
   useEffect(() => {
     let vigente = true
@@ -33,7 +42,7 @@ export default function AsignarPerfil({ clienta, cerrar, guardar }: Props) {
     setEnviando(true)
     setError('')
     try {
-      const resultado = await asignarPerfil(clienta.id, elegido.id)
+      const resultado = await asignarPerfil(clienta.id, elegido.id, seguirEn)
       guardar(elegido.nombre, resultado.tareas_generadas)
     } catch (e) {
       setError(
@@ -57,12 +66,43 @@ export default function AsignarPerfil({ clienta, cerrar, guardar }: Props) {
         {perfiles && perfiles.length > 0 && (
           <label>
             Perfil
-            <select required value={id} disabled={enviando} onChange={(e) => setId(e.target.value)}>
+            <select required value={id} disabled={enviando} onChange={(e) => elegir(e.target.value)}>
               <option value="">Selecciona un perfil</option>
               {perfiles.map((p) => <option key={p.id} value={p.id}>{p.nombre}</option>)}
             </select>
-            {elegido && <small>{elegido.pasos === 1 ? 'Se creará una tarea pendiente.' : `Se crearán ${elegido.pasos} tareas pendientes.`}</small>}
+            {elegido && seguirEn === undefined && <small>{elegido.pasos === 1 ? 'Se creará una tarea pendiente.' : `Se crearán ${elegido.pasos} tareas pendientes.`}</small>}
           </label>
+        )}
+        {anteriores.length > 0 && (
+          <fieldset className="selector-tipo en-lista" disabled={enviando}>
+            <legend>Ya ha tenido este perfil</legend>
+            {anteriores.map((a) => (
+              <label key={a.asignacion_id}>
+                <input
+                  type="radio"
+                  name="seguir"
+                  checked={seguirEn === a.asignacion_id}
+                  onChange={() => setSeguirEn(a.asignacion_id)}
+                />
+                <span>
+                  Seguir donde lo dejó el {fecha(a.fecha_fin)}
+                  <small>{contarHecho(a) || 'Sin pasos hechos'}</small>
+                </span>
+              </label>
+            ))}
+            <label>
+              <input
+                type="radio"
+                name="seguir"
+                checked={seguirEn === undefined}
+                onChange={() => setSeguirEn(undefined)}
+              />
+              <span>
+                Empezar de cero
+                <small>Lo que hizo se guarda, pero no cuenta en este recorrido</small>
+              </span>
+            </label>
+          </fieldset>
         )}
         {error && <p role="alert" className="alerta">{error}</p>}
         <div className="botones">

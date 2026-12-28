@@ -10,6 +10,7 @@ import EstadoFicha from '../componentes/EstadoFicha.tsx'
 import FormularioFicha, { type Catalogos } from '../componentes/FormularioFicha.tsx'
 import Icono from '../componentes/Icono.tsx'
 import { Cargando, MensajeError } from '../componentes/Mensajes.tsx'
+import QuitarPerfil from '../componentes/QuitarPerfil.tsx'
 import { olvidarFiltros } from '../filtros.ts'
 import { fecha } from '../formato.ts'
 import './FichaClienta.css'
@@ -116,6 +117,7 @@ function Contenido({ id }: { id: number | null }) {
             <Viaje
               ficha={ficha}
               asignado={(perfil) => actualizar({ ...ficha, perfil }, 'Perfil asignado.')}
+              quitado={(nueva) => actualizar(nueva, 'Perfil quitado.')}
             />
             <EstadoFicha ficha={ficha} cambiada={actualizar} />
           </div>
@@ -130,9 +132,16 @@ function titulo(ficha: Ficha | null) {
   return ficha?.nombre ? `Ficha de ${ficha.nombre}` : 'Ficha'
 }
 
+type PropsViaje = {
+  ficha: Ficha
+  asignado: (perfil: string) => void
+  quitado: (ficha: Ficha) => void
+}
+
 /** A dónde va, su perfil y el acceso a su recorrido. */
-function Viaje({ ficha, asignado }: { ficha: Ficha; asignado: (perfil: string) => void }) {
+function Viaje({ ficha, asignado, quitado }: PropsViaje) {
   const [asignando, setAsignando] = useState(false)
+  const [quitando, setQuitando] = useState(false)
   // Al colocarla o darla de baja se cierra su recorrido, y ya no tiene un perfil activo
   const enMarcha = ficha.estado === 'activa' || ficha.estado === 'pausada'
   const sinPerfil = enMarcha && ficha.perfil === null
@@ -147,6 +156,11 @@ function Viaje({ ficha, asignado }: { ficha: Ficha; asignado: (perfil: string) =
         <div>
           <p className="nota">Perfil</p>
           <strong>{ficha.perfil ?? (enMarcha ? 'Sin perfil' : 'Recorrido cerrado')}</strong>
+          {ficha.perfil !== null && (
+            <button type="button" className="enlace" onClick={() => setQuitando(true)}>
+              Quitar perfil
+            </button>
+          )}
         </div>
         {sinPerfil ? (
           <button
@@ -169,6 +183,16 @@ function Viaje({ ficha, asignado }: { ficha: Ficha; asignado: (perfil: string) =
           guardar={(perfil) => {
             setAsignando(false)
             asignado(perfil)
+          }}
+        />
+      )}
+      {quitando && (
+        <QuitarPerfil
+          clientaId={ficha.id}
+          cerrar={() => setQuitando(false)}
+          quitado={(nueva) => {
+            setQuitando(false)
+            quitado(nueva)
           }}
         />
       )}

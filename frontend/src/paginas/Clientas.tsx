@@ -59,7 +59,8 @@ function Clientas() {
     if (!seleccion) return
     setClientas((lista) => lista?.map((c) => c.id === seleccion.id ? { ...c, perfil } : c) ?? null)
     setSeleccion(null)
-    setAviso(`Perfil asignado. ${tareas === 1 ? 'Se creó una tarea.' : `Se crearon ${tareas} tareas.`}`)
+    const creadas = tareas === 1 ? 'Se creó una tarea.' : `Se crearon ${tareas} tareas.`
+    setAviso(`Perfil asignado. ${tareas === 0 ? 'Sigue donde lo dejó.' : creadas}`)
     // Ya tiene un paso actual. Si no se puede pedir, el perfil está asignado igualmente
     listarClientas().then(setClientas, () => {})
   }

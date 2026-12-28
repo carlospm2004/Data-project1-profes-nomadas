@@ -58,7 +58,7 @@ async function rellenarAlta() {
 test('al dar de alta a una clienta se abre su ficha para asignarle un perfil', async () => {
   const { enviadas } = abrir('/clientas/nueva', {}, {
     'POST /api/clientas': { estado: 201, datos: FICHA },
-    'GET /api/clientas/7/perfiles': { datos: [{ id: 4, nombre: CON_PERFIL.perfil, pasos: 19 }] },
+    'GET /api/clientas/7/perfiles': { datos: [{ id: 4, nombre: CON_PERFIL.perfil, pasos: 19, anteriores: [] }] },
     'POST /api/clientas/7/asignaciones': {
       estado: 201,
       datos: { asignacion_id: 1, tareas_generadas: 19 },
@@ -217,6 +217,90 @@ test('si no se puede deshacer, dice por qué', async () => {
   await pulsar('Deshacer el último cambio')
   await userEvent.click(enVentana().getByRole('button', { name: 'Deshacer' }))
   expect((await screen.findByRole('alert')).textContent).toBe('No está pausada.')
+})
+
+const ACTIVO = {
+  asignacion_id: 5,
+  perfil: CON_PERFIL.perfil,
+  pasos_hechos: 0,
+  documentos: 0,
+  documentos_pendientes: 0,
+}
+
+test('quita un perfil sin empezar y deja cambiar el programa y asignar otro', async () => {
+  const { enviadas } = abrir('/clientas/7', CON_PERFIL, {
+    'GET /api/clientas/7/perfil': { datos: ACTIVO },
+    'POST /api/clientas/7/perfil/quitar': { datos: FICHA },
+  })
+  await pulsar('Quitar perfil')
+  expect(await enVentana().findByText(/su recorrido se borrará/)).toBeTruthy()
+  expect(enVentana().queryByText(/sin revisar/)).toBeNull()
+  expect(enviadas()).toEqual([])
+  await userEvent.click(enVentana().getByRole('button', { name: 'Quitar perfil' }))
+
+  expect(await screen.findByRole('button', { name: 'Asignar perfil' })).toBeTruthy()
+  expect(enviadas()[0].datos).toEqual({ asignacion_id: 5, pasos_hechos: 0, documentos: 0 })
+  expect(screen.queryByRole('dialog')).toBeNull()
+  expect(screen.queryByRole('button', { name: 'Quitar perfil' })).toBeNull()
+  expect(screen.getByLabelText<HTMLSelectElement>('Programa').disabled).toBe(false)
+})
+
+test.each([
+  [{ pasos_hechos: 3 }, 'Ya tiene 3 pasos hechos.', null],
+  [
+    { pasos_hechos: 1, documentos: 2, documentos_pendientes: 1 },
+    'Ya tiene 1 paso hecho y 2 documentos entregados.',
+    'Tiene 1 documento sin revisar. Mientras no tenga este perfil, no se podrá revisar.',
+  ],
+  [
+    { documentos: 2, documentos_pendientes: 2 },
+    'Ya tiene 2 documentos entregados.',
+    'Tiene 2 documentos sin revisar. Mientras no tenga este perfil, no se podrán revisar.',
+  ],
+])('antes de quitarlo dice lo que ya ha hecho: %o', async (hecho, resumen, aviso) => {
+  abrir('/clientas/7', CON_PERFIL, {
+    'GET /api/clientas/7/perfil': { datos: { ...ACTIVO, ...hecho } },
+  })
+  await pulsar('Quitar perfil')
+  const texto = (await enVentana().findByText(/Ya tiene/)).textContent
+  expect(texto).toContain(resumen)
+  expect(texto).toContain('Se conservarán')
+  expect(enVentana().queryByText(/sin revisar/)?.textContent ?? null).toBe(aviso)
+})
+
+test.each([
+  [409, 'Su recorrido ha cambiado.', 'Su recorrido ha cambiado.'],
+  [500, '', 'No sabemos si se ha quitado. Recarga la página para comprobarlo.'],
+])('si falla al quitarlo (%i), lo dice y no cambia la ficha', async (estado, detail, mensaje) => {
+  abrir('/clientas/7', CON_PERFIL, {
+    'GET /api/clientas/7/perfil': { datos: ACTIVO },
+    'POST /api/clientas/7/perfil/quitar': { estado, datos: { detail } },
+  })
+  await pulsar('Quitar perfil')
+  await enVentana().findByText(/se borrará/)
+  await userEvent.click(enVentana().getByRole('button', { name: 'Quitar perfil' }))
+  expect((await enVentana().findByRole('alert')).textContent).toBe(mensaje)
+  await userEvent.click(enVentana().getByRole('button', { name: 'Cancelar' }))
+  expect(screen.getByRole('link', { name: /Ver recorrido/ })).toBeTruthy()
+})
+
+test('si no se puede consultar su recorrido, no deja quitar el perfil', async () => {
+  abrir('/clientas/7', CON_PERFIL, {
+    'GET /api/clientas/7/perfil': { estado: 500, datos: {} },
+  })
+  await pulsar('Quitar perfil')
+  expect((await enVentana().findByRole('alert')).textContent).toMatch(/No se ha podido consultar/)
+  const quitar = enVentana().getByRole<HTMLButtonElement>('button', { name: 'Quitar perfil' })
+  expect(quitar.disabled).toBe(true)
+})
+
+test.each([
+  ['sin perfil', {}],
+  ['colocada', { estado: 'colocada' as const }],
+])('%s no sale el botón de quitar el perfil', async (_, ficha) => {
+  abrir('/clientas/7', ficha)
+  expect(await screen.findByRole('heading', { name: 'Ficha de Marina' })).toBeTruthy()
+  expect(screen.queryByRole('button', { name: 'Quitar perfil' })).toBeNull()
 })
 
 test('la baja explica qué se borra y deja la ficha sin datos ni botones', async () => {

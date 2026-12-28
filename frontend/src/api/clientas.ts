@@ -51,20 +51,28 @@ export function listarClientas() {
   return pedir<Clienta[]>('/api/clientas')
 }
 
-export type PerfilDisponible = { id: number; nombre: string; pasos: number }
+export type PerfilDisponible = {
+  id: number
+  nombre: string
+  pasos: number
+  // Los que cerró con ese perfil, por si sigue en uno. El último, primero
+  anteriores: {
+    asignacion_id: number
+    fecha_fin: string
+    pasos_hechos: number
+    documentos: number
+  }[]
+}
 
 export function perfilesDisponibles(id: number) {
   return pedir<PerfilDisponible[]>(`/api/clientas/${id}/perfiles`)
 }
 
-export function asignarPerfil(id: number, perfilId: number) {
+/** Empieza de cero, o sigue en un recorrido que ya tenía con ese perfil. */
+export function asignarPerfil(id: number, perfilId: number, seguirEn?: number) {
   return pedir<{ asignacion_id: number; tareas_generadas: number }>(
     `/api/clientas/${id}/asignaciones`,
-    {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ perfil_id: perfilId }),
-    },
+    json('POST', { perfil_id: perfilId, seguir_asignacion_id: seguirEn }),
   )
 }
 

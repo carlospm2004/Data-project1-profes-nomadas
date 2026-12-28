@@ -429,6 +429,24 @@ jobs:
         if: steps.detectar.outputs.api == 'true'
         run: |
           curl -sSf --retry 10 --retry-connrefused --retry-delay 3 http://localhost:8000/api/health
+      # El navegador no llama a la API directamente: pasa por Nginx (puerto 8080).
+      # Se mira el contenido y no solo el código: si Nginx no envía /api/ a la
+      # API, responde 200 con la página de React. /api/paises lee además de la
+      # base de datos. Sin `if` por servicio: si falta alguno, tiene que fallar.
+      - name: Prueba de humo (API a través de Nginx)
+        if: steps.detectar.outputs.compose == 'true'
+        run: |
+          comprobar() {
+            respuesta=$(curl -sSf --retry 10 --retry-all-errors --retry-delay 3 "http://localhost:8080$1") || respuesta=""
+            if ! jq -e "$2" <<< "$respuesta" > /dev/null; then
+              echo "::error title=integration::$1 no devuelve los datos de la API a través de Nginx (puerto 8080). Revisa frontend/nginx.conf."
+              echo "Respuesta recibida: ${respuesta:0:300}"
+              exit 1
+            fi
+            echo "$1 responde a través de Nginx."
+          }
+          comprobar /api/health '.status == "ok"'
+          comprobar /api/paises 'length > 0 and all(.[]; has("codigo_iso"))'
       - name: Logs de los servicios (si algo falla)
         if: failure() && steps.detectar.outputs.compose == 'true'
         run: |

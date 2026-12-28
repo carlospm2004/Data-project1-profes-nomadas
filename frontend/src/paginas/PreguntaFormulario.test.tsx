@@ -149,7 +149,7 @@ test('mientras carga, lo dice', () => {
 })
 
 test.each([
-  ['no existe', '/preguntas/99', {}, 'La pregunta no existe.'],
+  ['no existe', '/preguntas/99', {}, /ya no existe. Vuelve a preguntas/],
   ['no carga', '/preguntas/1', { 'GET /api/preguntas/pasos': { estado: 500 } }, /recargando la página/],
 ])('si la pregunta %s, lo dice', async (_, ruta, respuestas, mensaje) => {
   simularApi({ ...DATOS, ...respuestas })

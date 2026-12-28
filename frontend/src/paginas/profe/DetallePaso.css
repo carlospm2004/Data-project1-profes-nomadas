@@ -18,38 +18,3 @@
 .que-hacer .alerta {
   margin-top: 12px;
 }
-
-.preguntas summary .icono-linea {
-  color: var(--pn-gris);
-}
-
-.preguntas details + details {
-  border-top: 1px solid var(--pn-borde);
-}
-
-.preguntas summary {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 12px;
-  min-height: 44px;
-  list-style: none;
-  cursor: pointer;
-}
-
-.preguntas summary::-webkit-details-marker {
-  display: none;
-}
-
-.preguntas h3 {
-  font-size: 16px;
-}
-
-.preguntas [open] summary .icono-linea {
-  rotate: 180deg;
-}
-
-.preguntas p {
-  padding-bottom: 12px;
-  color: var(--pn-gris);
-}

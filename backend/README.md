@@ -71,6 +71,12 @@ Si el contenedor `api` de Docker está encendido, ocupa el puerto 8000: apágalo
 | `PATCH /api/perfiles/{id}` | Cambiar sus datos, sus fases o desactivarlo (`{"activo": false}`), todo a la vez |
 | `DELETE /api/perfiles/{id}` | Borrarlo; `409` si lo ha tenido alguna clienta (entonces se desactiva) |
 | `GET /api/programas` | Los programas, para elegirlos en los perfiles |
+| `GET /api/preguntas` | Todas las preguntas frecuentes, también las ocultas: primero las generales y después las de cada paso, en orden |
+| `GET /api/preguntas/pasos` | Los pasos de la plantilla con su fase, para elegir dónde aparece una pregunta |
+| `POST /api/preguntas` | Pregunta nueva: `pregunta`, `respuesta`, `paso_id` (sin él, general), `activa` (sin ella, visible) y `orden` (sin él, la última). `422` si un texto está vacío o el paso no está en la plantilla |
+| `PATCH /api/preguntas/{id}` | Cambiar solo lo que se envía: los textos, ocultarla o mostrarla (`activa`), moverla (`orden`) o pasarla a otro paso (`paso_id`; con `null`, general) |
+| `DELETE /api/preguntas/{id}` | Borrarla. No se puede deshacer |
+| `GET /api/clientas/{cliente_id}/preguntas` | Las que ve una clienta (#52): las visibles generales y, después, las de los pasos de su recorrido, cada una con el nombre de su `paso` (nulo si es general). `404` si la clienta no existe |
 
 La documentación completa se genera sola en http://localhost:8000/docs.
 
@@ -94,6 +100,13 @@ El admin elige qué clientas reciben el cambio en `clientas` (una lista de ids).
 - Las tareas hechas u omitidas y las de recorridos cerrados no cambian nunca: pasan a la copia.
 - Las copias (`paso.version_de` apunta al original) y los pasos quitados que aún tiene alguien (`paso.retirado_en`) no están en la plantilla: las asignaciones nuevas cogen siempre la última versión.
 - Un paso quitado que ya no tiene nadie se borra, y los de detrás suben un puesto. Si alguien lo conserva, se retira sin renumerar, para que nadie tenga dos pasos con el mismo número. Al reordenar, las copias siguen a su original.
+- Las preguntas frecuentes no se copian: todas las versiones usan las del paso original. Así, ocultar o corregir una les llega a todas (#46).
+
+## Preguntas frecuentes
+
+- Son generales (`paso_id` nulo) o de un paso. `orden` es la posición dentro de su grupo: 1, 2, 3… sin huecos. Al poner una en la 2, las demás se recolocan; si se pide una posición mayor que el número de preguntas, queda la última.
+- Una pregunta oculta (`activa` = false) solo sale en `GET /api/preguntas`, que es para el admin.
+- Las de un paso retirado que alguna clienta conserva salen con `paso_retirado`, para poder editarlas u ocultarlas. No se pueden añadir más.
 
 ## Estados de una clienta
 

@@ -240,7 +240,9 @@ def ver_recorrido(cliente_id: int, conexion: Conexion) -> Recorrido:
                (SELECT coalesce(json_agg(json_build_object(
                            'id', q.id, 'pregunta', q.pregunta, 'respuesta', q.respuesta
                        ) ORDER BY q.orden, q.id), '[]')
-                FROM faq q WHERE q.paso_id = p.id AND q.activa) AS preguntas
+                FROM faq q
+                -- Una copia de un paso usa las preguntas del original.
+                WHERE q.paso_id = coalesce(p.version_de, p.id) AND q.activa) AS preguntas
         FROM tarea_cliente t
         JOIN paso p ON p.id = t.paso_id
         JOIN fase f ON f.id = p.fase_id

@@ -1,5 +1,6 @@
 // Llamadas a la API de preguntas frecuentes (backend/app/preguntas.py).
 
+import { contiene } from '../filtros.ts'
 import { json, pedir } from './peticiones.ts'
 
 export type Pregunta = {
@@ -40,39 +41,9 @@ export const editarPregunta = (id: number, datos: Partial<DatosPregunta>): Promi
 export const borrarPregunta = (id: number): Promise<void> =>
   pedir(`/api/preguntas/${id}`, { method: 'DELETE' })
 
-export type Filtros = {
-  texto: string
-  donde: string // '' (todas), 'generales' o el id de un paso
-  estado: '' | 'visibles' | 'ocultas'
-}
-
-export const SIN_FILTROS: Filtros = { texto: '', donde: '', estado: '' }
-
-/** Sin mayúsculas ni tildes, para que «creche» encuentre «Crèche». */
-const simplificar = (texto: string) =>
-  texto
-    .normalize('NFD')
-    .replace(/\p{Diacritic}/gu, '')
-    .toLowerCase()
-
-/** Las preguntas que cumplen todos los filtros a la vez. */
-export function filtrarPreguntas(preguntas: Pregunta[], { texto, donde, estado }: Filtros) {
-  const buscado = simplificar(texto.trim())
-  return preguntas.filter(
-    (p) =>
-      simplificar(`${p.pregunta}\n${p.respuesta}`).includes(buscado) &&
-      (!donde || (donde === 'generales' ? p.paso_id === null : p.paso_id === Number(donde))) &&
-      (!estado || p.activa === (estado === 'visibles')),
-  )
-}
-
-/** Las que llevan ese texto en lo que ve la profe: la pregunta, la respuesta o el paso. */
-export function buscarPreguntas(preguntas: PreguntaDeClienta[], texto: string) {
-  const buscado = simplificar(texto.trim())
-  return preguntas.filter((p) =>
-    simplificar(`${p.pregunta}\n${p.respuesta}\n${p.paso ?? ''}`).includes(buscado),
-  )
-}
+/** Las que llevan esas palabras en lo que ve la profe: la pregunta, la respuesta o el paso. */
+export const buscarPreguntas = (preguntas: PreguntaDeClienta[], texto: string) =>
+  preguntas.filter((p) => contiene(`${p.pregunta} ${p.respuesta} ${p.paso ?? ''}`, texto))
 
 /** Agrupa por fase, conservando el orden, para los desplegables de pasos. */
 export function agruparPorFase<T extends { fase: string | null }>(pasos: T[]): [string, T[]][] {

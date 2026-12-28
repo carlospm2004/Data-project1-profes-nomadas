@@ -20,19 +20,6 @@
   margin: 0 4px;
 }
 
-.buscar-dudas input {
-  width: 100%;
-  min-height: 44px;
-  padding: 0 12px 0 40px;
-  border: 1px solid var(--pn-borde);
-  border-radius: var(--pn-radio-campo);
-  background: var(--pn-blanco) url('../../recursos/buscar.svg') no-repeat left 12px center;
-  color: var(--pn-texto);
-  font: inherit;
-  font-size: 16px;
-  font-weight: 400;
-}
-
 .escribir-equipo {
   display: grid;
   gap: 8px;

@@ -1,13 +1,8 @@
-const TEXTO = {
-  bien: 'Va bien',
-  lento: 'Va lento',
-  empujon: 'Necesita un empujón',
-  'sin-datos': 'Sin datos todavía',
-}
+import { NOMBRE_RITMO, type Ritmo } from '../api/clientas.ts'
 
 /** Cómo va una clienta comparada con lo normal (DESIGN.md, sección 7). */
-function Semaforo({ ritmo }: { ritmo: keyof typeof TEXTO }) {
-  return <span className={`semaforo ${ritmo}`}>{TEXTO[ritmo]}</span>
+function Semaforo({ ritmo }: { ritmo: Ritmo['resultado'] }) {
+  return <span className={`semaforo ${ritmo}`}>{NOMBRE_RITMO[ritmo]}</span>
 }
 
 export default Semaforo

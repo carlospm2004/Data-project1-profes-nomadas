@@ -1,20 +1,57 @@
 import { useEffect, useState } from 'react'
 import { Link } from 'react-router'
-import { type Avance, type Clienta, listarClientas, type PasoEnCurso } from '../api/clientas.ts'
+import {
+  type Avance,
+  type Clienta,
+  listarClientas,
+  NOMBRE_RITMO,
+  type PasoEnCurso,
+} from '../api/clientas.ts'
+import { NOMBRE_ESTADO } from '../api/paises.ts'
 import AsignarPerfil from '../componentes/AsignarPerfil.tsx'
 import BarraProgreso from '../componentes/BarraProgreso.tsx'
 import Etiqueta, { EtiquetaEstado } from '../componentes/Etiqueta.tsx'
+import Filtros from '../componentes/Filtros.tsx'
 import Icono from '../componentes/Icono.tsx'
 import { Aviso, Cargando, MensajeError, SinDatos } from '../componentes/Mensajes.tsx'
 import Semaforo from '../componentes/Semaforo.tsx'
 import Tabla from '../componentes/Tabla.tsx'
+import { coincide, contarFiltradas, contiene, opcionesDe, useFiltros } from '../filtros.ts'
 import { conMayuscula, contarDias } from '../formato.ts'
 import './Clientas.css'
+
+const SIN_RESPONSABLE = '-' // no puede ser el nombre de nadie
+
+const SIN_FILTROS = {
+  buscar: '',
+  programa: '',
+  destino: '',
+  estado: '',
+  responsable: '',
+  ritmo: '',
+  perfil: '',
+}
+
+function pasaFiltros(clienta: Clienta, filtros: typeof SIN_FILTROS) {
+  return (
+    contiene(nombreCompleto(clienta), filtros.buscar) &&
+    coincide(clienta.programa, filtros.programa) &&
+    coincide(clienta.destino, filtros.destino) &&
+    coincide(clienta.estado, filtros.estado) &&
+    coincide(clienta.responsable ?? SIN_RESPONSABLE, filtros.responsable) &&
+    coincide(clienta.avance.ritmo?.resultado, filtros.ritmo) &&
+    coincide(clienta.perfil ? 'con' : 'sin', filtros.perfil)
+  )
+}
+
+const nombreCompleto = ({ nombre, apellidos }: Clienta) =>
+  [nombre, apellidos].filter(Boolean).join(' ') || 'Sin nombre'
 
 function Clientas() {
   const [clientas, setClientas] = useState<Clienta[] | null>(null)
   const [error, setError] = useState(false)
 
+  const { filtros, cambiar, limpiar } = useFiltros('clientas', SIN_FILTROS)
   const [seleccion, setSeleccion] = useState<Clienta | null>(null)
   const [aviso, setAviso] = useState('')
 
@@ -37,7 +74,7 @@ function Clientas() {
     }
   }, [])
 
-  const conPerfil = clientas?.filter((c) => c.perfil !== null).length ?? 0
+  const vistas = clientas?.filter((c) => pasaFiltros(c, filtros)) ?? []
 
   return (
     <div className="pagina pagina-clientas">
@@ -69,59 +106,100 @@ function Clientas() {
 
       {clientas && clientas.length > 0 && (
         <>
-          <p className="nota">
-            {clientas.length === 1 ? '1 clienta' : `${clientas.length} clientas`} · {conPerfil} con
-            perfil · {clientas.length - conPerfil} sin perfil
-          </p>
-          <Tabla
-            nombre="Listado de clientas"
-            columnas={['Clienta', 'Programa', 'Destino', 'Estado', 'Paso actual', 'Avance', 'Ritmo', '']}
+          <Filtros
+            filtros={filtros}
+            cambiar={cambiar}
+            limpiar={limpiar}
+            buscar="Nombre de la clienta"
+            desplegables={[
+              {
+                campo: 'programa',
+                nombre: 'Programa',
+                opciones: opcionesDe(clientas.map((c) => c.programa), conMayuscula),
+              },
+              {
+                campo: 'destino',
+                nombre: 'Destino',
+                opciones: opcionesDe(clientas.map((c) => c.destino)),
+              },
+              { campo: 'estado', nombre: 'Estado', opciones: Object.entries(NOMBRE_ESTADO) },
+              {
+                campo: 'responsable',
+                nombre: 'Responsable',
+                opciones: [
+                  ...opcionesDe(clientas.flatMap((c) => c.responsable ?? [])),
+                  [SIN_RESPONSABLE, 'Sin responsable'],
+                ],
+              },
+              { campo: 'ritmo', nombre: 'Ritmo', opciones: Object.entries(NOMBRE_RITMO) },
+              {
+                campo: 'perfil',
+                nombre: 'Perfil',
+                opciones: [
+                  ['con', 'Con perfil'],
+                  ['sin', 'Sin perfil'],
+                ],
+              },
+            ]}
           >
-            {clientas.map((c) => (
-              <tr key={c.id}>
-                <td className="principal nombre-clienta">
-                  <strong>{[c.nombre, c.apellidos].filter(Boolean).join(' ') || 'Sin nombre'}</strong>
-                </td>
-                <td>
-                  <Etiqueta color="lila">{conMayuscula(c.programa)}</Etiqueta>
-                </td>
-                <td>{c.destino}</td>
-                <td>
-                  <EtiquetaEstado estado={c.estado} />
-                </td>
-                <td>
-                  {!c.perfil && enMarcha(c) ? (
-                    <button
-                      className="boton-secundario boton-pequeno"
-                      type="button"
-                      onClick={() => {
-                        setAviso('')
-                        setSeleccion(c)
-                      }}
-                    >
-                      Asignar perfil
-                    </button>
-                  ) : (
-                    <PasoActual clienta={c} />
-                  )}
-                </td>
-                <td>
-                  <AvanceClienta avance={c.avance} />
-                </td>
-                <td>{c.avance.ritmo ? <Semaforo ritmo={c.avance.ritmo.resultado} /> : '—'}</td>
-                <td>
-                  <div className="acciones">
-                    <Link className="enlace" to={`/clientas/${c.id}`}>
-                      Ver ficha
-                    </Link>
-                    <Link className="enlace" to={`/clientas/${c.id}/recorrido`}>
-                      Ver recorrido <Icono nombre="ir" />
-                    </Link>
-                  </div>
-                </td>
-              </tr>
-            ))}
-          </Tabla>
+            {contarFiltradas(vistas.length, clientas.length, 'clienta', 'clientas')}
+          </Filtros>
+          {vistas.length === 0 ? (
+            <SinDatos>
+              Ninguna clienta coincide con estos filtros. Prueba a cambiarlos o límpialos.
+            </SinDatos>
+          ) : (
+            <Tabla
+              nombre="Listado de clientas"
+              columnas={['Clienta', 'Programa', 'Destino', 'Estado', 'Paso actual', 'Avance', 'Ritmo', '']}
+            >
+              {vistas.map((c) => (
+                <tr key={c.id}>
+                  <td className="principal nombre-clienta">
+                    <strong>{nombreCompleto(c)}</strong>
+                    <p className="nota">{c.responsable ?? 'Sin responsable'}</p>
+                  </td>
+                  <td>
+                    <Etiqueta color="lila">{conMayuscula(c.programa)}</Etiqueta>
+                  </td>
+                  <td>{c.destino}</td>
+                  <td>
+                    <EtiquetaEstado estado={c.estado} />
+                  </td>
+                  <td>
+                    {!c.perfil && enMarcha(c) ? (
+                      <button
+                        className="boton-secundario boton-pequeno"
+                        type="button"
+                        onClick={() => {
+                          setAviso('')
+                          setSeleccion(c)
+                        }}
+                      >
+                        Asignar perfil
+                      </button>
+                    ) : (
+                      <PasoActual clienta={c} />
+                    )}
+                  </td>
+                  <td>
+                    <AvanceClienta avance={c.avance} />
+                  </td>
+                  <td>{c.avance.ritmo ? <Semaforo ritmo={c.avance.ritmo.resultado} /> : '—'}</td>
+                  <td>
+                    <div className="acciones">
+                      <Link className="enlace" to={`/clientas/${c.id}`}>
+                        Ver ficha
+                      </Link>
+                      <Link className="enlace" to={`/clientas/${c.id}/recorrido`}>
+                        Ver recorrido <Icono nombre="ir" />
+                      </Link>
+                    </div>
+                  </td>
+                </tr>
+              ))}
+            </Tabla>
+          )}
         </>
       )}
     </div>

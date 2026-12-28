@@ -10,6 +10,7 @@ import EstadoFicha from '../componentes/EstadoFicha.tsx'
 import FormularioFicha, { type Catalogos } from '../componentes/FormularioFicha.tsx'
 import Icono from '../componentes/Icono.tsx'
 import { Cargando, MensajeError } from '../componentes/Mensajes.tsx'
+import { olvidarFiltros } from '../filtros.ts'
 import { fecha } from '../formato.ts'
 import './FichaClienta.css'
 
@@ -88,7 +89,10 @@ function Contenido({ id }: { id: number | null }) {
       {catalogos && id === null && (
         <FormularioFicha
           catalogos={catalogos}
-          guardada={(nueva) => navegar(`/clientas/${nueva.id}`, { replace: true })}
+          guardada={(nueva) => {
+            olvidarFiltros('clientas')
+            navegar(`/clientas/${nueva.id}`, { replace: true })
+          }}
         />
       )}
       {catalogos && ficha && (

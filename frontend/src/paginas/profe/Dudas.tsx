@@ -49,12 +49,16 @@ function Buscador({ preguntas }: { preguntas: PreguntaDeClienta[] }) {
     <>
       <label className="campo buscar-dudas">
         Buscar
-        <input
-          type="search"
-          placeholder="Por ejemplo, CV"
-          value={texto}
-          onChange={(e) => setTexto(e.target.value)}
-        />
+        <span className="con-lupa">
+          <Icono nombre="buscar" />
+          <input
+            type="search"
+            autoComplete="off"
+            placeholder="Por ejemplo, CV"
+            value={texto}
+            onChange={(e) => setTexto(e.target.value)}
+          />
+        </span>
       </label>
       {/* Para que un lector de pantalla diga cuántas quedan al buscar */}
       <p className="visualmente-oculto" role="status">

@@ -1,26 +1,35 @@
 import { useEffect, useState } from 'react'
 import { Link } from 'react-router'
 import { mensajeError } from '../api/peticiones.ts'
-import {
-  agruparPorFase,
-  editarPregunta,
-  type Filtros,
-  filtrarPreguntas,
-  listarPreguntas,
-  type Pregunta,
-  SIN_FILTROS,
-} from '../api/preguntas.ts'
+import { agruparPorFase, editarPregunta, listarPreguntas, type Pregunta } from '../api/preguntas.ts'
 import Etiqueta from '../componentes/Etiqueta.tsx'
+import Filtros from '../componentes/Filtros.tsx'
 import Icono from '../componentes/Icono.tsx'
 import { Cargando, MensajeError, SinDatos } from '../componentes/Mensajes.tsx'
+import { coincide, contarFiltradas, contiene, type Opcion, useFiltros } from '../filtros.ts'
 import './Preguntas.css'
+
+const GENERALES = 'generales'
+const SIN_FILTROS = { buscar: '', donde: '', estado: '' }
+
+const dondeAparece = (p: Pregunta) => (p.paso_id === null ? GENERALES : String(p.paso_id))
+
+/** Los pasos que tienen alguna pregunta, por fase. */
+function pasosConPreguntas(preguntas: Pregunta[]): [string, Opcion[]][] {
+  // La primera de cada paso basta.
+  const primeras = preguntas.filter((p) => p.paso_id !== null && p.orden === 1)
+  return agruparPorFase(primeras).map(([fase, suyas]) => [
+    fase,
+    suyas.map((p): Opcion => [dondeAparece(p), p.paso ?? '']),
+  ])
+}
 
 /** Listado de preguntas frecuentes, con filtros y un botón para ocultar cada una. */
 function Preguntas() {
   const [preguntas, setPreguntas] = useState<Pregunta[] | null>(null)
   const [error, setError] = useState(false)
   const [aviso, setAviso] = useState<string | null>(null)
-  const [filtros, setFiltros] = useState<Filtros>(SIN_FILTROS)
+  const { filtros, cambiar, limpiar } = useFiltros('preguntas', SIN_FILTROS)
 
   useEffect(() => {
     listarPreguntas()
@@ -38,7 +47,19 @@ function Preguntas() {
     }
   }
 
-  const filtradas = preguntas && filtrarPreguntas(preguntas, filtros)
+  const vistas =
+    preguntas?.filter(
+      (p) =>
+        contiene(`${p.pregunta} ${p.respuesta}`, filtros.buscar) &&
+        coincide(dondeAparece(p), filtros.donde) &&
+        coincide(p.activa ? 'visibles' : 'ocultas', filtros.estado),
+    ) ?? []
+  const pasos = pasosConPreguntas(preguntas ?? [])
+  // Si se borra la última pregunta del paso elegido, aquí ya no se sabe cómo se llamaba.
+  const sinPreguntas =
+    filtros.donde !== '' &&
+    filtros.donde !== GENERALES &&
+    !pasos.some(([, suyos]) => suyos.some(([id]) => id === filtros.donde))
 
   return (
     <div className="pagina">
@@ -62,24 +83,47 @@ function Preguntas() {
         <SinDatos>Todavía no hay preguntas frecuentes. Añade la primera.</SinDatos>
       )}
 
-      {preguntas && filtradas && preguntas.length > 0 && (
+      {preguntas && preguntas.length > 0 && (
         <>
-          <FiltrosPreguntas
-            preguntas={preguntas}
-            total={filtradas.length}
+          <Filtros
             filtros={filtros}
-            cambiar={setFiltros}
-          />
+            cambiar={cambiar}
+            limpiar={limpiar}
+            buscar="Pregunta o respuesta"
+            desplegables={[
+              {
+                campo: 'donde',
+                nombre: 'Dónde aparece',
+                opciones: [
+                  [GENERALES, 'Generales'],
+                  ...(sinPreguntas ? [[filtros.donde, 'Paso sin preguntas'] as Opcion] : []),
+                ],
+                grupos: pasos,
+              },
+              {
+                campo: 'estado',
+                nombre: 'Estado',
+                opciones: [
+                  ['visibles', 'Visibles'],
+                  ['ocultas', 'Ocultas'],
+                ],
+              },
+            ]}
+          >
+            {contarFiltradas(vistas.length, preguntas.length, 'pregunta', 'preguntas')}
+          </Filtros>
           {aviso && (
             <p className="alerta" role="alert">
               {aviso}
             </p>
           )}
-          {filtradas.length === 0 ? (
-            <SinDatos>Ninguna pregunta coincide con los filtros.</SinDatos>
+          {vistas.length === 0 ? (
+            <SinDatos>
+              Ninguna pregunta coincide con estos filtros. Prueba a cambiarlos o límpialos.
+            </SinDatos>
           ) : (
             <ul className="tarjeta lista-preguntas" aria-label="Preguntas frecuentes">
-              {filtradas.map((pregunta) => (
+              {vistas.map((pregunta) => (
                 <FilaPregunta
                   key={pregunta.id}
                   pregunta={pregunta}
@@ -90,72 +134,6 @@ function Preguntas() {
           )}
         </>
       )}
-    </div>
-  )
-}
-
-type PropsFiltros = {
-  preguntas: Pregunta[]
-  total: number // cuántas quedan con los filtros
-  filtros: Filtros
-  cambiar: (filtros: Filtros) => void
-}
-
-function FiltrosPreguntas({ preguntas, total, filtros, cambiar }: PropsFiltros) {
-  // Solo se puede filtrar por los pasos que tienen alguna pregunta. La primera de cada paso basta.
-  const conPaso = preguntas.filter((p) => p.paso_id !== null && p.orden === 1)
-
-  return (
-    <div className="tarjeta filtros-preguntas">
-      <div className="campos-filtro">
-        <label className="campo">
-          Buscar
-          <input
-            type="search"
-            placeholder="Pregunta o respuesta"
-            value={filtros.texto}
-            onChange={(e) => cambiar({ ...filtros, texto: e.target.value })}
-          />
-        </label>
-        <label className="campo">
-          Dónde aparece
-          <select
-            value={filtros.donde}
-            onChange={(e) => cambiar({ ...filtros, donde: e.target.value })}
-          >
-            <option value="">Todos</option>
-            <option value="generales">Generales</option>
-            {agruparPorFase(conPaso).map(([fase, pasos]) => (
-              <optgroup key={fase} label={fase}>
-                {pasos.map((p) => (
-                  <option key={p.id} value={p.paso_id!}>
-                    {p.paso}
-                  </option>
-                ))}
-              </optgroup>
-            ))}
-          </select>
-        </label>
-        <label className="campo">
-          Estado
-          <select
-            value={filtros.estado}
-            onChange={(e) => cambiar({ ...filtros, estado: e.target.value as Filtros['estado'] })}
-          >
-            <option value="">Todos</option>
-            <option value="visibles">Visibles</option>
-            <option value="ocultas">Ocultas</option>
-          </select>
-        </label>
-      </div>
-      <div className="pie-filtros">
-        <p className="nota" role="status">
-          {total === 1 ? '1 pregunta' : `${total} preguntas`}
-        </p>
-        <button type="button" className="enlace" onClick={() => cambiar(SIN_FILTROS)}>
-          <Icono nombre="deshacer" /> Limpiar filtros
-        </button>
-      </div>
     </div>
   )
 }

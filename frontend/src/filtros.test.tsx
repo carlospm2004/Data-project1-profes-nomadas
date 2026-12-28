@@ -1,6 +1,6 @@
 // Los filtros al salir de la tabla y volver, con la aplicación entera.
 
-import { render, screen, within } from '@testing-library/react'
+import { render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { MemoryRouter } from 'react-router'
 import { expect, test } from 'vitest'
@@ -78,8 +78,8 @@ const CREAR: Caso[] = [
     boton: 'Añadir fase',
     guardar: 'Crear y añadir pasos',
     api: {
-      'POST /api/fases': { estado: 201, datos: { ...FASE, id: 3, pasos: [] } },
-      'GET /api/fases/3': { datos: { ...FASE, id: 3, pasos: [] } },
+      'POST /api/fases': { estado: 201, datos: { ...FASE, pasos: [], perfiles: [] } },
+      'GET /api/fases/3': { datos: { ...FASE, pasos: [], perfiles: [] } },
       'GET /api/contenidos': { datos: [] },
       'GET /api/hitos': { datos: [] },
     },
@@ -130,6 +130,9 @@ test.each(CREAR)('al crear algo en $tabla, se quitan sus filtros para que se vea
   await rellenar()
   await userEvent.click(screen.getByRole('button', { name: guardar }))
 
+  // Que acabe de guardar y se vea la pantalla a la que lleva
+  await waitFor(() => expect(screen.queryByRole('button', { name: guardar })).toBeNull())
+  await screen.findByRole('heading', { level: 1 })
   const enMenu = screen.getAllByRole('link', { name: new RegExp(`^${tabla}$`, 'i') })[0]
   await userEvent.click(enMenu)
   expect((await screen.findByRole<HTMLInputElement>('searchbox')).value).toBe('')

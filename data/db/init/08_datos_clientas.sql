@@ -82,7 +82,11 @@ INSERT INTO demo_clienta VALUES
     ('CRM-0029', 'Teresa',   'Vargas Rojas',    NULL,              'Primaria · España → Noruega',   'activa',   'C1', 'Grado en Educación Primaria',   'Laura',  false,   3,   0,  3, NULL),
     ('CRM-0030', 'Valeria',  'Santos Arias',    '+34 600 000 030', 'Primaria · España → Noruega',   'baja',     'B1', 'Grado en Educación Primaria',   'Carles', true,  100,   5, 40,   30),
     -- Sin perfil todavía: el perfil solo da su programa y su destino (ver al final)
-    ('CRM-0031', 'Yolanda',  'Fernández Gómez', NULL,              'Crèche · España → Irlanda',     'activa',   'B2', 'Grado en Educación Infantil',   'Marta',  false,   1,   0,  1, NULL);
+    ('CRM-0031', 'Yolanda',  'Fernández Gómez', NULL,              'Crèche · España → Irlanda',     'activa',   'B2', 'Grado en Educación Infantil',   'Marta',  false,   1,   0,  1, NULL),
+    -- Dos colocadas más, para los resultados: una en menos de 3 meses y otra que
+    -- empezó hace más de un año
+    ('CRM-0032', 'Zoe',      'Aguilar Bravo',   '+34 600 000 032', 'Primaria · España → Noruega',   'colocada', 'C1', 'Grado en Educación Primaria',   'Marta',  true,  200, 999, 120, 120),
+    ('CRM-0033', 'Ainhoa',   'Etxeberria Sola', '+34 600 000 033', 'Crèche · España → Irlanda',     'colocada', 'C1', 'Grado en Educación Infantil',   'Carles', true,  420, 999, 90,   90);
 
 -- -----------------------------------------------------------------------------
 -- Logins de las clientas
@@ -243,7 +247,8 @@ WHERE cliente_id = (SELECT id FROM cliente WHERE crm_id = 'CRM-0020');
 
 -- A María le rechazaron el CV y todavía no ha subido otro.
 UPDATE documento AS d
-SET estado = 'rechazado', revisado_por = c.responsable_id, revisado_en = now() - interval '5 days',
+SET estado = 'rechazado', subido_en = now() - interval '7 days',
+    revisado_por = c.responsable_id, revisado_en = now() - interval '5 days',
     comentario_revision = 'Falta la experiencia en prácticas y la foto no es profesional.'
 FROM cliente AS c
 WHERE d.cliente_id = c.id AND c.crm_id = 'CRM-0023' AND d.nombre_original LIKE 'CV %';

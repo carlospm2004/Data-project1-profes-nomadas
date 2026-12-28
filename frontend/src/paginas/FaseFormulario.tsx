@@ -125,17 +125,17 @@ function FaseFormulario() {
       if (clientas.length > 0) {
         return preguntar({ accion: 'anadir', faseId: Number(id), datos }, clientas)
       }
-      await crearPaso(Number(id), datos, [])
+      await crearPaso(Number(id), datos)
     } else {
       const paso = fase?.pasos.find((p) => p.id === editando)
       if (!paso) return
       const cambios = loQueCambia(paso, datos)
       if (Object.keys(cambios).length === 0) return setEditando(null)
-      const clientas = await clientasConElPaso(paso.id)
+      const clientas = noSePuede(paso, cambios) ? [] : await clientasConElPaso(paso.id)
       if (clientas.length > 0) {
         return preguntar({ accion: 'editar', paso, datos: cambios }, clientas)
       }
-      await editarPaso(paso.id, cambios, [])
+      await editarPaso(paso.id, cambios)
     }
     await pasoGuardado()
   }
@@ -201,7 +201,7 @@ function FaseFormulario() {
 
   async function quitarSinPreguntar(pasoId: number) {
     try {
-      await quitarPaso(pasoId, [])
+      await quitarPaso(pasoId)
       await recargar()
     } catch (e) {
       setAviso(mensajeError(e, 'No se ha podido quitar el paso.'))
@@ -370,7 +370,8 @@ function FaseFormulario() {
               ) : (
                 <li key={paso.id}>
                   <span className="disco pequeno lila" aria-hidden="true">
-                    {paso.orden}
+                    {/* No su orden: los quitados que alguien conserva dejan huecos */}
+                    {posicion + 1}
                   </span>
                   <div className="lista-texto">
                     <div className="lista-titulo">
@@ -465,6 +466,10 @@ function FaseFormulario() {
     </div>
   )
 }
+
+/** Con tareas, la API no deja cambiar el tipo desde o hacia subir: no hay nada que elegir. */
+const noSePuede = (paso: Paso, { tipo }: Partial<DatosPaso>) =>
+  tipo !== undefined && [paso.tipo, tipo].includes('subir') && paso.tareas > 0
 
 /** Solo los datos distintos, para no pisar lo que haya cambiado otra persona. */
 function loQueCambia(paso: Paso, datos: DatosPaso): Partial<DatosPaso> {

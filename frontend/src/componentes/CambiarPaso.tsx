@@ -23,6 +23,16 @@ type Props = Pregunta & {
   cerrar: () => void
 }
 
+/** La API da los nombres de todas las que lo conservan. Dos clientas pueden llamarse igual. */
+function marcadasQueLoConservan(clientas: ClientaAfectada[], ids: number[], conservan: string[]) {
+  const quedan = [...conservan]
+  for (const { id, nombre } of clientas) {
+    if (!ids.includes(id) && quedan.includes(nombre)) quedan.splice(quedan.indexOf(nombre), 1)
+  }
+  const marcadas = clientas.filter((c) => ids.includes(c.id)).map((c) => c.nombre)
+  return quedan.filter((nombre) => marcadas.includes(nombre))
+}
+
 /** Pregunta quién recibe el cambio de un paso y lo guarda. */
 function CambiarPaso({ cambio, clientas, listado, guardado, cerrar }: Props) {
   const comun = { clientas, listado, cerrar }
@@ -39,8 +49,7 @@ function CambiarPaso({ cambio, clientas, listado, guardado, cerrar }: Props) {
         queFallo="No se ha podido quitar el paso."
         enviar={async (ids) => {
           const { conservan } = await quitarPaso(paso.id, ids)
-          const elegidas = clientas.filter((c) => ids.includes(c.id))
-          await guardado(elegidas.map((c) => c.nombre).filter((n) => conservan.includes(n)))
+          await guardado(marcadasQueLoConservan(clientas, ids, conservan))
         }}
       >
         Vas a quitar «{paso.nombre}» de esta fase. Elige a qué clientas se lo quitas también. Las

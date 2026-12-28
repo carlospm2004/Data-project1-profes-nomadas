@@ -1,7 +1,7 @@
 import { type ReactNode, useState } from 'react'
 import { type Clienta } from '../api/clientas.ts'
 import { type ClientaAfectada } from '../api/fases.ts'
-import { mensajeError } from '../api/peticiones.ts'
+import { ErrorApi, mensajeError } from '../api/peticiones.ts'
 import { conMayuscula } from '../formato.ts'
 import './ElegirClientas.css'
 import Etiqueta from './Etiqueta.tsx'
@@ -20,6 +20,8 @@ type Props = {
   cerrar: () => void
   children: ReactNode // qué ha cambiado
 }
+
+const VER_AL_DIA = 'Cancela y vuelve a intentarlo para ver la lista al día.'
 
 /** Pregunta qué clientas reciben un cambio. Empieza sin ninguna marcada. */
 function ElegirClientas(props: Props) {
@@ -41,7 +43,10 @@ function ElegirClientas(props: Props) {
     try {
       await enviar(marcadas)
     } catch (e) {
-      setError(mensajeError(e, queFallo))
+      const mensaje = mensajeError(e, queFallo)
+      // Lo normal es que alguna haya avanzado con la ventana abierta
+      const listaVieja = e instanceof ErrorApi && e.estado === 422
+      setError(listaVieja ? `${mensaje} ${VER_AL_DIA}` : mensaje)
       setEnviando(false)
     }
   }

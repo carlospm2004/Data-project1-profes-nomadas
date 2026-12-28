@@ -91,15 +91,16 @@ export const clientasConElPaso = (id: number): Promise<ClientaAfectada[]> =>
   pedir(`/api/pasos/${id}/clientas`)
 export const clientasDeLaFase = (faseId: number): Promise<ClientaAfectada[]> =>
   pedir(`/api/fases/${faseId}/clientas`)
-export const crearPaso = (faseId: number, datos: DatosPaso, clientas: number[]): Promise<Paso> =>
+// Sin clientas, la API no guarda el cambio si ahora le afecta a alguna: pide elegirlas.
+export const crearPaso = (faseId: number, datos: DatosPaso, clientas?: number[]): Promise<Paso> =>
   pedir(`/api/fases/${faseId}/pasos`, json('POST', { ...datos, clientas }))
 export const editarPaso = (
   id: number,
   cambios: Partial<DatosPaso>,
-  clientas: number[],
+  clientas?: number[],
 ): Promise<Paso> => pedir(`/api/pasos/${id}`, json('PATCH', { ...cambios, clientas }))
 /** Devuelve los nombres de quienes lo conservan. */
-export const quitarPaso = (id: number, clientas: number[]): Promise<{ conservan: string[] }> =>
+export const quitarPaso = (id: number, clientas?: number[]): Promise<{ conservan: string[] }> =>
   pedir(`/api/pasos/${id}`, json('DELETE', { clientas }))
 export const ordenarPasos = (faseId: number, pasos: number[]): Promise<Fase> =>
   pedir(`/api/fases/${faseId}/orden`, json('PUT', { pasos }))

@@ -191,7 +191,7 @@ test('si nadie tiene el paso, lo guarda sin preguntar', async () => {
 
   expect(await boton('Añadir paso')).toBeTruthy()
   expect(screen.queryByRole('dialog')).toBeNull()
-  expect(enviado(peticiones, 'PATCH')[0].datos).toEqual({ nombre: 'Sube el CV', clientas: [] })
+  expect(enviado(peticiones, 'PATCH')[0].datos).toEqual({ nombre: 'Sube el CV' })
 })
 
 test('si no se ha cambiado nada, ni pregunta ni guarda', async () => {
@@ -249,7 +249,7 @@ test('si solo lo tienen hecho, al quitarlo basta con confirmar', async () => {
   await screen.findByRole('dialog', { name: '¿Quitar el paso?' })
   expect(ventana().getByText(/Las clientas que ya lo hicieron lo conservan/)).toBeTruthy()
   await userEvent.click(ventana().getByRole('button', { name: 'Quitar el paso' }))
-  expect(enviado(peticiones, 'DELETE')[0].datos).toEqual({ clientas: [] })
+  expect(enviado(peticiones, 'DELETE')[0].datos).toEqual({})
 })
 
 test('si falla al guardar, la ventana sigue abierta con el motivo y lo marcado', async () => {
@@ -262,7 +262,9 @@ test('si falla al guardar, la ventana sigue abierta con el motivo y lo marcado',
   await userEvent.click(casilla(/Ana/))
   await userEvent.click(ventana().getByRole('button', { name: 'Aplicar a 1 clienta' }))
 
-  expect((await ventana().findByRole('alert')).textContent).toBe(detail)
+  expect((await ventana().findByRole('alert')).textContent).toBe(
+    `${detail} Cancela y vuelve a intentarlo para ver la lista al día.`,
+  )
   expect(casilla(/Ana/).checked).toBe(true)
 })
 
@@ -289,4 +291,64 @@ test('si falla el listado de clientas, se puede elegir igual', async () => {
 
   await screen.findByRole('dialog')
   expect(casilla('Ana')).toBeTruthy()
+})
+
+test('si le llega a alguien justo antes de guardar, no se guarda sin preguntar', async () => {
+  const { respuestas } = simular(con(CV))
+  const detail = 'Lo tienen 1 clienta(s): elige cuáles reciben el cambio, aunque no sea ninguna.'
+  respuestas['PATCH /api/pasos/1'] = { estado: 422, datos: { detail } }
+  abrir()
+  await cambiarNombre('Sube el CV')
+  expect((await screen.findByRole('alert')).textContent).toBe(detail)
+
+  // Al volver a guardar ya sale en la lista
+  respuestas['GET /api/pasos/1/clientas'] = { datos: [ANA] }
+  await userEvent.click(await boton('Guardar el paso'))
+  await screen.findByRole('dialog')
+  expect(casilla(/Ana/)).toBeTruthy()
+})
+
+test('mientras comprueba a quién afecta no se puede cancelar', async () => {
+  const { respuestas } = simular(con(CV))
+  respuestas['GET /api/pasos/1/clientas'] = { espera: new Promise(() => {}) }
+  abrir()
+  await cambiarNombre('Sube el CV')
+  expect((await boton('Cancelar')).hasAttribute('disabled')).toBe(true)
+})
+
+test.each([
+  ['si lo conserva la otra, no se dice nada', ['Eva'], null],
+  ['si lo conservan las dos, se dice', ['Eva', 'Eva'], 'Lo conservan: Eva.'],
+])('con dos clientas que se llaman igual, %s', async (_, conservan, aviso) => {
+  const { respuestas } = simular(con(CV), [afectada(1, 'Eva'), afectada(2, 'Eva')])
+  respuestas['DELETE /api/pasos/1'] = { datos: { retirado: true, conservan } }
+  abrir()
+  await userEvent.click(await boton('Quitar'))
+  await screen.findByRole('dialog')
+  await userEvent.click(ventana().getAllByRole('checkbox', { name: /Eva/ })[0])
+  await userEvent.click(ventana().getByRole('button', { name: 'Quitárselo a 1 clienta' }))
+
+  expect(await boton('Añadir paso')).toBeTruthy()
+  if (aviso) expect(screen.getByText(aviso)).toBeTruthy()
+  else expect(screen.queryByText(/Lo conservan/)).toBeNull()
+})
+
+test('si no se puede cambiar el tipo, lo dice sin hacer elegir clientas', async () => {
+  const { respuestas } = simular(con({ ...CV, tareas: 1 }), [ANA])
+  const detail = 'No se puede cambiar desde o hacia subir un paso con tareas asignadas.'
+  respuestas['PATCH /api/pasos/1'] = { estado: 409, datos: { detail } }
+  abrir()
+  await userEvent.click(await boton('Editar'))
+  await userEvent.selectOptions(screen.getByLabelText('Qué hace la clienta'), 'subir')
+  await userEvent.click(await boton('Guardar el paso'))
+
+  expect((await screen.findByRole('alert')).textContent).toBe(detail)
+  expect(screen.queryByRole('dialog')).toBeNull()
+})
+
+test('los pasos se numeran seguidos aunque falte uno que alguien conserva', async () => {
+  simular(con(CV, { ...CARTA, orden: 4 }))
+  abrir()
+  const filas = await screen.findAllByRole('listitem')
+  expect(filas.map((fila) => fila.textContent?.[0])).toEqual(['1', '2'])
 })

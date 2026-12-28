@@ -142,7 +142,12 @@ function PasoFormulario({ paso, contenidos, hitos, onGuardar, onCancelar }: Prop
       )}
 
       <div className="botones">
-        <button type="button" className="boton-secundario" onClick={onCancelar}>
+        <button
+          type="button"
+          className="boton-secundario"
+          disabled={guardando}
+          onClick={onCancelar}
+        >
           Cancelar
         </button>
         <button type="submit" className="boton" disabled={guardando}>

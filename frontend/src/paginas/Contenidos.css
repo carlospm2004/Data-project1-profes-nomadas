@@ -5,6 +5,11 @@
   display: none;
 }
 
+/* Un título con una palabra muy larga, como el nombre de un fichero, no ensancha la tabla */
+.pagina-contenidos .tabla .principal {
+  overflow-wrap: anywhere;
+}
+
 /* Por debajo de «Escritorio» se quita la columna «Detalle» y se ajustan los botones para que quepa «Borrar» */
 @media (max-width: 1023px) {
   .pagina-contenidos .detalle-corto {

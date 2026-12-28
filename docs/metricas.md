@@ -18,7 +18,8 @@ Se añaden tres métricas que propuso Andrés: tiempo total hasta colocarse, cli
 ## Reglas para todas
 
 - **Terminar:** la clienta pasa a `colocada`. Cuenta como colocada desde que **empieza a trabajar**, no desde que acepta la oferta: el equipo la marca ese día. Falta que lo confirme la empresa.
-- **Abandonar:** la clienta pasa a `baja` sin haber estado nunca `colocada`. Una colocada que luego pide la baja no es un abandono. Se sabe con `cambio_estado`.
+- **Abandonar:** la clienta pasa a `baja` sin haber estado nunca `colocada`. Una colocada que luego pide la baja cuenta como que terminó, no como abandono. Se sabe con `cambio_estado`.
+- **Fases quitadas de un perfil:** sus tareas no cuentan en ninguna métrica. Hay que cruzar las tareas con `perfil_fase`, como hace `leer_tareas()` en `progreso.py`. Si no, el avance no coincidiría con el de la ficha y un paso de esa fase que se quedó en curso saldría como retraso.
 - **Pasos omitidos:** no cuentan en el avance, ni arriba ni abajo, ni en los tiempos. Desde la PR #68 también guardan `fecha_fin`, así que hay que filtrarlos por `estado`.
 - **Tiempos:** con la mediana, porque un caso muy lento no la mueve. Los días en pausa no cuentan: se descuentan con `cambio_estado`, como ya hace `backend/app/pausas.py`.
 - **Pocos datos:** cada número dice cuántas clientas incluye. Con menos de **5**, solo se enseña el recuento, sin medianas ni porcentajes (el mismo mínimo que el ritmo, `MINIMO_PROFES` en `progreso.py`).
@@ -36,7 +37,7 @@ Para la pantalla de Resumen y la parte de arriba de Métricas.
 | Pasos con retraso hoy | Saber qué tarea se ha pasado de plazo | Tareas `en_curso` de recorridos abiertos de clientas activas cuyos días en el paso (desde `tarea_cliente.fecha_inicio`, sin pausas) superan `paso.dias_esperados`. No cuentan si su último documento está pendiente de revisar: la clienta ya entregó | `tarea_cliente`, `paso`, `asignacion`, `documento`, `cambio_estado` |
 | Documentos por revisar | Repartir el trabajo del equipo | Número de documentos con `documento.estado = 'pendiente'` | `documento` |
 | Días que tardamos en revisar | Ver si el equipo responde a tiempo | Mediana de días entre `documento.subido_en` y `documento.revisado_en` de los documentos revisados (aceptados o rechazados). Los documentos de una baja se borran, así que no cuentan | `documento` |
-| De quién es la espera | Saber quién tiene que moverse | Tareas `en_curso` de recorridos abiertos, agrupadas por `paso.depende_de`: profe, equipo o externo. Si su último documento está pendiente de revisar, cuenta como **equipo** aunque el paso dependa de la profe | `tarea_cliente`, `paso`, `documento` |
+| De quién es la espera | Saber quién tiene que moverse | Tareas `en_curso` de recorridos abiertos de clientas activas, agrupadas por `paso.depende_de`: profe, equipo o externo. Si su último documento está pendiente de revisar, cuenta como **equipo** aunque el paso dependa de la profe | `tarea_cliente`, `paso`, `documento` |
 
 ## Bloque 2. Cómo va el proceso
 
@@ -49,7 +50,7 @@ Para la pantalla de Resumen y la parte de arriba de Métricas.
 | Avance medio por perfil | Comparar recorridos | Para cada recorrido abierto: tareas `hecha` entre tareas que no están `omitida`. Después, la media por perfil, con cuántas clientas incluye | `asignacion`, `tarea_cliente`, `perfil` |
 | Avance medio por fase | Ver qué fase cuesta más | Lo mismo, pero solo con las tareas de cada fase | `tarea_cliente`, `paso`, `fase` |
 | Dónde se atascan | Decidir qué paso mejorar | Por paso: cuántas clientas lo tienen ahora `en_curso` y cuántas de ellas con retraso. Se ordena por las que tienen retraso | Las de «Pasos con retraso hoy» |
-| Tiempo por paso | Ver si los días esperados son realistas | Por paso: mediana, p75 y p90 de los días entre `fecha_inicio` y `fecha_fin` de las tareas `hecha`, sin los días en pausa, frente a `paso.dias_esperados`. El p75 y el p90 solo los ve el admin (discusión #65). No usa el histórico de Irlanda, sino las tareas de la app | `tarea_cliente`, `paso`, `cambio_estado` |
+| Tiempo por paso | Ver si los días esperados son realistas | Por paso: mediana, p75 y p90 de los días entre `fecha_inicio` y `fecha_fin` de las tareas `hecha`, sin los días en pausa, frente a los `dias_esperados` del paso original, que es el actual (las copias de versiones anteriores se agrupan con él). El p75 y el p90 solo los ve el admin (discusión #65). No usa el histórico de Irlanda, sino las tareas de la app | `tarea_cliente`, `paso`, `cambio_estado` |
 
 ## Bloque 3. Resultados (Entrega 3)
 
@@ -58,9 +59,9 @@ Ya se pueden calcular, porque `cambio_estado` guarda la fecha real de cada cambi
 | Métrica | Para qué | Cómo se calcula | Tablas |
 |---|---|---|---|
 | Colocadas a los 3, 6 y 12 meses | Ver si el servicio mejora | Para cada plazo N, entre las clientas con `cliente.fecha_alta` de hace al menos N meses: el porcentaje con un cambio a `colocada` antes de cumplir N meses desde el alta. Las que empezaron hace menos no entran, porque aún no han tenido tiempo | `cliente`, `cambio_estado` |
-| Cómo terminan los recorridos | Ver cuántas lo consiguen | De las clientas colocadas o de baja: cuántas terminan (colocadas) y cuántas abandonan (bajas sin haber sido colocadas) | `cliente`, `cambio_estado` |
+| Cómo terminan los recorridos | Ver cuántas lo consiguen | De las clientas colocadas o de baja: cuántas terminan (están colocadas, o de baja después de haberlo estado) y cuántas abandonan (de baja sin haber estado nunca colocadas). Así cada clienta cuenta en uno de los dos | `cliente`, `cambio_estado` |
 | Cuándo y en qué paso abandonan | Actuar antes de ese punto | De las que abandonan: la mediana de días activa desde el alta hasta la baja y el paso que tenían en curso al darse de baja (las tareas se conservan al cerrar el recorrido) | `cambio_estado`, `asignacion`, `tarea_cliente`, `paso` |
-| Tiempo total hasta colocarse | Saber cuánto se tarda de verdad | Mediana de días activa desde el inicio de su primera asignación (`asignacion.fecha_inicio`) hasta el cambio a `colocada` | `asignacion`, `cambio_estado` |
+| Tiempo total hasta colocarse | Saber cuánto se tarda de verdad | Mediana de días activa desde el inicio de su primera asignación (`asignacion.fecha_inicio`) hasta el primer cambio a `colocada`. Si se ha colocado más de una vez, cuenta la primera | `asignacion`, `cambio_estado` |
 
 ## Bloque 4. Actividad de las clientas (fases 2 a 4)
 
@@ -73,6 +74,10 @@ Necesita datos que hoy no se guardan (ver «Lo que falta en el modelo»).
 | Contenido más y menos abierto | Ver qué material se usa | Número de aperturas de cada contenido | Fase 2 |
 | Clientas sin actividad reciente | Llamar antes de que se desconecten | Clientas activas cuya última actividad es de hace más de X días. X está por decidir | Fase 3, con el login |
 | Vídeos que se dejan a medias | Acortarlos o rehacerlos | Por vídeo: mediana del porcentaje visto (sobre `contenido.duracion_seg`) | Fase 4, si la plataforma de vídeo no lo da ya |
+
+## A tener en cuenta en la #40 y la #47
+
+- **Pasos con retraso y documentos por revisar:** «Pasos con retraso hoy» no cuenta los que tienen el documento pendiente de revisar, pero `dias_retraso` de la API de progreso sí los cuenta, y la lista de clientas los marca «Con retraso». Hay que usar el mismo criterio en el número y en la lista para que coincidan.
 
 ## Lo que falta en el modelo
 

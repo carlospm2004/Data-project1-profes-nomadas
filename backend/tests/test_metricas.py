@@ -104,7 +104,7 @@ def panel(cliente):
             db.execute("DELETE FROM hito WHERE id = ANY(%s)", (hitos_ids,))
 
 
-def nueva(panel, nombre, tareas, estado="activa", alta=100, asignar=True):
+def nueva(panel, nombre, tareas, estado="activa", alta=100, asignar=True, hace=0):
     """Una clienta del responsable de prueba, con el perfil asignado hace `alta` días
     y sus tareas como se indica: {"A": ("hecha", -30, -20), "B": ("en_curso", -20)}.
     Las que no se indican quedan pendientes."""
@@ -128,7 +128,7 @@ def nueva(panel, nombre, tareas, estado="activa", alta=100, asignar=True):
     clienta = SimpleNamespace(id=cliente_id, nombre=f"{nombre} Prueba", tareas={})
     panel.clientas.append(clienta)
     if not asignar:
-        cambiar_estado(clienta, estado)
+        cambiar_estado(clienta, estado, hace)
         return clienta
     respuesta = panel.api.post(
         f"/api/clientas/{cliente_id}/asignaciones", json={"perfil_id": panel.perfil_id}
@@ -155,7 +155,7 @@ def nueva(panel, nombre, tareas, estado="activa", alta=100, asignar=True):
                 " fecha_registro = CASE WHEN %s = 'hecha' THEN now() END WHERE id = %s",
                 (estado_tarea, inicio, fin, estado_tarea, tarea_id),
             )
-    cambiar_estado(clienta, estado)
+    cambiar_estado(clienta, estado, hace)
     return clienta
 
 
@@ -470,3 +470,97 @@ def id_del_paso(panel, nombre):
             "SELECT id FROM paso WHERE nombre = %s AND version_de IS NULL",
             (PREFIJO + nombre,),
         ).fetchone()[0]
+
+
+# --- Bloque 3: resultados ---
+
+
+def resultados(panel):
+    return metricas(panel)["resultados"]
+
+
+def test_colocadas_a_los_3_6_y_12_meses(panel):
+    # Cinco empezaron hace 100 días: más de 3 meses, menos de 6.
+    nueva(panel, "Ana", {}, "colocada", alta=100, hace=40)  # a los 60 días: a tiempo
+    nueva(panel, "Bea", {}, "colocada", alta=100, hace=20)  # a los 80 días: a tiempo
+    nueva(panel, "Cris", {}, "colocada", alta=100, hace=5)  # a los 95 días: tarde
+    nueva(panel, "Dora", {"A": ("en_curso", -1)}, alta=100)
+    nueva(panel, "Eva", {"A": ("en_curso", -1)}, alta=100)
+    # Empezó hace un mes: aún no ha tenido tiempo y no cuenta.
+    nueva(panel, "Fe", {}, "colocada", alta=30, hace=1)
+    assert resultados(panel)["colocadas"] == [
+        {"meses": 3, "clientas": 5, "colocadas": 2, "porcentaje": 40.0},
+        {"meses": 6, "clientas": 0, "colocadas": 0, "porcentaje": None},
+        {"meses": 12, "clientas": 0, "colocadas": 0, "porcentaje": None},
+    ]
+
+
+def test_como_terminan_los_recorridos(panel):
+    nueva(panel, "Ana", {}, "colocada", hace=10)
+    nueva(panel, "Bea", {}, "colocada", hace=10)
+    helena = nueva(panel, "Helena", {}, "colocada", hace=30)
+    cambiar_estado(helena, "baja", hace=5)  # colocada y luego baja: termina
+    nueva(panel, "Dora", {}, "baja", hace=10)  # abandona
+    nueva(panel, "Eva", {}, "baja", hace=10)  # abandona
+    nueva(panel, "Fe", {"A": ("en_curso", -1)})  # sigue: no cuenta
+    assert resultados(panel)["como_terminan"] == {
+        "clientas": 5,
+        "terminan": 3,
+        "abandonan": 2,
+        "porcentaje_terminan": 60.0,
+        "porcentaje_abandonan": 40.0,
+    }
+
+
+def test_como_terminan_con_pocas_solo_da_el_recuento(panel):
+    nueva(panel, "Ana", {}, "colocada", hace=10)
+    nueva(panel, "Bea", {}, "baja", hace=10)
+    terminan = resultados(panel)["como_terminan"]
+    assert (terminan["clientas"], terminan["porcentaje_terminan"]) == (2, None)
+
+
+def test_cuando_y_en_que_paso_abandonan(panel):
+    # Se dieron de baja a los 20, 30, 40, 50 y 60 días de empezar: mediana 40.
+    for dias, en_curso in ((20, "B"), (30, "B"), (40, "D"), (50, "B"), (60, "D")):
+        nueva(
+            panel,
+            f"Baja{dias}",
+            {"A": ("hecha", -100, -90), en_curso: ("en_curso", -90)},
+            "baja",
+            alta=100,
+            hace=100 - dias,
+        )
+    abandonos = resultados(panel)["abandonos"]
+    assert abandonos["dias_hasta_la_baja"] == {"dias": 40.0, "muestras": 5}
+    assert [(p["paso"], p["clientas"]) for p in abandonos["pasos"]] == [
+        (PREFIJO + "B", 3),
+        (PREFIJO + "D", 2),
+    ]
+
+
+def test_dias_hasta_colocarse_sin_las_pausas(panel):
+    # Empezaron hace 100 días y se colocaron hace 10, 20, 30, 40 y 50: tardaron
+    # 90, 80, 70, 60 y 50 días. Una estuvo 10 días en pausa: tardó 80, no 90.
+    for numero, hace in enumerate((10, 20, 30, 40, 50)):
+        clienta = nueva(panel, f"Clienta{numero}", {}, alta=100)
+        if numero == 0:
+            cambiar_estado(clienta, "pausada", hace=60)
+            cambiar_estado(clienta, "activa", hace=50)
+        cambiar_estado(clienta, "colocada", hace=hace)
+    # 80, 80, 70, 60 y 50: mediana 70.
+    assert resultados(panel)["dias_hasta_colocarse"] == {"dias": 70.0, "muestras": 5}
+
+
+def test_si_se_coloca_dos_veces_cuenta_la_primera(panel):
+    clienta = nueva(panel, "Ana", {}, alta=100)
+    cambiar_estado(clienta, "colocada", hace=60)  # a los 40 días
+    cambiar_estado(clienta, "activa", hace=50)
+    cambiar_estado(clienta, "colocada", hace=1)  # a los 99 días: ya tarde
+    datos = resultados(panel)
+    assert datos["dias_hasta_colocarse"]["muestras"] == 1
+    assert datos["colocadas"][0] == {
+        "meses": 3,
+        "clientas": 1,
+        "colocadas": 1,
+        "porcentaje": None,
+    }

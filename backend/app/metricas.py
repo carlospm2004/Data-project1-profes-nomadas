@@ -135,10 +135,52 @@ class Proceso(BaseModel):
     tiempo_por_paso: list[TiempoPorPaso]
 
 
+class Colocadas(BaseModel):
+    """De las que empezaron hace al menos `meses`, cuántas se colocaron antes."""
+
+    meses: int
+    clientas: int
+    colocadas: int
+    porcentaje: float | None  # vacío si hay menos de MINIMO clientas
+
+
+class ComoTerminan(BaseModel):
+    """De las colocadas y las de baja. Una colocada que luego pide la baja termina."""
+
+    clientas: int
+    terminan: int
+    abandonan: int
+    porcentaje_terminan: float | None
+    porcentaje_abandonan: float | None
+
+
+class PasoDeAbandono(BaseModel):
+    paso_id: int
+    paso: str
+    clientas: int
+
+
+class Abandonos(BaseModel):
+    """Las que pasan a baja sin haber estado nunca colocadas."""
+
+    dias_hasta_la_baja: Mediana  # días activa desde el alta
+    pasos: list[PasoDeAbandono]  # el que tenían en curso al darse de baja
+
+
+class Resultados(BaseModel):
+    """Bloque 3: resultados."""
+
+    colocadas: list[Colocadas]
+    como_terminan: ComoTerminan
+    abandonos: Abandonos
+    dias_hasta_colocarse: Mediana  # días activa desde la primera asignación
+
+
 class Metricas(BaseModel):
     clientas: int  # cuántas entran con los filtros
     hoy: Hoy
     proceso: Proceso
+    resultados: Resultados
 
 
 # --- Filtros ---
@@ -423,6 +465,118 @@ def calcular_tiempos(
     return sorted(tiempos, key=lambda t: (-t.muestras, t.paso))
 
 
+# --- Bloque 3 ---
+
+PLAZOS_EN_MESES = (3, 6, 12)
+
+
+def porcentaje(parte: int, total: int) -> float | None:
+    return round(parte / total * 100, 1) if total >= MINIMO else None
+
+
+def calcular_resultados(
+    conexion: psycopg.Connection, clientas: list[dict]
+) -> Resultados:
+    ids = [c["id"] for c in clientas]
+    filas = conexion.execute(
+        """
+        WITH clientas AS (
+            SELECT c.id, c.fecha_alta,
+                   -- Si se coloca más de una vez, cuenta la primera.
+                   (SELECT min(fecha) FROM cambio_estado
+                    WHERE cliente_id = c.id AND estado = 'colocada') AS colocada,
+                   (SELECT max(fecha) FROM cambio_estado
+                    WHERE cliente_id = c.id AND estado = 'baja') AS baja,
+                   (SELECT min(fecha_inicio) FROM asignacion
+                    WHERE cliente_id = c.id) AS primera_asignacion,
+                   (SELECT id FROM asignacion WHERE cliente_id = c.id
+                    ORDER BY fecha_fin DESC NULLS FIRST, id DESC LIMIT 1) AS asignacion_id
+            FROM cliente c
+            WHERE c.id = ANY(%(ids)s)
+        )
+        -- Para cada plazo: si empezó hace al menos tantos meses y si se colocó
+        -- antes de cumplirlos.
+        SELECT *,
+               array(SELECT fecha_alta <= current_date - make_interval(months => m)
+                     FROM unnest(%(meses)s::int[]) WITH ORDINALITY AS u (m, n)
+                     ORDER BY n) AS cumple,
+               array(SELECT coalesce(colocada < fecha_alta + make_interval(months => m),
+                                     false)
+                     FROM unnest(%(meses)s::int[]) WITH ORDINALITY AS u (m, n)
+                     ORDER BY n) AS a_tiempo
+        FROM clientas
+        """,
+        {"ids": ids, "meses": list(PLAZOS_EN_MESES)},
+    ).fetchall()
+    paradas = leer_paradas(conexion, ids)
+
+    colocadas = []
+    for i, meses in enumerate(PLAZOS_EN_MESES):
+        cumplen = [f for f in filas if f["cumple"][i]]
+        a_tiempo = sum(f["a_tiempo"][i] for f in cumplen)
+        colocadas.append(
+            Colocadas(
+                meses=meses,
+                clientas=len(cumplen),
+                colocadas=a_tiempo,
+                porcentaje=porcentaje(a_tiempo, len(cumplen)),
+            )
+        )
+
+    terminan = [f for f in filas if f["colocada"]]
+    abandonan = [f for f in filas if f["baja"] and not f["colocada"]]
+    cerradas = len(terminan) + len(abandonan)
+
+    tareas = leer_tareas(
+        conexion, [f["asignacion_id"] for f in abandonan if f["asignacion_id"]]
+    )
+    en_curso: Counter = Counter()
+    for f in abandonan:
+        suyas = [
+            t for t in tareas.get(f["asignacion_id"], []) if t["estado"] == "en_curso"
+        ]
+        if suyas:
+            en_curso[suyas[0]["paso_original_id"]] += 1
+    pasos = leer_nombres_de_pasos(conexion, set(en_curso))
+
+    return Resultados(
+        colocadas=colocadas,
+        como_terminan=ComoTerminan(
+            clientas=cerradas,
+            terminan=len(terminan),
+            abandonan=len(abandonan),
+            porcentaje_terminan=porcentaje(len(terminan), cerradas),
+            porcentaje_abandonan=porcentaje(len(abandonan), cerradas),
+        ),
+        abandonos=Abandonos(
+            dias_hasta_la_baja=mediana(
+                [
+                    contar_dias_activa(f["fecha_alta"], f["baja"], paradas[f["id"]])
+                    for f in abandonan
+                ]
+            ),
+            pasos=sorted(
+                (
+                    PasoDeAbandono(
+                        paso_id=paso_id, paso=pasos[paso_id]["nombre"], clientas=n
+                    )
+                    for paso_id, n in en_curso.items()
+                ),
+                key=lambda p: (-p.clientas, p.paso),
+            ),
+        ),
+        dias_hasta_colocarse=mediana(
+            [
+                contar_dias_activa(
+                    f["primera_asignacion"], f["colocada"], paradas[f["id"]]
+                )
+                for f in terminan
+                if f["primera_asignacion"]
+            ]
+        ),
+    )
+
+
 # --- Endpoint ---
 
 
@@ -436,4 +590,5 @@ def ver_metricas(conexion: Conexion, filtros: Annotated[Filtros, Query()]) -> Me
         clientas=len(clientas),
         hoy=hoy,
         proceso=calcular_proceso(conexion, clientas, tareas, hoy),
+        resultados=calcular_resultados(conexion, clientas),
     )

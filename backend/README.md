@@ -77,6 +77,7 @@ Si el contenedor `api` de Docker está encendido, ocupa el puerto 8000: apágalo
 | `PATCH /api/preguntas/{id}` | Cambiar solo lo que se envía: los textos, ocultarla o mostrarla (`activa`), moverla (`orden`) o pasarla a otro paso (`paso_id`; con `null`, general) |
 | `DELETE /api/preguntas/{id}` | Borrarla. No se puede deshacer |
 | `GET /api/clientas/{cliente_id}/preguntas` | Las que ve una clienta (#52): las visibles generales y, después, las de los pasos de su recorrido, cada una con el nombre de su `paso` (nulo si es general). `404` si la clienta no existe |
+| `GET /api/metricas` | Las métricas del panel (`docs/metricas.md`): `hoy` (a quién atender), `proceso` (cómo va) y `resultados` (cómo terminan). Admite los filtros `programa_id`, `pais_destino_id` y `responsable_id`. Cada número lleva cuántas clientas, tareas o documentos incluye; con menos de 5, las medianas, medias y porcentajes valen `null`. `422` si un filtro no es un número |
 
 La documentación completa se genera sola en http://localhost:8000/docs.
 
@@ -173,6 +174,16 @@ Son dos comparaciones distintas, y pueden no coincidir. Se calculan en cada peti
 - **Avisos:** `documento_rechazado` (si el último documento del paso está rechazado), `paso_con_retraso` y `paso_disponible` (el paso depende de la profe y va a tiempo).
 - **Esperando revisión:** si el último documento está `pendiente`, se ocultan `paso_disponible` y `paso_con_retraso` de esa tarea. El cliente ya entregó y espera al equipo. Las otras tareas conservan sus avisos. Al rechazar, reaparecen el aviso de rechazo y, si corresponde, el de retraso; una nueva entrega vuelve a ocultarlos.
 - **Métricas durante la revisión:** no cambian los estados, las fechas, `pasos_hechos`, `pasos_total`, `pasos_en_curso`, `dias`, `dias_esperados`, `dias_retraso` ni el cálculo de ritmo. Los días describen la duración total del paso, incluida la espera del equipo; no miden el retraso atribuible al cliente. `depende_de` sigue siendo la configuración del paso, no quién debe actuar en cada momento. El listado de clientas y `/progreso` comparten estas métricas. Se mantienen las reglas de pausa y asignación cerrada.
+
+## Métricas
+
+`GET /api/metricas` está en `app/metricas.py` y sigue las fórmulas de [`docs/metricas.md`](../docs/metricas.md).
+
+- **Reutiliza el progreso:** el ritmo, el retraso, el avance y las pausas salen de `progreso.py` y `pausas.py`, así que dicen lo mismo que la ficha y la lista de clientas.
+- **Pasos con retraso:** devuelve qué clientas son, no solo cuántas, para que el panel enseñe la misma lista. No cuenta los que tienen el último documento por revisar (como los avisos), y su espera pasa a ser del equipo.
+- **Versiones de un paso:** se agrupan con su original (`paso_original_id` en `leer_tareas()`), y el tiempo se compara con los días esperados del original.
+- **Tiempo por paso:** usa todas las tareas hechas de las clientas filtradas, también las de recorridos cerrados.
+- **Mínimo de 5:** el mismo que el ritmo (`MINIMO_PROFES`).
 
 ## Documentos
 

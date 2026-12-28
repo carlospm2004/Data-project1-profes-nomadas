@@ -311,14 +311,24 @@ def calcular_hoy(
     ids = [c["id"] for c in clientas]
     documentos = conexion.execute(
         """
-        SELECT count(*) FILTER (WHERE estado = 'pendiente') AS por_revisar,
-               coalesce(
-                   array_agg(extract(epoch FROM revisado_en - subido_en) / 86400)
-                       FILTER (WHERE revisado_en IS NOT NULL),
-                   '{}'
-               ) AS dias
-        FROM documento
-        WHERE cliente_id = ANY(%s)
+        SELECT
+            -- Los mismos que la cola de revisión (GET /api/documentos?estado=pendiente):
+            -- de un paso «subir» sin terminar y de un recorrido abierto. Uno sin paso
+            -- o de una clienta ya colocada no se puede revisar.
+            count(*) FILTER (
+                WHERE d.estado = 'pendiente' AND a.id IS NOT NULL AND a.fecha_fin IS NULL
+                  AND t.estado IN ('pendiente', 'en_curso') AND p.tipo = 'subir'
+            ) AS por_revisar,
+            coalesce(
+                array_agg(extract(epoch FROM d.revisado_en - d.subido_en) / 86400)
+                    FILTER (WHERE d.revisado_en IS NOT NULL),
+                '{}'
+            ) AS dias
+        FROM documento d
+        LEFT JOIN tarea_cliente t ON t.id = d.tarea_cliente_id
+        LEFT JOIN asignacion a ON a.id = t.asignacion_id
+        LEFT JOIN paso p ON p.id = t.paso_id
+        WHERE d.cliente_id = ANY(%s)
         """,
         (ids,),
     ).fetchone()
@@ -481,7 +491,7 @@ def calcular_resultados(
     filas = conexion.execute(
         """
         WITH clientas AS (
-            SELECT c.id, c.fecha_alta,
+            SELECT c.id, c.estado, c.fecha_alta,
                    -- Si se coloca más de una vez, cuenta la primera.
                    (SELECT min(fecha) FROM cambio_estado
                     WHERE cliente_id = c.id AND estado = 'colocada') AS colocada,
@@ -523,8 +533,11 @@ def calcular_resultados(
             )
         )
 
-    terminan = [f for f in filas if f["colocada"]]
-    abandonan = [f for f in filas if f["baja"] and not f["colocada"]]
+    # Solo cuentan las que están colocadas o de baja: una colocada que volvió a
+    # activa todavía no ha terminado.
+    colocadas_alguna_vez = [f for f in filas if f["colocada"]]
+    terminan = [f for f in colocadas_alguna_vez if f["estado"] in ("colocada", "baja")]
+    abandonan = [f for f in filas if f["estado"] == "baja" and not f["colocada"]]
     cerradas = len(terminan) + len(abandonan)
 
     tareas = leer_tareas(
@@ -570,7 +583,7 @@ def calcular_resultados(
                 contar_dias_activa(
                     f["primera_asignacion"], f["colocada"], paradas[f["id"]]
                 )
-                for f in terminan
+                for f in colocadas_alguna_vez
                 if f["primera_asignacion"]
             ]
         ),

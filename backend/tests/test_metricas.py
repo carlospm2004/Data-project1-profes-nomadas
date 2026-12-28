@@ -160,7 +160,8 @@ def nueva(panel, nombre, tareas, estado="activa", alta=100, asignar=True, hace=0
 
 
 def cambiar_estado(clienta, estado, hace=0):
-    """Como lo haría la API: el estado de hoy y su cambio, con fecha."""
+    """Como lo haría la API: el estado de hoy y su cambio, con fecha. Al colocarla o
+    darla de baja, su recorrido se cierra."""
     if estado == "activa" and not hace:
         return
     with conectar() as db:
@@ -170,6 +171,12 @@ def cambiar_estado(clienta, estado, hace=0):
             " VALUES (%s, %s, current_date - %s)",
             (clienta.id, estado, hace),
         )
+        if estado in ("colocada", "baja"):
+            db.execute(
+                "UPDATE asignacion SET fecha_fin = greatest(fecha_inicio, current_date - %s)"
+                " WHERE cliente_id = %s AND fecha_fin IS NULL",
+                (hace, clienta.id),
+            )
 
 
 def documento(clienta, paso, estado="pendiente", subido=0, revisado=None):
@@ -302,6 +309,27 @@ def test_solo_cuentan_las_activas(panel):
     assert hoy["necesitan_empujon"] == []
     assert hoy["pasos_con_retraso"] == []
     assert hoy["espera"] == {"profe": 0, "equipo": 0, "externo": 0}
+
+
+def test_documentos_por_revisar_son_los_de_la_cola_de_revision(panel):
+    ana = nueva(panel, "Ana", {"A": ("hecha", -30, -25), "B": ("en_curso", -25)})
+    documento(ana, "B")  # este sí: se puede revisar
+    # Bea se colocó con el documento pendiente: ya no se puede revisar.
+    bea = nueva(panel, "Bea", {"A": ("hecha", -30, -25), "B": ("en_curso", -25)})
+    documento(bea, "B")
+    cambiar_estado(bea, "colocada")
+    # Un documento sin paso tampoco está en la cola.
+    with conectar() as db:
+        db.execute(
+            "INSERT INTO documento (cliente_id, ruta_bucket, nombre_original, tipo_mime,"
+            " tamano_bytes) VALUES (%s, 'prueba/otro.pdf', 'otro.pdf', 'application/pdf', 10)",
+            (ana.id,),
+        )
+    cola = panel.api.get("/api/documentos", params={"estado": "pendiente"}).json()
+    assert [d["cliente_id"] for d in cola if d["cliente_id"] in (ana.id, bea.id)] == [
+        ana.id
+    ]
+    assert metricas(panel)["hoy"]["documentos_por_revisar"] == 1
 
 
 def test_dias_en_revisar_con_pocos_documentos_solo_da_el_recuento(panel):
@@ -503,6 +531,10 @@ def test_como_terminan_los_recorridos(panel):
     nueva(panel, "Dora", {}, "baja", hace=10)  # abandona
     nueva(panel, "Eva", {}, "baja", hace=10)  # abandona
     nueva(panel, "Fe", {"A": ("en_curso", -1)})  # sigue: no cuenta
+    # Se colocó y volvió a activa: todavía no ha terminado, no cuenta.
+    vuelve = nueva(panel, "Gema", {"A": ("en_curso", -1)})
+    cambiar_estado(vuelve, "colocada", hace=20)
+    cambiar_estado(vuelve, "activa", hace=10)
     assert resultados(panel)["como_terminan"] == {
         "clientas": 5,
         "terminan": 3,

@@ -9,6 +9,7 @@ import { Aviso, SinDatos } from '../../componentes/Mensajes.tsx'
 import { usePortal } from '../../zonas/usePortal.ts'
 import './DetallePaso.css'
 import FilaMaterial from './FilaMaterial.tsx'
+import ListaPreguntas from './ListaPreguntas.tsx'
 import { QUIEN } from './quien.ts'
 
 /** Un paso del recorrido: qué hay que hacer, su material y sus preguntas frecuentes. */
@@ -31,7 +32,15 @@ function DetallePaso() {
               <FilaMaterial material={tarea.material} />
             </section>
           )}
-          {tarea.preguntas.length > 0 && <Preguntas preguntas={tarea.preguntas} />}
+          {tarea.preguntas.length > 0 && (
+            <section className="tarjeta">
+              <h2 className="visualmente-oculto">Preguntas frecuentes</h2>
+              <ListaPreguntas
+                preguntas={tarea.preguntas}
+                abiertas={tarea.preguntas.length === 1}
+              />
+            </section>
+          )}
         </>
       ) : (
         <SinDatos>Este paso no está en tu recorrido.</SinDatos>
@@ -137,23 +146,6 @@ function Situacion({ tarea, cerrado, children }: PropsSituacion) {
     return <p className="nota">Pronto podrás subir aquí tu documento.</p>
   }
   return children
-}
-
-function Preguntas({ preguntas }: { preguntas: Tarea['preguntas'] }) {
-  return (
-    <section className="tarjeta preguntas">
-      <h2 className="visualmente-oculto">Preguntas frecuentes</h2>
-      {preguntas.map(({ id, pregunta, respuesta }) => (
-        <details key={id} open={preguntas.length === 1}>
-          <summary>
-            <h3>{pregunta}</h3>
-            <Icono nombre="abajo" />
-          </summary>
-          <p>{respuesta}</p>
-        </details>
-      ))}
-    </section>
-  )
 }
 
 export default DetallePaso

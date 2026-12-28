@@ -81,6 +81,16 @@ test('un enlace a otra web se abre directamente', async () => {
   expect((await screen.findByRole('link', { name: 'Ver' })).getAttribute('href')).toBe(url)
 })
 
+test('el detalle sale también junto al tipo, para cuando no cabe su columna', async () => {
+  const sinTamano = { ...DOCUMENTO, id: 2, titulo: 'Guía sin tamaño', tamano_bytes: null }
+  simularApi({ 'GET /api/contenidos': { datos: [DOCUMENTO, sinTamano] } })
+  render(<Contenidos />, { wrapper: MemoryRouter })
+
+  const nota = async (titulo: string) => (await screen.findByText(titulo)).nextElementSibling?.textContent
+  expect(await nota('Plantilla de CV')).toBe('Documento · 2 KB')
+  expect(await nota('Guía sin tamaño')).toBe('Documento') // sin un punto suelto
+})
+
 test('se filtra por título, tipo y uso', async () => {
   const video = { ...DOCUMENTO, id: 2, tipo: 'video', titulo: 'Vídeo del CV', pasos: 0 }
   simularApi({ 'GET /api/contenidos': { datos: [DOCUMENTO, video] } })

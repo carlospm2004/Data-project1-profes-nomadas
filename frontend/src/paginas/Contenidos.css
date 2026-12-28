@@ -1,0 +1,49 @@
+/* Listado de contenidos según DESIGN.md. Los colores salen de las variables de index.css. */
+
+/* El dato de «Detalle» debajo del título: solo sale cuando se quita la columna */
+.detalle-corto {
+  display: none;
+}
+
+/* Por debajo de «Escritorio» se quita la columna «Detalle» y se ajustan los botones para que quepa «Borrar» */
+@media (max-width: 1023px) {
+  .pagina-contenidos .detalle-corto {
+    display: inline;
+  }
+
+  .pagina-contenidos .tabla :is(th:nth-child(2), .detalle) {
+    display: none;
+  }
+
+  .pagina-contenidos .tabla-envoltorio {
+    padding-inline: 16px;
+  }
+
+  .pagina-contenidos .tabla :is(th, td) {
+    padding-inline: 8px;
+  }
+
+  .pagina-contenidos .tabla :is(th, td):first-child {
+    padding-left: 0;
+  }
+
+  .pagina-contenidos .tabla :is(th, td):last-child {
+    padding-right: 0;
+  }
+
+  .pagina-contenidos .tabla .fila-desplegada td {
+    padding-left: 56px;
+  }
+
+  .pagina-contenidos .acciones {
+    gap: 8px;
+  }
+
+  .pagina-contenidos .acciones .boton-pequeno {
+    padding: 0 12px;
+  }
+
+  .pagina-contenidos .acciones .icono-linea {
+    display: none;
+  }
+}

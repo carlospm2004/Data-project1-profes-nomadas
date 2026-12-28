@@ -238,7 +238,7 @@ def preguntas_de_una_clienta(
             SELECT id, perfil_id FROM asignacion WHERE cliente_id = %s
             ORDER BY fecha_fin DESC NULLS FIRST, id DESC LIMIT 1
         ), pasos AS (
-            SELECT p.id, p.nombre,
+            SELECT coalesce(p.version_de, p.id) AS id, p.nombre,
                    row_number() OVER (ORDER BY pf.orden, p.fase_id, p.orden) AS posicion
             FROM recorrido r
             JOIN tarea_cliente t ON t.asignacion_id = r.id

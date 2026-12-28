@@ -111,9 +111,9 @@ def elegidas(afectadas: list[dict], datos: Destinatarias | None) -> set[int]:
 
 
 def copiar_paso(conexion: psycopg.Connection, paso_id: int) -> int:
-    """Guarda una copia del paso tal como está, fuera de la plantilla, con sus preguntas
-    frecuentes. version_de apunta siempre al original."""
-    copia = conexion.execute(
+    """Guarda una copia del paso tal como está, fuera de la plantilla. version_de apunta
+    siempre al original. Las preguntas frecuentes no se copian: se usan las del original."""
+    return conexion.execute(
         f"""
         INSERT INTO paso ({COLUMNAS_COPIA}, version_de, retirado_en)
         SELECT {COLUMNAS_COPIA}, coalesce(version_de, id), now()
@@ -122,14 +122,6 @@ def copiar_paso(conexion: psycopg.Connection, paso_id: int) -> int:
         """,
         (paso_id,),
     ).fetchone()["id"]
-    conexion.execute(
-        """
-        INSERT INTO faq (paso_id, pregunta, respuesta, orden, activa)
-        SELECT %s, pregunta, respuesta, orden, activa FROM faq WHERE paso_id = %s
-        """,
-        (copia, paso_id),
-    )
-    return copia
 
 
 def guardar_version_anterior(
@@ -171,7 +163,7 @@ def guardar_version_anterior(
 
 
 def borrar_copias_sin_tareas(conexion: psycopg.Connection, paso_id: int) -> None:
-    """Borra las copias del paso que ya no tiene nadie (con sus preguntas frecuentes).
+    """Borra las copias del paso que ya no tiene nadie.
 
     Pasa cuando las que seguían con una versión anterior vuelven a la actual. Si no
     se borraran, contarían como uso de su contenido e impedirían borrar el original.

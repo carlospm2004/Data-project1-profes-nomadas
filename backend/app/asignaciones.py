@@ -1,7 +1,7 @@
 """Quitar el perfil de una clienta, si se le asignó por error.
 
-Si no ha hecho ningún paso ni ha entregado documentos, el recorrido se borra y no
-cuenta en las métricas. Si los tiene, se cierra y se conserva.
+Si no tiene pasos hechos ni omitidos ni ha entregado documentos, el recorrido se borra
+y no cuenta en las métricas. Si tiene algo, se cierra y se conserva.
 """
 
 from typing import Annotated
@@ -23,6 +23,7 @@ class PerfilAQuitar(BaseModel):
 
     asignacion_id: int = Field(gt=0)
     pasos_hechos: int = Field(ge=0)
+    pasos_omitidos: int = Field(ge=0)
     documentos: int = Field(ge=0)
 
 
@@ -40,6 +41,8 @@ def leer_perfil_activo(
         SELECT a.id AS asignacion_id, p.nombre AS perfil,
                (SELECT count(*) FROM tarea_cliente t
                 WHERE t.asignacion_id = a.id AND t.estado = 'hecha') AS pasos_hechos,
+               (SELECT count(*) FROM tarea_cliente t
+                WHERE t.asignacion_id = a.id AND t.estado = 'omitida') AS pasos_omitidos,
                count(d.id) AS documentos,
                count(d.id) FILTER (
                    WHERE d.estado = 'pendiente' AND paso.tipo = 'subir'
@@ -85,7 +88,7 @@ def quitar_perfil(cliente_id: int, datos: PerfilAQuitar, conexion: Conexion) -> 
                 409,
                 "Su recorrido ha cambiado. Cierra la ventana y vuelve a intentarlo.",
             )
-        if actual.pasos_hechos or actual.documentos:
+        if actual.pasos_hechos or actual.pasos_omitidos or actual.documentos:
             cerrar_recorrido(conexion, cliente_id, clienta["hoy"])
         else:
             # Sus tareas se borran con ella.

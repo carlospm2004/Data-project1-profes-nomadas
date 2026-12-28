@@ -62,6 +62,7 @@ export type PerfilActivo = {
   asignacion_id: number
   perfil: string
   pasos_hechos: number
+  pasos_omitidos: number
   documentos: number
   documentos_pendientes: number // de revisar
 }
@@ -71,11 +72,11 @@ export const verPerfilActivo = (id: number) => pedir<PerfilActivo>(`/api/clienta
 /** Se envía lo que se ha visto: si ha cambiado mientras tanto, la API no lo quita. */
 export const quitarPerfil = (
   id: number,
-  { asignacion_id, pasos_hechos, documentos }: PerfilActivo,
+  { asignacion_id, pasos_hechos, pasos_omitidos, documentos }: PerfilActivo,
 ) =>
   pedir<Ficha>(
     `/api/clientas/${id}/perfil/quitar`,
-    json('POST', { asignacion_id, pasos_hechos, documentos }),
+    json('POST', { asignacion_id, pasos_hechos, pasos_omitidos, documentos }),
   )
 
 /** Borra sus datos personales y sus documentos. No se puede deshacer. */

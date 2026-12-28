@@ -156,6 +156,7 @@ class RecorridoAnterior(BaseModel):
     asignacion_id: int
     fecha_fin: date
     pasos_hechos: int
+    pasos_omitidos: int
     documentos: int
 
 
@@ -176,6 +177,9 @@ def perfiles_disponibles(cliente_id: int, conexion: Conexion) -> list[PerfilDisp
                     'asignacion_id', a.id, 'fecha_fin', a.fecha_fin,
                     'pasos_hechos', (SELECT count(*) FROM tarea_cliente t
                                      WHERE t.asignacion_id = a.id AND t.estado = 'hecha'),
+                    'pasos_omitidos', (SELECT count(*) FROM tarea_cliente t
+                                       WHERE t.asignacion_id = a.id
+                                         AND t.estado = 'omitida'),
                     'documentos', (SELECT count(*) FROM documento d
                                    JOIN tarea_cliente t ON t.id = d.tarea_cliente_id
                                    WHERE t.asignacion_id = a.id))

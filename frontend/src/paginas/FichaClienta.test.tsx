@@ -223,6 +223,7 @@ const ACTIVO = {
   asignacion_id: 5,
   perfil: CON_PERFIL.perfil,
   pasos_hechos: 0,
+  pasos_omitidos: 0,
   documentos: 0,
   documentos_pendientes: 0,
 }
@@ -239,7 +240,12 @@ test('quita un perfil sin empezar y deja cambiar el programa y asignar otro', as
   await userEvent.click(enVentana().getByRole('button', { name: 'Quitar perfil' }))
 
   expect(await screen.findByRole('button', { name: 'Asignar perfil' })).toBeTruthy()
-  expect(enviadas()[0].datos).toEqual({ asignacion_id: 5, pasos_hechos: 0, documentos: 0 })
+  expect(enviadas()[0].datos).toEqual({
+    asignacion_id: 5,
+    pasos_hechos: 0,
+    pasos_omitidos: 0,
+    documentos: 0,
+  })
   expect(screen.queryByRole('dialog')).toBeNull()
   expect(screen.queryByRole('button', { name: 'Quitar perfil' })).toBeNull()
   expect(screen.getByLabelText<HTMLSelectElement>('Programa').disabled).toBe(false)
@@ -247,6 +253,12 @@ test('quita un perfil sin empezar y deja cambiar el programa y asignar otro', as
 
 test.each([
   [{ pasos_hechos: 3 }, 'Ya tiene 3 pasos hechos.', null],
+  [{ pasos_omitidos: 1 }, 'Ya tiene 1 paso omitido.', null],
+  [
+    { pasos_hechos: 3, pasos_omitidos: 2, documentos: 1 },
+    'Ya tiene 3 pasos hechos, 2 pasos omitidos y 1 documento entregado.',
+    null,
+  ],
   [
     { pasos_hechos: 1, documentos: 2, documentos_pendientes: 1 },
     'Ya tiene 1 paso hecho y 2 documentos entregados.',

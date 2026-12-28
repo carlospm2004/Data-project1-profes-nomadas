@@ -20,17 +20,18 @@ export function contar(n: number, uno: string, varios: string): string {
   return `${n} ${n === 1 ? uno : varios}`
 }
 
-/** "3 pasos hechos y 1 documento entregado". Vacío si no ha hecho nada. */
-export function contarHecho({ pasos_hechos: pasos, documentos }: Hecho): string {
-  return [
-    pasos > 0 && contar(pasos, 'paso hecho', 'pasos hechos'),
-    documentos > 0 && contar(documentos, 'documento entregado', 'documentos entregados'),
-  ]
-    .filter(Boolean)
-    .join(' y ')
-}
+type Hecho = { pasos_hechos: number; pasos_omitidos: number; documentos: number }
 
-type Hecho = { pasos_hechos: number; documentos: number }
+/** "3 pasos hechos, 1 paso omitido y 1 documento entregado". Vacío si no hay nada. */
+export function contarHecho({ pasos_hechos, pasos_omitidos, documentos }: Hecho): string {
+  const partes = [
+    pasos_hechos > 0 && contar(pasos_hechos, 'paso hecho', 'pasos hechos'),
+    pasos_omitidos > 0 && contar(pasos_omitidos, 'paso omitido', 'pasos omitidos'),
+    documentos > 0 && contar(documentos, 'documento entregado', 'documentos entregados'),
+  ].filter(Boolean)
+  const ultima = partes.pop() || ''
+  return partes.length > 0 ? `${partes.join(', ')} y ${ultima}` : ultima
+}
 
 /** Hoy no se envía: lo pone la API, que cambia de día un poco más tarde que nosotras. */
 export function siNoEsHoy(dia: string): string | undefined {

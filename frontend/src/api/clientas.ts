@@ -60,6 +60,7 @@ export type PerfilDisponible = {
     asignacion_id: number
     fecha_fin: string
     pasos_hechos: number
+    pasos_omitidos: number
     documentos: number
   }[]
 }

@@ -59,8 +59,8 @@ test.each([
   ['Empezar de cero', { perfil_id: 4 }, 19, 'Se crearon 19 tareas.'],
 ])('si ya tuvo ese perfil se puede elegir «%s»', async (opcion, enviado, tareas, aviso) => {
   const anteriores = [
-    { asignacion_id: 5, fecha_fin: '2026-12-28', pasos_hechos: 3, documentos: 1 },
-    { asignacion_id: 2, fecha_fin: '2026-12-20', pasos_hechos: 1, documentos: 0 },
+    { asignacion_id: 5, fecha_fin: '2026-12-28', pasos_hechos: 3, pasos_omitidos: 0, documentos: 1 },
+    { asignacion_id: 2, fecha_fin: '2026-12-20', pasos_hechos: 1, pasos_omitidos: 2, documentos: 0 },
   ]
   const peticiones = simularApi({
     ...API,
@@ -77,6 +77,7 @@ test.each([
 
   expect(ventana.getAllByRole('radio')).toHaveLength(3)
   expect(ventana.getByText('3 pasos hechos y 1 documento entregado')).toBeTruthy()
+  expect(ventana.getByText('1 paso hecho y 2 pasos omitidos')).toBeTruthy()
   // Sale marcado el último
   expect(ventana.getByRole<HTMLInputElement>('radio', { name: /28\/12\/2026/ }).checked).toBe(true)
   await userEvent.click(ventana.getByRole('radio', { name: new RegExp(opcion) }))

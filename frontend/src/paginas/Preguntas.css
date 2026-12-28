@@ -1,0 +1,99 @@
+/* Listado de preguntas frecuentes según DESIGN.md y el mockup. Los colores salen de las variables de index.css. */
+
+.filtros-preguntas {
+  padding: 20px 24px;
+}
+
+.campos-filtro {
+  display: grid;
+  gap: 12px;
+  grid-template-columns: 2fr 1fr 1fr;
+}
+
+.campos-filtro input {
+  width: 100%;
+  min-height: 44px;
+  padding: 0 13px 0 41px;
+  border: 1px solid var(--pn-borde);
+  border-radius: var(--pn-radio-campo);
+  background: var(--pn-blanco) url('../recursos/buscar.svg') no-repeat left 12px center;
+  color: var(--pn-texto);
+  font: inherit;
+  font-size: 16px;
+  font-weight: 400;
+}
+
+.pie-filtros {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px 16px;
+  margin-top: 16px;
+}
+
+.pie-filtros .icono-linea {
+  width: 16px;
+  height: 16px;
+}
+
+.lista-preguntas {
+  margin: 0;
+  padding-block: 0;
+  list-style: none;
+}
+
+.lista-preguntas li {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 14px 24px;
+  padding: 22px 0;
+}
+
+.lista-preguntas li + li {
+  border-top: 1px solid var(--pn-borde);
+}
+
+.lista-preguntas li > :first-child {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.lista-preguntas h2 {
+  font-size: 17px;
+  letter-spacing: -0.25px;
+}
+
+/* La respuesta conserva los saltos de línea que se escribieron */
+.lista-preguntas .respuesta {
+  max-width: 780px;
+  margin: 6px 0 12px;
+  color: var(--pn-gris);
+  line-height: 24px;
+  white-space: pre-line;
+}
+
+.datos-pregunta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 12px;
+}
+
+/* Un nombre de paso largo se parte en vez de salirse */
+.datos-pregunta .etiqueta {
+  padding-block: 3px;
+  white-space: normal;
+}
+
+@media (max-width: 767px) {
+  .campos-filtro {
+    grid-template-columns: 1fr;
+  }
+
+  .lista-preguntas li {
+    flex-direction: column;
+    align-items: flex-start;
+  }
+}

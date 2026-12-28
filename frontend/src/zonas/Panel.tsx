@@ -59,6 +59,9 @@ function Panel() {
         <NavLink to="/contenidos">
           <Icono nombre="contenidos" /> Contenidos
         </NavLink>
+        <NavLink to="/preguntas">
+          <Icono nombre="dudas" /> Preguntas
+        </NavLink>
         <NavLink to="/paises">
           <Icono nombre="paises" /> Países
         </NavLink>

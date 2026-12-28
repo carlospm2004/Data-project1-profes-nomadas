@@ -80,6 +80,11 @@
   border-top: 1px solid var(--pn-borde);
 }
 
+/* Borrar va aparte, a la izquierda, para no pulsarlo al ir a guardar */
+.botones .boton-borrar {
+  margin-right: auto;
+}
+
 /* Selector del tipo de contenido con tres opciones grandes */
 .selector-tipo {
   display: grid;

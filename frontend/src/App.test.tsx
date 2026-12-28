@@ -25,7 +25,7 @@ const menu = () =>
 test('con un clic se pasa de una vista a otra, y cada una tiene su menú', async () => {
   simularApi({ 'GET /api/clientas': { datos: [] }, [VER_RECORRIDO]: { datos: RECORRIDO } })
   abrir('/clientas')
-  expect(menu()).toEqual(['Resumen', 'Clientas', 'Perfiles', 'Fases', 'Contenidos', 'Países'])
+  expect(menu()).toEqual(['Resumen', 'Clientas', 'Perfiles', 'Fases', 'Contenidos', 'Preguntas', 'Países'])
   expect(screen.getByText(ADMIN.nombre)).toBeTruthy()
 
   await userEvent.click(screen.getByRole('link', { name: 'Ver como profe' }))

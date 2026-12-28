@@ -154,6 +154,29 @@ test.each([
   expect(textContent!.includes('No tienes que hacer nada por ahora.')).toBe(conNota)
 })
 
+test('si se lo rechazan con el portal abierto, no dice también que está pendiente', async () => {
+  // El recorrido se cargó antes de la revisión; el progreso, después
+  const entregado = { tipo: 'subir', documento: 'pendiente' } as const
+  abrir(
+    { fases: [fase(1, 1, paso(1, 'en_curso', entregado))] },
+    { avisos: [aviso('documento_rechazado', 1, 'Borroso.')] },
+  )
+
+  const { textContent } = await proximo()
+  expect(textContent).toContain('Hay que corregir tu documento')
+  expect(textContent).toContain('Te toca a ti')
+  expect(textContent).not.toContain('Pendiente de revisar')
+})
+
+test.each([
+  ['subir', 'Cuando lo tengas, súbelo.'],
+  ['marcar', 'Cuando esté, márcalo como hecho.'],
+] as const)('si depende de un tercero y es de %s, le dice cómo completarlo', async (tipo, texto) => {
+  abrir({ fases: [fase(1, 1, paso(1, 'en_curso', { tipo, depende_de: 'externo' }))] })
+
+  expect((await proximo()).textContent).toContain(texto)
+})
+
 test('con dos documentos rechazados, el segundo también se ve en la lista', async () => {
   abrir(
     { fases: [fase(1, 1, paso(1, 'en_curso')), fase(2, 1, paso(2, 'en_curso'))] },
@@ -179,7 +202,7 @@ test('no enseña tiempos ni que va con retraso', async () => {
 test.each(['profe', 'externo'] as const)('en pausa no le pide un paso de %s', async (depende_de) => {
   abrir({ fases: [fase(1, 1, paso(1, 'en_curso', { depende_de }))] }, { estado: 'pausada' })
 
-  expect((await proximo()).textContent).not.toMatch(/Ya puedes hacerlo|márcalo/)
+  expect((await proximo()).textContent).not.toMatch(/Ya puedes hacerlo|márcalo|súbelo/)
   expect(screen.getByText('Tu recorrido está en pausa')).toBeTruthy()
 })
 

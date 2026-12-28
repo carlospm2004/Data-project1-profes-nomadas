@@ -99,7 +99,7 @@ function TarjetaPapel({ tarea, fase, cerrado, ultima, cambiar }: PropsTarjeta) {
         </Aviso>
       )}
       {ultima && (
-        <p className="nota">
+        <div className="nota">
           Enviado el {diaDe(ultima.subido_en)}:{' '}
           <VerFichero
             className="enlace fichero-enviado"
@@ -109,7 +109,7 @@ function TarjetaPapel({ tarea, fase, cerrado, ultima, cambiar }: PropsTarjeta) {
           >
             {ultima.nombre_original}
           </VerFichero>
-        </p>
+        </div>
       )}
 
       {cerrado && (falta || ultima?.estado === 'pendiente') && (

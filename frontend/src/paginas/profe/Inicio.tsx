@@ -14,7 +14,7 @@ import TarjetaViaje from '../../zonas/TarjetaViaje.tsx'
 import { usePortal } from '../../zonas/usePortal.ts'
 import { PROFE_ID } from '../../zonas/usuarios.ts'
 import './Inicio.css'
-import { aQuienLeToca, enRevision } from './quien.ts'
+import { aQuienLeToca, EN_REVISION, enRevision, QUIEN } from './quien.ts'
 
 const CUANTOS_DESPUES = 2
 const CORREGIR = 'Hay que corregir tu documento'
@@ -120,8 +120,13 @@ const NOTA: Record<Tarea['depende_de'], string> = {
   externo: 'Cuando esté, márcalo como hecho.',
 }
 
+/** Un documento no se marca: el paso se completa al aceptarlo el equipo. */
+const nota = ({ tipo, depende_de }: Tarea) =>
+  tipo === 'subir' && depende_de === 'externo' ? 'Cuando lo tengas, súbelo.' : NOTA[depende_de]
+
 function ProximoPaso({ tarea, progreso }: { tarea: Tarea; progreso: Progreso }) {
   const rechazado = rechazo(progreso, tarea)
+  // El rechazo es más reciente: el recorrido puede haberse cargado antes de que lo revisaran
   const revisando = !rechazado && enRevision(tarea)
   // En pausa no se le pide que haga nada. Si le toca a ella, la API avisa cuando ya puede hacerlo.
   const conNota =
@@ -134,7 +139,9 @@ function ProximoPaso({ tarea, progreso }: { tarea: Tarea; progreso: Progreso }) 
       <p className="nota">Tu próximo paso</p>
       <div className="titulo-tarjeta">
         <h2>{tarea.nombre}</h2>
-        <Etiqueta color={revisando ? 'amarilla' : 'azul'}>{aQuienLeToca(tarea)}</Etiqueta>
+        <Etiqueta color={revisando ? 'amarilla' : 'azul'}>
+          {revisando ? EN_REVISION : QUIEN[tarea.depende_de]}
+        </Etiqueta>
       </div>
       {rechazado ? (
         <Aviso>
@@ -142,7 +149,7 @@ function ProximoPaso({ tarea, progreso }: { tarea: Tarea; progreso: Progreso }) 
           <p>{rechazado.comentario || 'Escríbenos y te contamos qué falta.'}</p>
         </Aviso>
       ) : (
-        conNota && <p>{NOTA[revisando ? 'equipo' : tarea.depende_de]}</p>
+        conNota && <p>{revisando ? NOTA.equipo : nota(tarea)}</p>
       )}
       <Link className="boton" to={`/profe/proceso/${tarea.id}`}>
         Ver el paso

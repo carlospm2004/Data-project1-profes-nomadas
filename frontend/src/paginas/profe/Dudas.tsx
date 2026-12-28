@@ -24,9 +24,10 @@ function Dudas() {
 
   return (
     <>
-      <div className="titulo-portal">
+      <header className="cabecera-dudas">
         <h2>Dudas</h2>
-      </div>
+        <p>Busca aquí la respuesta a las preguntas más habituales.</p>
+      </header>
       {error && (
         <MensajeError>
           No hemos podido cargar las preguntas. Vuelve a intentarlo recargando la página.
@@ -91,7 +92,7 @@ function EscribirAlEquipo() {
   if (!contacto) return <Cargando>Cargando el contacto…</Cargando>
   const texto = (
     <>
-      Escribir por WhatsApp <Icono nombre="salir" />
+      <Icono nombre="salir" /> Escribir por WhatsApp
     </>
   )
   return (

@@ -14,9 +14,15 @@
   justify-content: space-between;
   gap: 12px;
   min-height: 44px;
-  padding-block: 8px;
+  margin-inline: -8px;
+  padding: 8px;
+  border-radius: var(--pn-radio-campo);
   list-style: none;
   cursor: pointer;
+}
+
+.preguntas-portal summary:hover {
+  background: var(--pn-crema);
 }
 
 .preguntas-portal summary::-webkit-details-marker {
@@ -31,6 +37,7 @@
 .preguntas-portal summary .nota {
   display: block;
   margin-top: 4px;
+  font-size: 13px;
 }
 
 .preguntas-portal [open] summary .icono-linea {

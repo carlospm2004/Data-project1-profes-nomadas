@@ -47,8 +47,8 @@
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 14px 24px;
-  padding: 22px 0;
+  gap: 16px 24px;
+  padding: 24px 0;
 }
 
 .lista-preguntas li + li {
@@ -61,14 +61,14 @@
 }
 
 .lista-preguntas h2 {
-  font-size: 17px;
+  font-size: 16px;
   letter-spacing: -0.25px;
 }
 
 /* La respuesta conserva los saltos de línea que se escribieron */
 .lista-preguntas .respuesta {
   max-width: 780px;
-  margin: 6px 0 12px;
+  margin: 8px 0 12px;
   color: var(--pn-gris);
   line-height: 24px;
   white-space: pre-line;
@@ -83,8 +83,12 @@
 
 /* Un nombre de paso largo se parte en vez de salirse */
 .datos-pregunta .etiqueta {
-  padding-block: 3px;
+  padding-block: 4px;
   white-space: normal;
+}
+
+.datos-pregunta .nota {
+  font-size: 13px;
 }
 
 @media (max-width: 767px) {

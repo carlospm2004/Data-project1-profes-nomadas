@@ -170,7 +170,7 @@ function FilaPregunta({ pregunta, cambiarVisible }: PropsFila) {
         <h2>{pregunta.pregunta}</h2>
         <p className="respuesta">{pregunta.respuesta}</p>
         <div className="datos-pregunta">
-          <Etiqueta color={pregunta.paso ? 'lila' : 'azul'}>{pregunta.paso ?? 'General'}</Etiqueta>
+          <Etiqueta>{pregunta.paso ?? 'General'}</Etiqueta>
           <span className={`semaforo ${pregunta.activa ? 'bien' : 'sin-datos'}`}>
             {pregunta.activa ? 'Visible' : 'Oculta'}
           </span>

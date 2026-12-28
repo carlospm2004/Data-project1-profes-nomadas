@@ -11,6 +11,7 @@ from app import (
     estados,
     fases,
     fichas,
+    metricas,
     paises,
     perfiles,
     preguntas,
@@ -25,6 +26,7 @@ app.include_router(contenidos.router)
 app.include_router(documentos.router)
 app.include_router(estados.router)
 app.include_router(fichas.router)
+app.include_router(metricas.router)
 app.include_router(paises.router)
 app.include_router(fases.router)
 app.include_router(perfiles.router)

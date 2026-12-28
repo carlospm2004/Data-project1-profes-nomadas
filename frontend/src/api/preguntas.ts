@@ -24,8 +24,11 @@ export type PasoElegible = { id: number; nombre: string; fase_id: number; fase: 
 
 export const listarPreguntas = (): Promise<Pregunta[]> => pedir('/api/preguntas')
 export const listarPasos = (): Promise<PasoElegible[]> => pedir('/api/preguntas/pasos')
-export const crearPregunta = (datos: DatosPregunta): Promise<Pregunta> =>
-  pedir('/api/preguntas', json('POST', datos))
+/** Sin orden, queda la última. */
+export const crearPregunta = (
+  datos: Omit<DatosPregunta, 'orden'> & { orden?: number },
+): Promise<Pregunta> => pedir('/api/preguntas', json('POST', datos))
+/** Solo cambia lo que se envía. */
 export const editarPregunta = (id: number, datos: Partial<DatosPregunta>): Promise<Pregunta> =>
   pedir(`/api/preguntas/${id}`, json('PATCH', datos))
 export const borrarPregunta = (id: number): Promise<void> =>

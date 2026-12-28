@@ -48,7 +48,6 @@ test('una pregunta nueva sale visible, general y la última', async () => {
       respuesta: 'Depende.',
       activa: true,
       paso_id: null,
-      orden: 3,
     },
   })
 })
@@ -68,7 +67,7 @@ test('las posiciones dependen de dónde aparece', async () => {
   expect(posicion().value).toBe('1')
 })
 
-test('al editar se guardan los cambios', async () => {
+test('al editar solo se envía lo que cambia', async () => {
   const peticiones = simularApi({ ...DATOS, 'PATCH /api/preguntas/1': { datos: PREGUNTA } })
   abrir('/preguntas/1')
   await userEvent.selectOptions(await screen.findByLabelText(/^Posición/), '2 de 2')
@@ -76,14 +75,34 @@ test('al editar se guardan los cambios', async () => {
   await userEvent.click(screen.getByRole('button', { name: 'Guardar' }))
 
   expect(await screen.findByText('Listado')).toBeTruthy()
-  const { pregunta, respuesta } = PREGUNTA
-  expect(peticiones.at(-1)?.datos).toEqual({
-    pregunta,
-    respuesta,
-    activa: false,
-    paso_id: null,
-    orden: 2,
-  })
+  expect(peticiones.at(-1)?.datos).toEqual({ activa: false, orden: 2 })
+})
+
+test('no pisa lo que otra persona cambie mientras tanto', async () => {
+  // Si otra persona la oculta o la mueve, guardar el texto no la vuelve a mostrar ni la recoloca.
+  const peticiones = simularApi({ ...DATOS, 'PATCH /api/preguntas/1': { datos: PREGUNTA } })
+  abrir('/preguntas/1')
+  const respuesta = await screen.findByLabelText('Respuesta')
+  await userEvent.clear(respuesta)
+  await userEvent.type(respuesta, 'Depende.')
+  await userEvent.click(screen.getByRole('button', { name: 'Guardar' }))
+
+  expect(await screen.findByText('Listado')).toBeTruthy()
+  expect(peticiones.at(-1)?.datos).toEqual({ respuesta: 'Depende.' })
+})
+
+test.each([
+  ['sin elegir posición, no se envía y queda la última', undefined, { paso_id: 8 }],
+  ['si se elige posición, se envía', '1 de 2', { paso_id: 8, orden: 1 }],
+])('al cambiar de sitio, %s', async (_, elegida, enviado) => {
+  const peticiones = simularApi({ ...DATOS, 'PATCH /api/preguntas/1': { datos: PREGUNTA } })
+  abrir('/preguntas/1')
+  await userEvent.selectOptions(await screen.findByLabelText(/^Dónde aparece/), 'Subir tu CV')
+  if (elegida) await userEvent.selectOptions(posicion(), elegida)
+  await userEvent.click(screen.getByRole('button', { name: 'Guardar' }))
+
+  expect(await screen.findByText('Listado')).toBeTruthy()
+  expect(peticiones.at(-1)?.datos).toEqual(enviado)
 })
 
 test('una pregunta de un paso quitado puede seguir en él', async () => {

@@ -65,6 +65,21 @@ function contarPosiciones(preguntas: Pregunta[], pasoId: number | null, actual?:
   return preguntas.filter((p) => p.paso_id === pasoId && p.id !== actual?.id).length + 1
 }
 
+/** La posición que tendría sin elegir ninguna: la suya o, en un sitio nuevo, la última. */
+function posicionInicial(preguntas: Pregunta[], pasoId: number | null, actual?: Pregunta) {
+  return actual && actual.paso_id === pasoId
+    ? actual.orden
+    : contarPosiciones(preguntas, pasoId, actual)
+}
+
+/** Lo que ha cambiado, para no pisar lo que otra persona haya guardado mientras tanto. */
+function leerCambios(datos: DatosPregunta, actual: Pregunta): Partial<DatosPregunta> {
+  const campos = ['pregunta', 'respuesta', 'activa', 'paso_id'] as const
+  return Object.fromEntries(
+    campos.filter((campo) => datos[campo] !== actual[campo]).map((campo) => [campo, datos[campo]]),
+  )
+}
+
 function Formulario({ actual, preguntas, pasos }: Cargado & { actual?: Pregunta }) {
   const navegar = useNavigate()
   const [datos, setDatos] = useState<DatosPregunta>(
@@ -79,12 +94,7 @@ function Formulario({ actual, preguntas, pasos }: Cargado & { actual?: Pregunta 
 
   function cambiarSitio(valor: string) {
     const paso_id = valor === '' ? null : Number(valor)
-    // En un sitio nuevo empieza la última; si vuelve al suyo, recupera su posición.
-    const orden =
-      actual && actual.paso_id === paso_id
-        ? actual.orden
-        : contarPosiciones(preguntas, paso_id, actual)
-    cambiar({ paso_id, orden })
+    cambiar({ paso_id, orden: posicionInicial(preguntas, paso_id, actual) })
   }
 
   async function guardar(evento: FormEvent) {
@@ -92,10 +102,11 @@ function Formulario({ actual, preguntas, pasos }: Cargado & { actual?: Pregunta 
     setError(null)
     setGuardando(true)
     const { pregunta, respuesta, activa, paso_id, orden } = datos
-    const enviar = { pregunta, respuesta, activa, paso_id, orden }
+    // Sin orden, la API la deja donde está o, en un sitio nuevo, la última.
+    const posicion = orden === posicionInicial(preguntas, paso_id, actual) ? {} : { orden }
     try {
-      if (actual) await editarPregunta(actual.id, enviar)
-      else await crearPregunta(enviar)
+      if (actual) await editarPregunta(actual.id, { ...leerCambios(datos, actual), ...posicion })
+      else await crearPregunta({ pregunta, respuesta, activa, paso_id, ...posicion })
       navegar('/preguntas')
     } catch (e) {
       setError(mensajeError(e, 'No se ha podido guardar.'))

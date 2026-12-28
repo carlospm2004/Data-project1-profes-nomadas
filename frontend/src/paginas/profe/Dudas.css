@@ -1,0 +1,39 @@
+/* Dudas en el portal, según DESIGN.md y el mockup. Los colores salen de las variables de index.css. */
+
+.cabecera-dudas {
+  display: grid;
+  gap: 4px;
+  margin: 4px 4px 0;
+}
+
+/* Título de página (DESIGN.md, sección 3) */
+.cabecera-dudas h2 {
+  font-size: 28px;
+  letter-spacing: -0.95px;
+}
+
+.cabecera-dudas p {
+  color: var(--pn-gris);
+}
+
+.buscar-dudas {
+  margin: 0 4px;
+}
+
+.escribir-equipo {
+  display: grid;
+  gap: 8px;
+}
+
+.escribir-equipo p {
+  color: var(--pn-gris);
+}
+
+.escribir-equipo .boton {
+  min-height: 50px;
+  margin-top: 4px;
+}
+
+.escribir-equipo .boton:disabled {
+  cursor: not-allowed;
+}

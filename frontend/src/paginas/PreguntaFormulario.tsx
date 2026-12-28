@@ -52,7 +52,9 @@ function PreguntaFormulario() {
           No se ha podido cargar el formulario. Vuelve a intentarlo recargando la página.
         </MensajeError>
       )}
-      {noExiste && <MensajeError>La pregunta no existe.</MensajeError>}
+      {noExiste && (
+        <MensajeError>Esta pregunta ya no existe. Vuelve a preguntas y elige otra.</MensajeError>
+      )}
       {!error && !cargado && <Cargando />}
       {cargado && !noExiste && <Formulario key={id} actual={actual} {...cargado} />}
     </div>

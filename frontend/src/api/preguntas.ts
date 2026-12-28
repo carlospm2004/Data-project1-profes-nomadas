@@ -1,5 +1,6 @@
 // Llamadas a la API de preguntas frecuentes (backend/app/preguntas.py).
 
+import { contiene } from '../filtros.ts'
 import { json, pedir } from './peticiones.ts'
 
 export type Pregunta = {
@@ -19,11 +20,17 @@ export type DatosPregunta = Pick<
   'pregunta' | 'respuesta' | 'activa' | 'paso_id' | 'orden'
 >
 
+/** Una pregunta como la ve la profe: solo le llegan las visibles. */
+export type PreguntaDeClienta = Pick<Pregunta, 'id' | 'pregunta' | 'respuesta' | 'paso'>
+
 /** Un paso al que se le puede añadir una pregunta. */
 export type PasoElegible = { id: number; nombre: string; fase_id: number; fase: string }
 
 export const listarPreguntas = (): Promise<Pregunta[]> => pedir('/api/preguntas')
 export const listarPasos = (): Promise<PasoElegible[]> => pedir('/api/preguntas/pasos')
+/** Las generales y las de su recorrido. */
+export const listarPreguntasDeClienta = (clientaId: number): Promise<PreguntaDeClienta[]> =>
+  pedir(`/api/clientas/${clientaId}/preguntas`)
 /** Sin orden, queda la última. */
 export const crearPregunta = (
   datos: Omit<DatosPregunta, 'orden'> & { orden?: number },
@@ -33,6 +40,10 @@ export const editarPregunta = (id: number, datos: Partial<DatosPregunta>): Promi
   pedir(`/api/preguntas/${id}`, json('PATCH', datos))
 export const borrarPregunta = (id: number): Promise<void> =>
   pedir(`/api/preguntas/${id}`, { method: 'DELETE' })
+
+/** Las que llevan esas palabras en lo que ve la profe: la pregunta, la respuesta o el paso. */
+export const buscarPreguntas = (preguntas: PreguntaDeClienta[], texto: string) =>
+  preguntas.filter((p) => contiene(`${p.pregunta} ${p.respuesta} ${p.paso ?? ''}`, texto))
 
 /** Agrupa por fase, conservando el orden, para los desplegables de pasos. */
 export function agruparPorFase<T extends { fase: string | null }>(pasos: T[]): [string, T[]][] {

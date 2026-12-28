@@ -77,6 +77,7 @@ Si el contenedor `api` de Docker está encendido, ocupa el puerto 8000: apágalo
 | `PATCH /api/preguntas/{id}` | Cambiar solo lo que se envía: los textos, ocultarla o mostrarla (`activa`), moverla (`orden`) o pasarla a otro paso (`paso_id`; con `null`, general) |
 | `DELETE /api/preguntas/{id}` | Borrarla. No se puede deshacer |
 | `GET /api/clientas/{cliente_id}/preguntas` | Las que ve una clienta (#52): las visibles generales y, después, las de los pasos de su recorrido, cada una con el nombre de su `paso` (nulo si es general). `404` si la clienta no existe |
+| `GET /api/contacto` | El `whatsapp` del equipo para el portal: solo cifras, con el prefijo del país. Sale de `WHATSAPP_NUMERO`; nulo si está vacío o mal escrito |
 
 La documentación completa se genera sola en http://localhost:8000/docs.
 
@@ -463,6 +464,7 @@ app/
 ├── pausas.py           Días en que una clienta ha estado activa
 ├── tareas.py           Completar, omitir, deshacer y corregir tareas; pone en curso lo siguiente
 ├── progreso.py         Avance, retrasos, ritmo y avisos de cada clienta
+├── contacto.py         WhatsApp del equipo, que se configura en `WHATSAPP_NUMERO`
 ├── paises.py           Resumen de cada país para la pantalla de Países
 ├── fases.py            API de fases, pasos e hitos
 ├── perfiles.py         API de perfiles y programas
@@ -472,6 +474,8 @@ tests/                  Tests de la API con pytest
 ```
 
 `db.py` lee los datos de conexión de variables de entorno (`POSTGRES_HOST`, `POSTGRES_PORT`, `POSTGRES_DB`, `POSTGRES_USER` y `POSTGRES_PASSWORD`). Nunca se escriben en el código.
+
+`WHATSAPP_NUMERO` es el WhatsApp del equipo, con el prefijo del país (`+34 600 000 000`). Va en el `.env` y, al cambiarlo, hay que volver a ejecutar `docker compose up -d`. Sin él, el botón del portal sale desactivado.
 
 ## Añadir un endpoint
 

@@ -131,9 +131,9 @@ test('un paso que depende de un tercero también lo marca ella', async () => {
 const BLOQUEADA = { estado: 'pendiente', bloqueada_por: { nombre: 'Otro', fase: 'Inicio' } } as const
 test.each<[string, Recorrido, RegExp]>([
   ['es del equipo', con({ depende_de: 'equipo' }), /Lo marcaremos nosotras/],
-  ['es de subir un documento', con({ tipo: 'subir' }), /Pronto podrás subir/],
   ['está bloqueado', con(BLOQUEADA), /Antes hay que completar «Otro», de la fase «Inicio»/],
   ['está omitido', con({ estado: 'omitida' }), /No tienes que hacer este paso/],
+  ['es de subir y está omitido', con({ tipo: 'subir', estado: 'omitida' }), /No tienes que hacer/],
   ['el recorrido está cerrado', con({}, { fecha_fin: '2026-12-01' }), /ya está cerrado/],
 ])('no se puede marcar si %s, y dice por qué', async (_, datos, motivo) => {
   simularApi({ [VER_RECORRIDO]: { datos } })

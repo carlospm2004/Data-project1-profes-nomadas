@@ -1,8 +1,11 @@
 import { type FormEvent, useEffect, useState } from 'react'
 import { Link, useNavigate, useParams } from 'react-router'
+import { listarClientas } from '../api/clientas.ts'
 import { type Contenido, listarContenidos } from '../api/contenidos.ts'
 import {
-  borrarPaso,
+  type ClientaAfectada,
+  clientasConElPaso,
+  clientasDeLaFase,
   contarPerfiles,
   crearFase,
   crearPaso,
@@ -15,12 +18,14 @@ import {
   NOMBRE_DEPENDE_DE,
   NOMBRE_TIPO_PASO,
   ordenarPasos,
+  quitarPaso,
   type Paso,
   type TipoPaso,
   verFase,
 } from '../api/fases.ts'
-import { contarClientas, listarPaises, type Pais } from '../api/paises.ts'
+import { listarPaises, type Pais } from '../api/paises.ts'
 import { mensajeCarga, mensajeError } from '../api/peticiones.ts'
+import CambiarPaso, { type Cambio, type Pregunta } from '../componentes/CambiarPaso.tsx'
 import Confirmar from '../componentes/Confirmar.tsx'
 import Etiqueta from '../componentes/Etiqueta.tsx'
 import Icono, { type NombreIcono } from '../componentes/Icono.tsx'
@@ -53,9 +58,13 @@ function FaseFormulario() {
   // Paso que se está editando: su id, 'nuevo' o nada.
   const [editando, setEditando] = useState<number | 'nuevo' | null>(null)
   const [paraQuitar, setParaQuitar] = useState<Paso | null>(null)
+  const [comprobando, setComprobando] = useState(false)
+  // Un cambio a la espera de elegir a qué clientas les llega.
+  const [pregunta, setPregunta] = useState<Pregunta | null>(null)
+  const [conservan, setConservan] = useState<string[]>([])
   // Se ha guardado un cambio en los pasos, pero los que se ven son los de antes.
   const [desactualizada, setDesactualizada] = useState(false)
-  const sinTocar = editando !== null || desactualizada
+  const sinTocar = editando !== null || desactualizada || comprobando
 
   useEffect(() => {
     listarPaises()
@@ -111,11 +120,44 @@ function FaseFormulario() {
     }
   }
 
+  /** Guarda el cambio de un paso, preguntando antes a qué clientas les llega si hay alguna. */
   async function guardarPaso(datos: DatosPaso) {
-    if (editando === 'nuevo') await crearPaso(Number(id), datos)
-    else if (editando !== null) await editarPaso(editando, datos)
+    if (editando === 'nuevo') {
+      const clientas = await clientasDeLaFase(Number(id))
+      if (clientas.length > 0) {
+        return preguntar({ accion: 'anadir', faseId: Number(id), datos }, clientas)
+      }
+      await crearPaso(Number(id), datos)
+    } else {
+      const paso = fase?.pasos.find((p) => p.id === editando)
+      if (!paso) return
+      const cambios = loQueCambia(paso, datos)
+      if (Object.keys(cambios).length === 0) return setEditando(null)
+      const clientas = noSePuede(paso, cambios) ? [] : await clientasConElPaso(paso.id)
+      if (clientas.length > 0) {
+        return preguntar({ accion: 'editar', paso, datos: cambios }, clientas)
+      }
+      await editarPaso(paso.id, cambios)
+    }
+    await pasoGuardado()
+  }
+
+  async function preguntar(cambio: Cambio, clientas: ClientaAfectada[]) {
+    // Su programa y por dónde van ayudan a elegir, pero sin ellos también se puede.
+    const listado = await listarClientas().catch(() => [])
+    setPregunta({ cambio, clientas, listado })
+  }
+
+  async function pasoGuardado(loConservan: string[] = []) {
+    setPregunta(null)
     setEditando(null)
+    setConservan(loConservan)
     await recargar()
+  }
+
+  function editar(cual: number | 'nuevo') {
+    setConservan([])
+    setEditando(cual)
   }
 
   async function mover(posicion: number, desplazamiento: -1 | 1) {
@@ -143,10 +185,25 @@ function FaseFormulario() {
     setEditandoDatos(false)
   }
 
-  async function quitarPaso(pasoId: number) {
+  /** Si alguna clienta lo tiene sin hacer, pregunta a quién se le quita. */
+  async function pedirQuitar(paso: Paso) {
     setAviso(null)
+    setConservan([])
+    setComprobando(true)
     try {
-      await borrarPaso(pasoId)
+      const clientas = await clientasConElPaso(paso.id)
+      if (clientas.length > 0) await preguntar({ accion: 'quitar', paso }, clientas)
+      else setParaQuitar(paso)
+    } catch (e) {
+      setAviso(mensajeError(e, 'No se ha podido comprobar quién tiene el paso.'))
+    } finally {
+      setComprobando(false)
+    }
+  }
+
+  async function quitarSinPreguntar(pasoId: number) {
+    try {
+      await quitarPaso(pasoId)
       await recargar()
     } catch (e) {
       setAviso(mensajeError(e, 'No se ha podido quitar el paso.'))
@@ -269,7 +326,7 @@ function FaseFormulario() {
           <div className="titulo-tarjeta">
             <h2>Pasos</h2>
             {!sinTocar && (
-              <button type="button" className="boton" onClick={() => setEditando('nuevo')}>
+              <button type="button" className="boton" onClick={() => editar('nuevo')}>
                 <Icono nombre="mas" /> Añadir paso
               </button>
             )}
@@ -279,6 +336,15 @@ function FaseFormulario() {
             <p className="alerta" role="alert">
               {aviso}
             </p>
+          )}
+
+          {conservan.length > 0 && (
+            <div role="status">
+              <Aviso>
+                <strong>Lo conservan: {conservan.join(', ')}.</strong> Ya habían entregado un documento
+                de este paso o lo acaban de empezar.
+              </Aviso>
+            </div>
           )}
 
           {desactualizada && (
@@ -306,7 +372,8 @@ function FaseFormulario() {
               ) : (
                 <li key={paso.id}>
                   <span className="disco pequeno lila" aria-hidden="true">
-                    {paso.orden}
+                    {/* No su orden: los quitados que alguien conserva dejan huecos */}
+                    {posicion + 1}
                   </span>
                   <div className="lista-texto">
                     <div className="lista-titulo">
@@ -353,21 +420,15 @@ function FaseFormulario() {
                       type="button"
                       className="boton-secundario boton-pequeno"
                       disabled={sinTocar}
-                      onClick={() => setEditando(paso.id)}
+                      onClick={() => editar(paso.id)}
                     >
                       <Icono nombre="editar" /> Editar
                     </button>
                     <button
                       type="button"
                       className="boton-secundario boton-pequeno"
-                      // Si lo tienen clientas, la API no deja borrarlo: se avisa antes.
-                      disabled={paso.tareas > 0 || sinTocar}
-                      title={
-                        paso.tareas > 0
-                          ? `Lo tienen ${contarClientas(paso.tareas)} en su recorrido; no se puede quitar.`
-                          : undefined
-                      }
-                      onClick={() => setParaQuitar(paso)}
+                      disabled={sinTocar}
+                      onClick={() => pedirQuitar(paso)}
                     >
                       Quitar
                     </button>
@@ -393,13 +454,30 @@ function FaseFormulario() {
         <Confirmar
           titulo="¿Quitar el paso?"
           accion="Quitar el paso"
-          confirmar={() => quitarPaso(paraQuitar.id)}
+          confirmar={() => quitarSinPreguntar(paraQuitar.id)}
           cerrar={() => setParaQuitar(null)}
         >
-          Se borrará «{paraQuitar.nombre}» de esta fase. No se puede deshacer.
+          Se quitará «{paraQuitar.nombre}» de esta fase. No se puede deshacer.
+          {paraQuitar.tareas > 0 && ' Las clientas que ya lo hicieron lo conservan en su recorrido.'}
         </Confirmar>
       )}
+
+      {pregunta && (
+        <CambiarPaso {...pregunta} guardado={pasoGuardado} cerrar={() => setPregunta(null)} />
+      )}
     </div>
+  )
+}
+
+/** Con tareas, la API no deja cambiar el tipo desde o hacia subir: no hay nada que elegir. */
+const noSePuede = (paso: Paso, { tipo }: Partial<DatosPaso>) =>
+  tipo !== undefined && [paso.tipo, tipo].includes('subir') && paso.tareas > 0
+
+/** Solo los datos distintos, para no pisar lo que haya cambiado otra persona. */
+function loQueCambia(paso: Paso, datos: DatosPaso): Partial<DatosPaso> {
+  const campos = Object.keys(datos) as (keyof DatosPaso)[]
+  return Object.fromEntries(
+    campos.filter((campo) => datos[campo] !== paso[campo]).map((campo) => [campo, datos[campo]]),
   )
 }
 

@@ -37,7 +37,7 @@ function PasoFormulario({ paso, contenidos, hitos, onGuardar, onCancelar }: Prop
     setGuardando(true)
     try {
       await onGuardar({
-        nombre,
+        nombre: nombre.trim(),
         tipo,
         depende_de: dependeDe,
         bloqueante,
@@ -47,7 +47,8 @@ function PasoFormulario({ paso, contenidos, hitos, onGuardar, onCancelar }: Prop
       })
     } catch (e) {
       setError(mensajeError(e, 'No se ha podido guardar el paso.'))
-      setGuardando(false)
+    } finally {
+      setGuardando(false) // si se pregunta a quién llega, el formulario sigue abierto detrás
     }
   }
 
@@ -141,7 +142,12 @@ function PasoFormulario({ paso, contenidos, hitos, onGuardar, onCancelar }: Prop
       )}
 
       <div className="botones">
-        <button type="button" className="boton-secundario" onClick={onCancelar}>
+        <button
+          type="button"
+          className="boton-secundario"
+          disabled={guardando}
+          onClick={onCancelar}
+        >
           Cancelar
         </button>
         <button type="submit" className="boton" disabled={guardando}>

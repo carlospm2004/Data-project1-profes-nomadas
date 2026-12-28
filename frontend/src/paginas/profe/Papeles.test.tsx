@@ -180,11 +180,28 @@ test.each<[string, Recorrido, Documento[], RegExp]>([
   ['está hecho sin documento', con([paso({ estado: 'hecha' })]), [], /^Hecho$/],
   ['el recorrido está cerrado', con([paso()], CERRADO), [], /ya está cerrado/],
   ['se cerró con uno rechazado', con([paso()], CERRADO), [RECHAZADA], /ya está cerrado/],
+  ['se cerró con uno sin revisar', con([paso()], CERRADO), [entrega()], /ya está cerrado/],
 ])('no se puede subir si %s, y lo dice', async (_, recorrido, entregas, motivo) => {
   abrir({ [VER_RECORRIDO]: { datos: recorrido }, [VER]: { datos: entregas } })
 
   expect(await screen.findByText(motivo)).toBeTruthy()
   expect(screen.queryByRole('button', { name: /Subir/ })).toBeNull()
+  // Con el recorrido cerrado ya no se le pide que corrija ni se va a revisar
+  if (recorrido.fecha_fin) {
+    expect(screen.queryByText(/Hay que corregirlo|Pendiente de revisar/)).toBeNull()
+  }
+})
+
+test('si se envía pero no se actualiza el recorrido, no lo da por perdido', async () => {
+  const { respuestas } = abrir({ [ENVIAR]: { estado: 201, datos: entrega() } })
+
+  await elegir()
+  respuestas[VER_RECORRIDO] = { estado: 500 }
+  await pulsarEnviar()
+
+  expect(await screen.findByText('Pendiente de revisar')).toBeTruthy()
+  expect((await screen.findByRole('alert')).textContent).toContain('Tu cambio está guardado')
+  expect(screen.queryByRole('button', { name: 'Enviar' })).toBeNull()
 })
 
 test('uno demasiado grande no se envía', async () => {

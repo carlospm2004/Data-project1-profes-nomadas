@@ -34,6 +34,11 @@ function Entregas({ papeles, cerrado }: Props) {
     }
   }, [ids])
 
+  function cambiar(tareaId: number, ultima: Documento | null) {
+    setUltimas((antes) => ({ ...antes, [tareaId]: ultima }))
+    void recargar() // para que las demás pantallas también lo sepan
+  }
+
   if (error) {
     return (
       <MensajeError>
@@ -42,11 +47,6 @@ function Entregas({ papeles, cerrado }: Props) {
     )
   }
   if (!ultimas) return <Cargando>Cargando tus documentos…</Cargando>
-  function cambiar(tareaId: number, ultima: Documento | null) {
-    setUltimas((antes) => ({ ...antes, [tareaId]: ultima }))
-    void recargar() // para que las demás pantallas también lo sepan
-  }
-
   return papeles.map((papel) => (
     <TarjetaPapel
       key={papel.tarea.id}
@@ -78,7 +78,7 @@ function TarjetaPapel({ tarea, fase, cerrado, ultima, cambiar }: PropsTarjeta) {
           {fase && <p className="nota">{fase}</p>}
           <Titulo>{tarea.nombre}</Titulo>
         </div>
-        {ultima?.estado === 'pendiente' && (
+        {ultima?.estado === 'pendiente' && !cerrado && (
           <Etiqueta color="amarilla">{EN_REVISION}</Etiqueta>
         )}
         {ultima?.estado === 'aceptado' && <Etiqueta color="verde">Aceptado</Etiqueta>}
@@ -92,7 +92,7 @@ function TarjetaPapel({ tarea, fase, cerrado, ultima, cambiar }: PropsTarjeta) {
           ))}
       </div>
 
-      {rechazada && (
+      {rechazada && !cerrado && (
         <Aviso icono="editar">
           <strong className="corregir">Hay que corregirlo</strong>
           <p>{ultima.comentario_revision || 'Escríbenos y te contamos qué falta.'}</p>
@@ -112,7 +112,9 @@ function TarjetaPapel({ tarea, fase, cerrado, ultima, cambiar }: PropsTarjeta) {
         </p>
       )}
 
-      {cerrado && falta && <p className="nota">Tu recorrido ya está cerrado.</p>}
+      {cerrado && (falta || ultima?.estado === 'pendiente') && (
+        <p className="nota">Tu recorrido ya está cerrado.</p>
+      )}
       {!cerrado && falta && tarea.bloqueada_por && (
         <p className="nota">
           Antes hay que completar «{tarea.bloqueada_por.nombre}», de la fase «

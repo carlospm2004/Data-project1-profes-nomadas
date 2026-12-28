@@ -20,6 +20,9 @@ const DIBUJOS = {
 
   // Acciones
   ojo: 'M2 12q10-15 20 0-10 15-20 0ZM15 12a3 3 0 1 1-6 0 3 3 0 1 1 6 0z',
+  ocultar:
+    'M3 3l18 18M6 6q-3 2-4 6 7 10 15 6M10 5q7-2 12 7l-2 3M10 10q-2 5 4 4',
+  deshacer: 'M4 10a8.3 8.3 0 1 1 1 7M4 4v6h6',
   mas: 'M12 4v16M4 12h16',
   editar: 'M16 4l4 4M3 21l5-1L21 7a2 2 0 0 0 0-3l-1-1a2 2 0 0 0-3 0L4 16z',
   cerrar: 'm6 6 12 12M6 18 18 6',

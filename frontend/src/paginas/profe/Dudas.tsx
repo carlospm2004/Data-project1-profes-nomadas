@@ -81,7 +81,14 @@ function EscribirAlEquipo() {
       .catch(() => setError(true))
   }, [])
 
-  if (!contacto && !error) return null
+  if (error) {
+    return (
+      <MensajeError>
+        No hemos podido cargar el contacto. Vuelve a intentarlo recargando la página.
+      </MensajeError>
+    )
+  }
+  if (!contacto) return <Cargando>Cargando el contacto…</Cargando>
   const texto = (
     <>
       Escribir por WhatsApp <Icono nombre="salir" />
@@ -90,12 +97,7 @@ function EscribirAlEquipo() {
   return (
     <section className="tarjeta escribir-equipo">
       <h2>¿No está lo que buscas?</h2>
-      {error && (
-        <p className="alerta" role="alert">
-          No hemos podido cargar el contacto. Vuelve a intentarlo recargando la página.
-        </p>
-      )}
-      {contacto?.whatsapp && (
+      {contacto.whatsapp ? (
         <>
           <p>Escríbenos y te respondemos.</p>
           <a
@@ -107,11 +109,10 @@ function EscribirAlEquipo() {
             {texto}
           </a>
         </>
-      )}
-      {contacto && !contacto.whatsapp && (
+      ) : (
         <>
           <p id="sin-whatsapp">
-            Este botón todavía no está disponible. Mientras tanto, escríbenos por donde hablamos
+            Pronto podrás escribirnos desde aquí. Mientras tanto, escríbenos por donde hablamos
             siempre.
           </p>
           <button type="button" className="boton" disabled aria-describedby="sin-whatsapp">

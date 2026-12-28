@@ -99,7 +99,7 @@ test('sin número, el botón sale desactivado y explica por qué', async () => {
   await abrir({ [VER_CONTACTO]: { datos: { whatsapp: null } } })
   const boton = await screen.findByRole<HTMLButtonElement>('button', {
     name: 'Escribir por WhatsApp',
-    description: /todavía no está disponible/,
+    description: /Pronto podrás escribirnos desde aquí/,
   })
 
   expect(boton.disabled).toBe(true)
@@ -123,6 +123,16 @@ test('mientras cargan, lo dice', async () => {
   llegar()
   expect(await screen.findByText(DURACION.pregunta)).toBeTruthy()
   expect(screen.queryByText('Cargando preguntas…')).toBeNull()
+})
+
+test('mientras carga el contacto, lo dice', async () => {
+  let llegar = () => {}
+  const espera = new Promise<void>((resolver) => (llegar = resolver))
+  await abrir({ [VER_CONTACTO]: { datos: { whatsapp: null }, espera } })
+  expect(screen.getByText('Cargando el contacto…')).toBeTruthy()
+
+  llegar()
+  expect(await screen.findByRole('button', { name: 'Escribir por WhatsApp' })).toBeTruthy()
 })
 
 test('si las preguntas no cargan, lo dice y deja escribir al equipo', async () => {

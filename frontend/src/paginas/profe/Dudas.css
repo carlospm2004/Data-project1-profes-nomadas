@@ -1,7 +1,7 @@
 /* Dudas en el portal, según DESIGN.md y el mockup. Los colores salen de las variables de index.css. */
 
 .buscar-dudas {
-  margin: 0 3px;
+  margin: 0 4px;
 }
 
 .buscar-dudas input {
@@ -26,7 +26,7 @@
   font-size: 20px;
 }
 
-.escribir-equipo p:not(.alerta) {
+.escribir-equipo p {
   color: var(--pn-gris);
 }
 

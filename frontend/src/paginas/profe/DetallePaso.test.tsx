@@ -1,4 +1,4 @@
-import { render, screen } from '@testing-library/react'
+import { act, render, screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { MemoryRouter } from 'react-router'
 import { afterEach, expect, test, vi } from 'vitest'
@@ -94,6 +94,60 @@ test('si se marca pero falla la actualización, el recorrido sigue y se puede re
   expect(await screen.findByText('Este paso ya está completado.')).toBeTruthy()
   expect(screen.queryByRole('alert')).toBeNull()
   expect(peticiones.filter(({ peticion }) => peticion === COMPLETAR)).toHaveLength(1)
+})
+
+test('lo que ha cambiado el equipo se ve al cambiar de pantalla, sin recargar', async () => {
+  const entregado = { tipo: 'subir', documento: 'pendiente' } as const
+  const respuestas = { [VER_RECORRIDO]: { datos: con(entregado) } }
+  simularApi(respuestas)
+  abrir('/profe/dudas')
+  await screen.findByRole('heading', { name: 'Dudas' })
+
+  respuestas[VER_RECORRIDO] = { datos: con({ ...entregado, documento: 'rechazado' }) }
+  await userEvent.click(screen.getByRole('link', { name: 'Proceso' }))
+
+  expect(await screen.findByText('Te toca a ti')).toBeTruthy()
+  expect(screen.queryByText('Pendiente de revisar')).toBeNull()
+})
+
+test('si al cambiar de pantalla no se puede volver a pedir, sigue viendo lo de antes', async () => {
+  const respuestas: Parameters<typeof simularApi>[0] = { [VER_RECORRIDO]: { datos: con({}) } }
+  const peticiones = simularApi(respuestas)
+  abrir('/profe/proceso')
+  await screen.findByRole('link', { name: 'Tarea 1' })
+
+  respuestas[VER_RECORRIDO] = { estado: 500 }
+  await userEvent.click(screen.getByRole('link', { name: 'Tarea 1' }))
+
+  expect(await screen.findByRole('button', MARCAR)).toBeTruthy()
+  expect(peticiones.filter(({ peticion }) => peticion === VER_RECORRIDO)).toHaveLength(2)
+  expect(screen.queryByRole('alert')).toBeNull()
+})
+
+test('una respuesta de antes que llega tarde no tapa el paso ya marcado', async () => {
+  let llegar = () => {}
+  const espera = new Promise<void>((resolver) => (llegar = resolver))
+  const respuestas: Parameters<typeof simularApi>[0] = {
+    [VER_RECORRIDO]: { datos: con({}) },
+    [COMPLETAR]: { datos: {} },
+  }
+  simularApi(respuestas)
+  abrir('/profe/proceso')
+  await screen.findByRole('link', { name: 'Tarea 1' })
+
+  // La que se pide al abrir el paso se queda esperando
+  respuestas[VER_RECORRIDO] = { datos: con({}), espera }
+  await userEvent.click(screen.getByRole('link', { name: 'Tarea 1' }))
+  respuestas[VER_RECORRIDO] = { datos: con({ estado: 'hecha' }) }
+  await userEvent.click(screen.getByRole('button', MARCAR))
+  await userEvent.click(screen.getAllByRole('button', MARCAR)[1])
+  expect(await screen.findByText('Este paso ya está completado.')).toBeTruthy()
+
+  await act(async () => {
+    llegar()
+    await new Promise((resolver) => setTimeout(resolver, 20))
+  })
+  expect(screen.getByText('Este paso ya está completado.')).toBeTruthy()
 })
 
 test('si cancela, no se marca', async () => {

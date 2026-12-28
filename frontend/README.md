@@ -80,7 +80,7 @@ Mientras no hay login, un botón cambia de una zona a otra y cada una usa un usu
 | `CabeceraViaje` | Cabecera azul con el programa, el trayecto y el sello del país |
 | `Icono`, `IconoTipo` | Iconos de línea; `IconoTipo` es el de un vídeo, documento o enlace |
 
-En el portal, cada pantalla recibe el recorrido de la profe con `usePortal()` (`zonas/usePortal.ts`), sin volver a pedirlo. Después de cambiar algo, llama a `recargar()`: si falla, `Portal` avisa y deja volver a intentarlo, y `desactualizado` dice que lo que se ve es lo de antes.
+En el portal, cada pantalla recibe el recorrido de la profe con `usePortal()` (`zonas/usePortal.ts`), sin volver a pedirlo. `Portal` lo pide al abrirse y cada vez que se cambia de pantalla, por si el equipo ha cambiado algo. Después de cambiar algo, llama a `recargar()`: si falla, `Portal` avisa y deja volver a intentarlo, y `desactualizado` dice que lo que se ve es lo de antes.
 
 ## Añadir una pantalla
 

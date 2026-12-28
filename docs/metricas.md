@@ -82,8 +82,8 @@ Necesita datos que hoy no se guardan (ver «Lo que falta en el modelo»).
 ## Lo que falta en el modelo
 
 - **Bloques 1 a 3:** no falta nada. Salen de las tablas que ya hay.
-- **Actividad (bloque 4):** hace falta una tabla nueva para registrar las acciones: abrir un contenido, hasta dónde se ve un vídeo, buscar en Dudas y responder «¿Te ha servido?». La valoración y las búsquedas se guardan sin la clienta. Su diseño se decide en su propia issue, antes de la Entrega 3.
-- **Datos de prueba:** con 12 clientas, casi todas las métricas por perfil se quedan por debajo del mínimo de 5. Hay que añadir más clientas inventadas, con recorridos en distintos puntos, pausas, colocadas y bajas.
+- **Actividad (bloque 4):** hace falta una tabla nueva para registrar las acciones: abrir un contenido, hasta dónde se ve un vídeo, buscar en Dudas y responder «¿Te ha servido?». La valoración y las búsquedas se guardan sin la clienta. Su diseño se decide en la [#84](https://github.com/carlospm2004/Data-project1-profes-nomadas/issues/84), antes de la Entrega 3.
+- **Datos de prueba:** con 12 clientas, casi todas las métricas por perfil se quedan por debajo del mínimo de 5. Hay que añadir más clientas inventadas, con recorridos en distintos puntos, pausas, colocadas y bajas: [#83](https://github.com/carlospm2004/Data-project1-profes-nomadas/issues/83).
 
 ## Preguntas para la empresa
 

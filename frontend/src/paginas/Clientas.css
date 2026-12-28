@@ -32,7 +32,7 @@
 }
 
 /* En un portátil, los dos enlaces van uno encima del otro para que quepan todas las columnas */
-@media (max-width: 1400px) {
+@media (max-width: 1500px) {
   .pagina-clientas .tabla :is(th, td) {
     padding-inline: 7px;
   }

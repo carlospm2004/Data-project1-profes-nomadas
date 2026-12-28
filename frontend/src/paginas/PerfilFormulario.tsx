@@ -16,6 +16,7 @@ import CabeceraViaje from '../componentes/CabeceraViaje.tsx'
 import Etiqueta from '../componentes/Etiqueta.tsx'
 import Icono from '../componentes/Icono.tsx'
 import { Aviso, Cargando, MensajeError } from '../componentes/Mensajes.tsx'
+import { olvidarFiltros } from '../filtros.ts'
 import { conMayuscula } from '../formato.ts'
 
 type Elegida = { fase: FaseResumen; orden: number }
@@ -118,6 +119,7 @@ function PerfilFormulario() {
     try {
       if (esNuevo) await crearPerfil(datos)
       else await editarPerfil(Number(id), { ...datos, activo })
+      if (esNuevo) olvidarFiltros('perfiles')
       navegar('/perfiles')
     } catch (e) {
       setError(mensajeError(e, 'No se ha podido guardar.'))

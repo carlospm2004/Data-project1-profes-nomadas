@@ -71,3 +71,21 @@ test('si la API no deja borrarla, la fase sigue y se explica por qué', async ()
   expect((await screen.findByRole('alert')).textContent).toBe('La fase está en uso.')
   expect(screen.getByText('Sin estrenar')).toBeTruthy()
 })
+
+test('se filtra por nombre y por país, y las comunes tienen su opción', async () => {
+  const deIrlanda = { ...FASE, id: 3, nombre: 'Búsqueda en crèches', pais_id: 1, pais: 'Irlanda' }
+  simularApi({ 'GET /api/fases': { datos: [EN_USO, deIrlanda] } })
+  abrir()
+  const pais = await screen.findByRole('combobox', { name: 'País' })
+
+  await userEvent.selectOptions(pais, 'Irlanda')
+  expect(screen.queryByText('CV y carta')).toBeNull()
+  expect(screen.getByText('Búsqueda en crèches')).toBeTruthy()
+
+  await userEvent.selectOptions(pais, 'Comunes')
+  expect(screen.getByText('CV y carta')).toBeTruthy()
+  expect(screen.getByText('1 de 2 fases')).toBeTruthy()
+
+  await userEvent.type(screen.getByRole('searchbox'), 'busqueda')
+  expect(screen.getByText(/Ninguna fase coincide/)).toBeTruthy()
+})

@@ -43,8 +43,8 @@ export const FORMATOS: Record<'video' | 'documento', string> = {
 
 export const MAXIMO_MB = 32
 
-export function listarContenidos(tipo?: TipoContenido): Promise<Contenido[]> {
-  return pedir(`/api/contenidos${tipo ? `?tipo=${tipo}` : ''}`)
+export function listarContenidos(): Promise<Contenido[]> {
+  return pedir('/api/contenidos')
 }
 
 export function verContenido(id: number): Promise<Contenido> {

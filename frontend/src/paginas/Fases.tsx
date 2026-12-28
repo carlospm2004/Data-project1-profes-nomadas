@@ -5,14 +5,19 @@ import { borrarFase, contarPerfiles, type FaseResumen, listarFases } from '../ap
 import { mensajeError } from '../api/peticiones.ts'
 import Confirmar from '../componentes/Confirmar.tsx'
 import Etiqueta from '../componentes/Etiqueta.tsx'
+import Filtros from '../componentes/Filtros.tsx'
 import Icono from '../componentes/Icono.tsx'
 import { Cargando, MensajeError, SinDatos } from '../componentes/Mensajes.tsx'
 import Tabla from '../componentes/Tabla.tsx'
+import { coincide, contarFiltradas, contiene, opcionesDe, useFiltros } from '../filtros.ts'
+
+const COMUN = '-' // no puede ser el nombre de un país
 
 /** Listado de fases: los bloques de pasos con los que se montan los perfiles. */
 function Fases() {
   const [fases, setFases] = useState<FaseResumen[] | null>(null)
   const [error, setError] = useState(false)
+  const { filtros, cambiar, limpiar } = useFiltros('fases', { buscar: '', pais: '' })
   const [aviso, setAviso] = useState<string | null>(null)
   const [paraBorrar, setParaBorrar] = useState<FaseResumen | null>(null)
 
@@ -32,7 +37,11 @@ function Fases() {
     }
   }
 
-  const sinUsar = fases?.filter((f) => f.total_perfiles === 0).length ?? 0
+  const vistas =
+    fases?.filter(
+      (f) => contiene(f.nombre, filtros.buscar) && coincide(f.pais ?? COMUN, filtros.pais),
+    ) ?? []
+  const sinUsar = vistas.filter((f) => f.total_perfiles === 0).length
 
   return (
     <div className="pagina">
@@ -61,43 +70,61 @@ function Fases() {
 
       {fases && fases.length > 0 && (
         <>
-          <p className="nota">
-            {fases.length === 1 ? '1 fase' : `${fases.length} fases`}
+          <Filtros
+            filtros={filtros}
+            cambiar={cambiar}
+            limpiar={limpiar}
+            buscar="Nombre de la fase"
+            desplegables={[
+              {
+                campo: 'pais',
+                nombre: 'País',
+                opciones: [[COMUN, 'Comunes'], ...opcionesDe(fases.flatMap((f) => f.pais ?? []))],
+              },
+            ]}
+          >
+            {contarFiltradas(vistas.length, fases.length, 'fase', 'fases')}
             {sinUsar > 0 && ` · ${sinUsar} sin usar en ningún perfil`}
-          </p>
-          <Tabla nombre="Listado de fases" columnas={['Fase', 'País', 'Pasos', 'Se usa en', '']}>
-            {fases.map((fase) => (
-              <tr key={fase.id}>
-                <td className="principal">
-                  <strong>{fase.nombre}</strong>
-                </td>
-                <td>
-                  <Etiqueta color={fase.pais ? 'azul' : 'crema'}>{fase.pais ?? 'Común'}</Etiqueta>
-                </td>
-                <td className="sin-cortes">{contarPasos(fase.total_pasos)}</td>
-                <td className="sin-cortes">
-                  {fase.total_perfiles === 0 ? 'Sin usar' : contarPerfiles(fase.total_perfiles)}
-                </td>
-                <td>
-                  <div className="acciones">
-                    {/* Si la usa algún perfil, la API no deja borrarla. */}
-                    {fase.total_perfiles === 0 && (
-                      <button
-                        type="button"
-                        className="boton-secundario boton-pequeno"
-                        onClick={() => setParaBorrar(fase)}
-                      >
-                        Borrar
-                      </button>
-                    )}
-                    <Link className="enlace" to={`/fases/${fase.id}`}>
-                      Ver fase <Icono nombre="ir" />
-                    </Link>
-                  </div>
-                </td>
-              </tr>
-            ))}
-          </Tabla>
+          </Filtros>
+          {vistas.length === 0 ? (
+            <SinDatos>
+              Ninguna fase coincide con estos filtros. Prueba a cambiarlos o límpialos.
+            </SinDatos>
+          ) : (
+            <Tabla nombre="Listado de fases" columnas={['Fase', 'País', 'Pasos', 'Se usa en', '']}>
+              {vistas.map((fase) => (
+                <tr key={fase.id}>
+                  <td className="principal">
+                    <strong>{fase.nombre}</strong>
+                  </td>
+                  <td>
+                    <Etiqueta color={fase.pais ? 'azul' : 'crema'}>{fase.pais ?? 'Común'}</Etiqueta>
+                  </td>
+                  <td className="sin-cortes">{contarPasos(fase.total_pasos)}</td>
+                  <td className="sin-cortes">
+                    {fase.total_perfiles === 0 ? 'Sin usar' : contarPerfiles(fase.total_perfiles)}
+                  </td>
+                  <td>
+                    <div className="acciones">
+                      {/* Si la usa algún perfil, la API no deja borrarla. */}
+                      {fase.total_perfiles === 0 && (
+                        <button
+                          type="button"
+                          className="boton-secundario boton-pequeno"
+                          onClick={() => setParaBorrar(fase)}
+                        >
+                          Borrar
+                        </button>
+                      )}
+                      <Link className="enlace" to={`/fases/${fase.id}`}>
+                        Ver fase <Icono nombre="ir" />
+                      </Link>
+                    </div>
+                  </td>
+                </tr>
+              ))}
+            </Tabla>
+          )}
         </>
       )}
 

@@ -15,6 +15,7 @@ import {
 import Confirmar from '../componentes/Confirmar.tsx'
 import Icono from '../componentes/Icono.tsx'
 import { Cargando, MensajeError } from '../componentes/Mensajes.tsx'
+import { olvidarFiltros } from '../filtros.ts'
 
 type Cargado = { preguntas: Pregunta[]; pasos: PasoElegible[] }
 
@@ -106,7 +107,10 @@ function Formulario({ actual, preguntas, pasos }: Cargado & { actual?: Pregunta 
     const posicion = orden === posicionInicial(preguntas, paso_id, actual) ? {} : { orden }
     try {
       if (actual) await editarPregunta(actual.id, { ...leerCambios(datos, actual), ...posicion })
-      else await crearPregunta({ pregunta, respuesta, activa, paso_id, ...posicion })
+      else {
+        await crearPregunta({ pregunta, respuesta, activa, paso_id, ...posicion })
+        olvidarFiltros('preguntas')
+      }
       navegar('/preguntas')
     } catch (e) {
       setError(mensajeError(e, 'No se ha podido guardar.'))

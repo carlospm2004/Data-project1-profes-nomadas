@@ -6,7 +6,7 @@ import Icono from '../../componentes/Icono.tsx'
 import { SinDatos } from '../../componentes/Mensajes.tsx'
 import { usePortal } from '../../zonas/usePortal.ts'
 import './MiProceso.css'
-import { QUIEN } from './quien.ts'
+import { aQuienLeToca } from './quien.ts'
 
 /**
  * Todo el recorrido de la profe, por fases. No enseña ningún tiempo: hasta la #66 no se puede
@@ -51,7 +51,7 @@ function Paso({ tarea }: { tarea: Tarea }) {
         <Link className="abrir-paso" to={`/profe/proceso/${tarea.id}`}>
           {tarea.nombre}
         </Link>
-        <p className="nota">{hecha ? 'Hecho' : QUIEN[tarea.depende_de]}</p>
+        <p className="nota">{hecha ? 'Hecho' : aQuienLeToca(tarea)}</p>
         {tarea.bloqueada_por && (
           <p className="nota">Antes hay que completar «{tarea.bloqueada_por.nombre}»</p>
         )}

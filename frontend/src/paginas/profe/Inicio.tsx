@@ -14,7 +14,7 @@ import TarjetaViaje from '../../zonas/TarjetaViaje.tsx'
 import { usePortal } from '../../zonas/usePortal.ts'
 import { PROFE_ID } from '../../zonas/usuarios.ts'
 import './Inicio.css'
-import { QUIEN } from './quien.ts'
+import { aQuienLeToca, enRevision } from './quien.ts'
 
 const CUANTOS_DESPUES = 2
 const CORREGIR = 'Hay que corregir tu documento'
@@ -97,12 +97,13 @@ const rechazo = ({ avisos }: Progreso, tarea: Tarea) =>
 
 /**
  * El próximo paso es uno solo: primero un documento que corregir, luego lo que le toca a ella y,
- * si no, lo que esté en marcha. Con fases a la vez puede haber más pasos en curso.
+ * si no, lo que esté en marcha, como un documento que falta revisar. Con fases a la vez puede
+ * haber más pasos en curso.
  */
 function ordenarPasos({ fases }: Recorrido, progreso: Progreso) {
   const tareas = fases.flatMap((fase) => fase.tareas)
   const prioridad = (tarea: Tarea) =>
-    rechazo(progreso, tarea) ? 0 : tarea.depende_de === 'profe' ? 1 : 2
+    rechazo(progreso, tarea) ? 0 : tarea.depende_de === 'profe' && !enRevision(tarea) ? 1 : 2
   const enMarcha = tareas
     .filter((tarea) => tarea.estado === 'en_curso' || rechazo(progreso, tarea))
     .sort((a, b) => prioridad(a) - prioridad(b))
@@ -121,16 +122,19 @@ const NOTA: Record<Tarea['depende_de'], string> = {
 
 function ProximoPaso({ tarea, progreso }: { tarea: Tarea; progreso: Progreso }) {
   const rechazado = rechazo(progreso, tarea)
+  const revisando = !rechazado && enRevision(tarea)
   // En pausa no se le pide que haga nada. Si le toca a ella, la API avisa cuando ya puede hacerlo.
   const conNota =
     progreso.estado === 'activa' &&
-    (tarea.depende_de !== 'profe' || progreso.avisos.some((aviso) => aviso.tarea_id === tarea.id))
+    (revisando ||
+      tarea.depende_de !== 'profe' ||
+      progreso.avisos.some((aviso) => aviso.tarea_id === tarea.id))
   return (
     <section className="proximo-paso">
       <p className="nota">Tu próximo paso</p>
       <div className="titulo-tarjeta">
         <h2>{tarea.nombre}</h2>
-        <Etiqueta color="azul">{QUIEN[tarea.depende_de]}</Etiqueta>
+        <Etiqueta color={revisando ? 'amarilla' : 'azul'}>{aQuienLeToca(tarea)}</Etiqueta>
       </div>
       {rechazado ? (
         <Aviso>
@@ -138,7 +142,7 @@ function ProximoPaso({ tarea, progreso }: { tarea: Tarea; progreso: Progreso }) 
           <p>{rechazado.comentario || 'Escríbenos y te contamos qué falta.'}</p>
         </Aviso>
       ) : (
-        conNota && <p>{NOTA[tarea.depende_de]}</p>
+        conNota && <p>{NOTA[revisando ? 'equipo' : tarea.depende_de]}</p>
       )}
       <Link className="boton" to={`/profe/proceso/${tarea.id}`}>
         Ver el paso
@@ -170,7 +174,7 @@ function ListaPasos({ titulo, tareas, progreso, children }: PropsLista) {
                 {tarea.nombre}
               </Link>
               <p className="nota">
-                {rechazo(progreso, tarea) ? CORREGIR : QUIEN[tarea.depende_de]}
+                {rechazo(progreso, tarea) ? CORREGIR : aQuienLeToca(tarea)}
               </p>
             </div>
             <Icono nombre="siguiente" />

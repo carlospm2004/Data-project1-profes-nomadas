@@ -95,6 +95,20 @@ test('enseña cuál va a enviar y, al enviarlo, queda pendiente de revisar', asy
   expect(enviadas(peticiones)).toEqual([{ peticion: ENVIAR, datos: { fichero: CV } }])
 })
 
+test('al enviarlo, las demás pantallas también lo saben', async () => {
+  const { respuestas } = abrir({ [ENVIAR]: { estado: 201, datos: entrega() } })
+
+  await elegir()
+  respuestas[VER_RECORRIDO] = { datos: con([paso({ documento: 'pendiente' })]) }
+  await pulsarEnviar()
+  await screen.findByText('Pendiente de revisar')
+  await userEvent.click(screen.getByRole('link', { name: 'Proceso' }))
+
+  expect(screen.getByRole('heading', { name: 'Mi proceso' })).toBeTruthy()
+  expect(await screen.findByText('Pendiente de revisar')).toBeTruthy()
+  expect(screen.queryByText('Te toca a ti')).toBeNull()
+})
+
 test('antes de enviarlo puede elegir otro', async () => {
   const { peticiones } = abrir({ [ENVIAR]: { estado: 201, datos: entrega() } })
   const otro = new File(['otro'], 'otro.docx')

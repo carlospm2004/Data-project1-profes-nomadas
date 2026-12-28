@@ -5,8 +5,9 @@ import Etiqueta from '../../componentes/Etiqueta.tsx'
 import { Aviso, Cargando, MensajeError } from '../../componentes/Mensajes.tsx'
 import VerFichero from '../../componentes/VerFichero.tsx'
 import { diaDe } from '../../formato.ts'
+import { usePortal } from '../../zonas/usePortal.ts'
 import './Entregas.css'
-import { QUIEN } from './quien.ts'
+import { EN_REVISION, QUIEN } from './quien.ts'
 import SubirDocumento from './SubirDocumento.tsx'
 
 type Papel = {
@@ -18,6 +19,7 @@ type Props = { papeles: Papel[]; cerrado: boolean }
 
 /** Una tarjeta por documento: cómo va y, si se puede, el botón de subirlo. */
 function Entregas({ papeles, cerrado }: Props) {
+  const { recargar } = usePortal()
   const [ultimas, setUltimas] = useState<Record<number, Documento | null> | null>(null)
   const [error, setError] = useState(false)
   const ids = papeles.map(({ tarea }) => tarea.id).join()
@@ -40,13 +42,18 @@ function Entregas({ papeles, cerrado }: Props) {
     )
   }
   if (!ultimas) return <Cargando>Cargando tus documentos…</Cargando>
+  function cambiar(tareaId: number, ultima: Documento | null) {
+    setUltimas((antes) => ({ ...antes, [tareaId]: ultima }))
+    void recargar() // para que las demás pantallas también lo sepan
+  }
+
   return papeles.map((papel) => (
     <TarjetaPapel
       key={papel.tarea.id}
       {...papel}
       cerrado={cerrado}
       ultima={ultimas[papel.tarea.id] ?? null}
-      cambiar={(ultima) => setUltimas((antes) => ({ ...antes, [papel.tarea.id]: ultima }))}
+      cambiar={(ultima) => cambiar(papel.tarea.id, ultima)}
     />
   ))
 }
@@ -72,7 +79,7 @@ function TarjetaPapel({ tarea, fase, cerrado, ultima, cambiar }: PropsTarjeta) {
           <Titulo>{tarea.nombre}</Titulo>
         </div>
         {ultima?.estado === 'pendiente' && (
-          <Etiqueta color="amarilla">Pendiente de revisar</Etiqueta>
+          <Etiqueta color="amarilla">{EN_REVISION}</Etiqueta>
         )}
         {ultima?.estado === 'aceptado' && <Etiqueta color="verde">Aceptado</Etiqueta>}
         {!ultima && tarea.estado === 'hecha' && <Etiqueta color="verde">Hecho</Etiqueta>}

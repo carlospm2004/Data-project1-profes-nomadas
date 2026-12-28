@@ -1,4 +1,5 @@
 import { type TipoContenido } from './contenidos.ts'
+import { type Documento } from './documentos.ts'
 import { type DependeDe, type TipoPaso } from './fases.ts'
 import { json, pedir } from './peticiones.ts'
 
@@ -89,6 +90,7 @@ export type Tarea = {
   fecha_fin: string | null
   dias_en_curso: number | null
   bloqueada_por: { nombre: string; fase: string } | null // lo que hay que completar antes
+  documento: Documento['estado'] | null // el del último que entregó
   material: Material | null
   preguntas: { id: number; pregunta: string; respuesta: string }[]
 }

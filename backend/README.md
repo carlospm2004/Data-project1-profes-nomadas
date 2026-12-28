@@ -474,6 +474,7 @@ def listar_paises(conexion: Conexion) -> list[Pais]:
 
 - `conexion: Conexion` abre una conexión y la cierra al terminar.
 - `list[Pais]` es la forma de la respuesta: FastAPI la comprueba y la enseña en `/docs`.
+- Necesita al menos un test que reciba una respuesta correcta; si no, el CI falla. Está explicado en [CONTRIBUTING.md](../CONTRIBUTING.md#todos-los-endpoints-necesitan-un-test).
 
 ## Tests
 

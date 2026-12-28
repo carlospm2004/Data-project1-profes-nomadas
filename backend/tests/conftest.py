@@ -13,6 +13,8 @@ import pytest
 from dotenv import load_dotenv
 from fastapi.testclient import TestClient
 
+from tests import control_endpoints
+
 load_dotenv(Path(__file__).resolve().parents[2] / ".env")
 os.environ.setdefault("POSTGRES_HOST", "localhost")
 
@@ -21,13 +23,18 @@ os.environ.setdefault("POSTGRES_HOST", "localhost")
 PREFIJO = "[test] "
 
 
+def pytest_configure(config):
+    """Al acabar, comprueba que ningún endpoint se queda sin test."""
+    config.pluginmanager.register(control_endpoints)
+
+
 @pytest.fixture
 def cliente(tmp_path, monkeypatch):
     """Cliente de la API con los ficheros en una carpeta temporal."""
     monkeypatch.setenv("ALMACENAMIENTO_DIR", str(tmp_path))
     from app.main import app
 
-    with TestClient(app) as cliente:
+    with TestClient(control_endpoints.anotar(app)) as cliente:
         yield cliente
     with conectar() as conexion:
         conexion.execute(

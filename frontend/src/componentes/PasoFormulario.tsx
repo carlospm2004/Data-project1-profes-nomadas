@@ -37,7 +37,7 @@ function PasoFormulario({ paso, contenidos, hitos, onGuardar, onCancelar }: Prop
     setGuardando(true)
     try {
       await onGuardar({
-        nombre,
+        nombre: nombre.trim(),
         tipo,
         depende_de: dependeDe,
         bloqueante,
@@ -47,7 +47,8 @@ function PasoFormulario({ paso, contenidos, hitos, onGuardar, onCancelar }: Prop
       })
     } catch (e) {
       setError(mensajeError(e, 'No se ha podido guardar el paso.'))
-      setGuardando(false)
+    } finally {
+      setGuardando(false) // si se pregunta a quién llega, el formulario sigue abierto detrás
     }
   }
 

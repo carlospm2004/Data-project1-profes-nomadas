@@ -69,6 +69,7 @@ Mientras no hay login, un botón cambia de una zona a otra y cada una usa un usu
 | `Semaforo` | «Va bien», «Va lento», «Necesita un empujón» o «Sin datos todavía» |
 | `BarraProgreso` | Avance con un tramo por fase, o con uno solo |
 | `Confirmar` | Ventana que pide confirmación antes de borrar. Usa `Ventana`, que sirve para cualquier otra |
+| `ElegirClientas` | Ventana con casillas para elegir qué clientas reciben un cambio. La usa `CambiarPaso` al editar, añadir o quitar un paso |
 | `Cargando`, `MensajeError`, `SinDatos`, `Aviso` | Los estados de una pantalla con datos y el aviso amarillo (`Mensajes.tsx`) |
 | `SinActualizar` | Aviso de que el cambio está guardado, pero no se ha podido volver a pedir lo que se ve |
 | `FasesRecorrido` | Las fases de un recorrido, desplegables. Las actuales salen abiertas; cada zona pinta sus pasos |

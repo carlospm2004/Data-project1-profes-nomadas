@@ -1,0 +1,52 @@
+/* Lista de clientas con casillas, dentro de una ventana (mockup 12-destinatarias) */
+
+.elegir-clientas {
+  min-width: 0;
+  margin: 16px 0 0;
+  padding: 0;
+  border: 0;
+}
+
+.elegir-clientas .casilla {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  padding: 13px 12px;
+  cursor: pointer;
+}
+
+.elegir-clientas .casilla.fija {
+  cursor: default;
+}
+
+.elegir-clientas .marcar-todas {
+  border-radius: 6px;
+  background: var(--pn-crema);
+}
+
+/* Con muchas clientas se desplaza la lista, y los botones siguen a la vista */
+.elegir-clientas ul {
+  max-height: 44vh;
+  margin: 8px 0 16px;
+  padding: 0;
+  overflow-y: auto;
+  list-style: none;
+}
+
+.elegir-clientas li {
+  border-top: 1px solid var(--pn-borde);
+}
+
+.elegir-clientas .texto {
+  flex: 1;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.elegir-clientas .detalle {
+  display: block;
+}
+
+.elegir-clientas .etiqueta {
+  flex: none;
+}

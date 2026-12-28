@@ -85,22 +85,22 @@ export const editarFase = (id: number, datos: DatosFase): Promise<Fase> =>
 export const borrarFase = (id: number): Promise<void> =>
   pedir(`/api/fases/${id}`, { method: 'DELETE' })
 
-// Al añadir o editar un paso que ya tienen clientas, la API pide cuáles reciben el
-// cambio. Hasta que la pantalla lo pregunte (#45), se hace lo de siempre: el paso
-// nuevo no llega a nadie y la edición llega a todas (menos a las tareas hechas).
+// Al cambiar un paso que ya tienen clientas, la API pide cuáles reciben el cambio: sus ids,
+// o una lista vacía si no es ninguna.
 export const clientasConElPaso = (id: number): Promise<ClientaAfectada[]> =>
   pedir(`/api/pasos/${id}/clientas`)
 export const clientasDeLaFase = (faseId: number): Promise<ClientaAfectada[]> =>
   pedir(`/api/fases/${faseId}/clientas`)
-export const crearPaso = (faseId: number, datos: DatosPaso): Promise<Paso> =>
-  pedir(`/api/fases/${faseId}/pasos`, json('POST', { ...datos, clientas: [] }))
-export async function editarPaso(id: number, datos: DatosPaso): Promise<Paso> {
-  const afectadas = await clientasConElPaso(id)
-  const clientas = afectadas.map((clienta) => clienta.id)
-  return pedir(`/api/pasos/${id}`, json('PATCH', { ...datos, clientas }))
-}
-export const borrarPaso = (id: number): Promise<void> =>
-  pedir(`/api/pasos/${id}`, { method: 'DELETE' })
+export const crearPaso = (faseId: number, datos: DatosPaso, clientas: number[]): Promise<Paso> =>
+  pedir(`/api/fases/${faseId}/pasos`, json('POST', { ...datos, clientas }))
+export const editarPaso = (
+  id: number,
+  cambios: Partial<DatosPaso>,
+  clientas: number[],
+): Promise<Paso> => pedir(`/api/pasos/${id}`, json('PATCH', { ...cambios, clientas }))
+/** Devuelve los nombres de quienes lo conservan. */
+export const quitarPaso = (id: number, clientas: number[]): Promise<{ conservan: string[] }> =>
+  pedir(`/api/pasos/${id}`, json('DELETE', { clientas }))
 export const ordenarPasos = (faseId: number, pasos: number[]): Promise<Fase> =>
   pedir(`/api/fases/${faseId}/orden`, json('PUT', { pasos }))
 

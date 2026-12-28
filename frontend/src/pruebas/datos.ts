@@ -1,6 +1,6 @@
 // Datos inventados para los tests, con la forma que devuelve la API.
 
-import { type Clienta, type Recorrido, type Tarea } from '../api/clientas.ts'
+import { type Clienta, type Progreso, type Recorrido, type Tarea } from '../api/clientas.ts'
 import { type FaseResumen } from '../api/fases.ts'
 import { type Ficha } from '../api/fichas.ts'
 
@@ -38,6 +38,26 @@ export const RECORRIDO: Recorrido = {
   ],
 }
 
+/** El progreso de RECORRIDO: su paso actual lleva 60 días de los 30 previstos. */
+export const PROGRESO: Progreso = {
+  estado: 'activa',
+  pasos_hechos: 2,
+  pasos_total: 4,
+  pasos_en_curso: [
+    { tarea_id: 3, nombre: 'Tarea 3', dias: 60, dias_esperados: 30, dias_retraso: 30 },
+  ],
+  ritmo: {
+    resultado: 'empujon',
+    tramo: {
+      desde: 'Primer contacto',
+      hasta: 'Primera entrevista',
+      dias: 74,
+      normal: { dias_p25: 14, dias_p75: 40.4, dias_p90: 60 },
+    },
+  },
+  avisos: [],
+}
+
 export const CLIENTA: Clienta = {
   id: 7,
   nombre: 'Marina',
@@ -46,6 +66,12 @@ export const CLIENTA: Clienta = {
   programa: 'crèche',
   destino: 'Irlanda',
   perfil: null,
+  avance: {
+    pasos_hechos: 0,
+    pasos_total: 0,
+    pasos_en_curso: [],
+    ritmo: { resultado: 'sin-datos', tramo: null },
+  },
 }
 
 export const FASE: FaseResumen = {

@@ -1,6 +1,6 @@
 import { vi } from 'vitest'
 
-type Respuesta = { estado?: number; datos?: unknown; cabeceras?: Record<string, string> }
+type Respuesta = { estado?: number; datos?: unknown; cabeceras?: Record<string, string>; espera?: Promise<void> }
 
 /**
  * Sustituye la API en un test. Cada clave es "MÉTODO dirección" y su valor, la respuesta:
@@ -15,10 +15,11 @@ export function simularApi(respuestas: Record<string, Respuesta>) {
     const peticion = `${opciones.method ?? 'GET'} ${url}`
     const datosEnviados = typeof opciones.body === 'string' ? JSON.parse(opciones.body) : undefined
     peticiones.push({ peticion, datos: datosEnviados })
-    const { estado = 200, datos, cabeceras }: Respuesta = respuestas[peticion] ?? {
+    const { estado = 200, datos, cabeceras, espera }: Respuesta = respuestas[peticion] ?? {
       estado: 500,
       datos: { detail: `Falta en simularApi: ${peticion}` },
     }
+    await espera // para ver qué pasa mientras no llega
     return new Response(datos === undefined ? null : JSON.stringify(datos), {
       status: estado,
       headers: cabeceras,

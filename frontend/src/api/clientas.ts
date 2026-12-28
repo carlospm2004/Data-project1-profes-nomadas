@@ -1,6 +1,32 @@
 import { type TipoContenido } from './contenidos.ts'
 import { type DependeDe, type TipoPaso } from './fases.ts'
-import { pedir } from './peticiones.ts'
+import { json, pedir } from './peticiones.ts'
+
+export type PasoEnCurso = {
+  tarea_id: number
+  nombre: string
+  dias: number | null
+  dias_esperados: number | null
+  dias_retraso: number | null // 0 si va a tiempo; vacío si no se sabe o está en pausa
+}
+
+/** Los días desde el último hito, comparados con lo que tardaron otras profes. */
+export type Ritmo = {
+  resultado: 'bien' | 'lento' | 'empujon' | 'sin-datos'
+  tramo: {
+    desde: string
+    hasta: string
+    dias: number
+    normal: { dias_p25: number; dias_p75: number; dias_p90: number } | null // sin datos bastantes
+  } | null
+}
+
+export type Avance = {
+  pasos_hechos: number
+  pasos_total: number
+  pasos_en_curso: PasoEnCurso[] // varios si hay fases a la vez
+  ritmo: Ritmo | null // vacío si no está activa
+}
 
 export interface Clienta {
   id: number
@@ -10,6 +36,7 @@ export interface Clienta {
   programa: string
   destino: string
   perfil: string | null
+  avance: Avance
 }
 
 export function listarClientas() {
@@ -88,8 +115,8 @@ export type AvisoProgreso = {
   comentario: string | null // por qué se rechazó el documento
 }
 
-/** De la respuesta, lo que usa el portal. En pausa o terminada no hay avisos. */
-export type Progreso = { estado: Clienta['estado']; avisos: AvisoProgreso[] }
+/** En pausa o terminada no hay avisos. */
+export type Progreso = Avance & { estado: Clienta['estado']; avisos: AvisoProgreso[] }
 
 export function verProgreso(id: number) {
   return pedir<Progreso>(`/api/clientas/${id}/progreso`)
@@ -98,12 +125,17 @@ export function verProgreso(id: number) {
 const terminada = (tarea: Tarea) => tarea.estado === 'hecha' || tarea.estado === 'omitida'
 
 /** Marca una tarea como hecha, con la fecha de hoy. */
-export function completarTarea(id: number) {
-  return pedir<{ id: number; estado: string }>(`/api/tareas/${id}`, {
-    method: 'PATCH',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ estado: 'hecha' }),
-  })
+export const completarTarea = (id: number) => cambiarTarea(id, 'hecha')
+
+/**
+ * Completa, omite o deshace una tarea («pendiente»). Con «hecha» en una que ya lo está,
+ * corrige su fecha. Devuelve las posteriores que siguen hechas al deshacer una imprescindible.
+ */
+export function cambiarTarea(id: number, estado: 'hecha' | 'omitida' | 'pendiente', fecha?: string) {
+  return pedir<{ posteriores_afectadas: { id: number; nombre: string }[] }>(
+    `/api/tareas/${id}`,
+    json('PATCH', { estado, fecha }),
+  )
 }
 
 /** Cuántas tareas hay hechas y en total. Las omitidas no cuentan, igual que en la API. */

@@ -267,6 +267,7 @@ button.etiqueta:hover {
 
 .semaforo {
   display: inline-flex;
+  vertical-align: middle;
   align-items: center;
   gap: 6px;
   font-size: 14px;

@@ -1,13 +1,13 @@
-import { type ReactNode, useState } from 'react'
+import { useState } from 'react'
 import { cambiarEstado, darDeBaja, deshacerEstado, type Ficha } from '../api/fichas.ts'
 import { type EstadoClienta } from '../api/paises.ts'
 import { mensajeError } from '../api/peticiones.ts'
-import { fecha, hoy } from '../formato.ts'
+import { fecha, siNoEsHoy } from '../formato.ts'
 import Confirmar from './Confirmar.tsx'
 import { EtiquetaEstado } from './Etiqueta.tsx'
 import Icono, { type NombreIcono } from './Icono.tsx'
 import { Aviso } from './Mensajes.tsx'
-import Ventana from './Ventana.tsx'
+import PedirFecha from './PedirFecha.tsx'
 
 type Cambio = {
   accion: string
@@ -146,7 +146,7 @@ function EstadoFicha({ ficha, cambiada }: Props) {
           accion="Dar de baja"
           queFallo="No se ha podido dar de baja."
           desde={ficha.estado_desde}
-          enviar={async (dia) => terminar(await darDeBaja(ficha.id, dia), 'Está de baja.')}
+          enviar={async (dia) => terminar(await darDeBaja(ficha.id, siNoEsHoy(dia)), 'Está de baja.')}
           cerrar={cerrar}
         >
           <p>
@@ -166,7 +166,7 @@ function EstadoFicha({ ficha, cambiada }: Props) {
           queFallo="No se ha podido cambiar el estado."
           desde={ficha.estado_desde}
           enviar={async (dia) =>
-            terminar(await cambiarEstado(ficha.id, ventana, dia), CAMBIOS[ventana].hecho)
+            terminar(await cambiarEstado(ficha.id, ventana, siNoEsHoy(dia)), CAMBIOS[ventana].hecho)
           }
           cerrar={cerrar}
         >
@@ -174,72 +174,6 @@ function EstadoFicha({ ficha, cambiada }: Props) {
         </PedirFecha>
       )}
     </>
-  )
-}
-
-type PropsPedirFecha = {
-  titulo: string
-  accion: string
-  queFallo: string
-  desde: string // el cambio anterior: el nuevo no puede ser de antes
-  enviar: (dia?: string) => Promise<void> // sin día, es hoy
-  cerrar: () => void
-  children: ReactNode // qué va a pasar
-}
-
-/** Confirma un cambio y pregunta qué día fue de verdad, que puede no ser hoy. */
-function PedirFecha({ titulo, accion, queFallo, desde, enviar, cerrar, children }: PropsPedirFecha) {
-  const [dia, setDia] = useState(hoy)
-  const [enviando, setEnviando] = useState(false)
-  const [error, setError] = useState('')
-
-  async function confirmar() {
-    setEnviando(true)
-    setError('')
-    try {
-      await enviar(dia === hoy() ? undefined : dia)
-    } catch (e) {
-      setError(mensajeError(e, queFallo))
-      setEnviando(false)
-    }
-  }
-
-  return (
-    <Ventana titulo={titulo} cerrar={cerrar} bloqueada={enviando}>
-      {children}
-      <form
-        className="formulario"
-        onSubmit={(e) => {
-          e.preventDefault()
-          if (!enviando) void confirmar()
-        }}
-      >
-        <label>
-          ¿Qué día fue?
-          <input
-            type="date"
-            required
-            min={desde}
-            max={hoy()}
-            value={dia}
-            onChange={(e) => setDia(e.target.value)}
-          />
-        </label>
-        {error && (
-          <p className="alerta" role="alert">
-            {error}
-          </p>
-        )}
-        <div className="botones">
-          <button type="button" className="boton-secundario" disabled={enviando} onClick={cerrar}>
-            Cancelar
-          </button>
-          <button type="submit" className="boton" disabled={enviando}>
-            {enviando ? 'Guardando…' : accion}
-          </button>
-        </div>
-      </form>
-    </Ventana>
   )
 }
 

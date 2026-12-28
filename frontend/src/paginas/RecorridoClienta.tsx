@@ -1,13 +1,15 @@
 import { useEffect, useState } from 'react'
 import { Link, useParams } from 'react-router'
-import { avance, type Recorrido, type Tarea, verRecorrido } from '../api/clientas.ts'
-import { ErrorApi } from '../api/peticiones.ts'
+import { avance, type Progreso, type Recorrido, verProgreso, verRecorrido } from '../api/clientas.ts'
+import { mensajeCarga } from '../api/peticiones.ts'
 import BarraProgreso from '../componentes/BarraProgreso.tsx'
-import Etiqueta from '../componentes/Etiqueta.tsx'
+import Etiqueta, { EtiquetaEstado } from '../componentes/Etiqueta.tsx'
 import FasesRecorrido from '../componentes/FasesRecorrido.tsx'
 import Icono from '../componentes/Icono.tsx'
-import { Cargando, MensajeError, SinDatos } from '../componentes/Mensajes.tsx'
-import { conMayuscula, contarDias, fecha } from '../formato.ts'
+import { Cargando, MensajeError, SinActualizar, SinDatos } from '../componentes/Mensajes.tsx'
+import PasoClienta from '../componentes/PasoClienta.tsx'
+import TarjetaRitmo from '../componentes/TarjetaRitmo.tsx'
+import { conMayuscula, fecha } from '../formato.ts'
 import './RecorridoClienta.css'
 
 export default function RecorridoClienta() {
@@ -16,19 +18,29 @@ export default function RecorridoClienta() {
 }
 
 function Detalle({ id }: { id: number }) {
-  const [datos, setDatos] = useState<Recorrido | null>(null)
+  const [[datos, progreso], setDatos] = useState<[Recorrido, Progreso] | [null, null]>([null, null])
   const [error, setError] = useState('')
+  const [desactualizado, setDesactualizado] = useState(false)
 
   useEffect(() => {
     let vigente = true
-    verRecorrido(id)
+    leer(id)
       .then((resultado) => vigente && setDatos(resultado))
       .catch((e) => {
-        if (vigente) setError(e instanceof ErrorApi && e.estado === 404
-          ? 'No se encontró la clienta.' : 'No se ha podido cargar el recorrido. Vuelve a intentarlo recargando la página.')
+        if (vigente) setError(mensajeCarga(e, 'No se ha podido cargar el recorrido.'))
       })
     return () => { vigente = false }
   }, [id])
+
+  /** Un cambio en un paso mueve los demás, así que se vuelve a pedir todo. */
+  async function recargar(guardado: boolean) {
+    try {
+      setDatos(await leer(id))
+      setDesactualizado(false)
+    } catch {
+      if (guardado) setDesactualizado(true)
+    }
+  }
 
   return (
     <div className="pagina">
@@ -40,6 +52,7 @@ function Detalle({ id }: { id: number }) {
           <h1>{[datos?.nombre, datos?.apellidos].filter(Boolean).join(' ') || 'Recorrido'}</h1>
           {datos && (
             <p className="datos-pagina">
+              <EtiquetaEstado estado={progreso.estado} />
               <Etiqueta color="lila">{conMayuscula(datos.programa)}</Etiqueta>
               {[
                 `${datos.origen} → ${datos.destino}`,
@@ -64,60 +77,77 @@ function Detalle({ id }: { id: number }) {
           {datos.perfil ? 'Este recorrido no tiene tareas.' : 'Esta clienta todavía no tiene recorrido.'}
         </SinDatos>
       )}
-      {datos && datos.fases.length > 0 && <Fases datos={datos} />}
+      {desactualizado && (
+        <SinActualizar actualizar={() => recargar(true)}>
+          Pero no hemos podido actualizar el recorrido que ves.
+        </SinActualizar>
+      )}
+      {datos && datos.fases.length > 0 && (
+        <Fases
+          datos={datos}
+          progreso={progreso}
+          editable={datos.fecha_fin === null && !desactualizado}
+          recargar={recargar}
+        />
+      )}
     </div>
   )
 }
 
-function Fases({ datos }: { datos: Recorrido }) {
+const leer = (id: number) => Promise.all([verRecorrido(id), verProgreso(id)])
+
+type PropsFases = {
+  datos: Recorrido
+  progreso: Progreso
+  editable: boolean
+  recargar: (guardado: boolean) => Promise<void>
+}
+
+function Fases({ datos, progreso, editable, recargar }: PropsFases) {
   const { hechas, total, faseActual, partes } = avance(datos)
-  const enCurso = datos.fases.flatMap((f) => f.tareas).filter((t) => t.estado === 'en_curso')
+  const tareas = datos.fases.flatMap((f) => f.tareas)
+  const enCurso = tareas.filter((t) => t.estado === 'en_curso')
+  const idsHechas = new Set(tareas.filter((t) => t.estado === 'hecha').map((t) => t.id))
 
   return (
     <>
-      <section className="tarjeta avance">
-        <div className="titulo-tarjeta">
-          <h2>Avance del recorrido</h2>
-          <Etiqueta color={faseActual ? 'azul' : 'verde'}>
-            {faseActual ? `Fase ${faseActual.posicion} de ${datos.fases.length}` : 'Terminado'}
-          </Etiqueta>
-        </div>
-        <p>
-          <strong>
-            {hechas} de {total}
-          </strong>{' '}
-          pasos hechos
-        </p>
-        <BarraProgreso partes={partes} />
-        {enCurso.length > 0 && (
-          <p className="nota">
-            {enCurso.length === 1 ? 'Paso actual' : 'Pasos actuales'} ·{' '}
-            {enCurso.map((t) => t.nombre).join(', ')}
+      <div className="rejilla resumen-recorrido">
+        {progreso.ritmo && <TarjetaRitmo ritmo={progreso.ritmo} />}
+        <section className="tarjeta avance">
+          <div className="titulo-tarjeta">
+            <h2>Avance del recorrido</h2>
+            <Etiqueta color={faseActual ? 'azul' : 'verde'}>
+              {faseActual ? `Fase ${faseActual.posicion} de ${datos.fases.length}` : 'Terminado'}
+            </Etiqueta>
+          </div>
+          <p>
+            <strong>
+              {hechas} de {total}
+            </strong>{' '}
+            pasos hechos
           </p>
-        )}
-      </section>
+          <BarraProgreso partes={partes} />
+          {enCurso.length > 0 && (
+            <p className="nota">
+              {enCurso.length === 1 ? 'Paso actual' : 'Pasos actuales'} ·{' '}
+              {enCurso.map((t) => t.nombre).join(', ')}
+            </p>
+          )}
+        </section>
+      </div>
 
       <FasesRecorrido fases={datos.fases}>
         {(tarea) => (
-          <div>
-            {tarea.estado === 'omitida' ? <s>{tarea.nombre}</s> : <strong>{tarea.nombre}</strong>}
-            <p className="nota">{situacion(tarea)}</p>
-          </div>
+          <PasoClienta
+            tarea={tarea}
+            enCurso={progreso.pasos_en_curso.find((p) => p.tarea_id === tarea.id)}
+            inicioRecorrido={datos.fecha_inicio}
+            editable={editable}
+            hechas={idsHechas}
+            recargar={recargar}
+          />
         )}
       </FasesRecorrido>
     </>
   )
-}
-
-/** "Hecha · 06/12/2026 – 11/12/2026", "En curso · 5 días · Desde el 21/12/2026"… */
-function situacion({ estado, fecha_inicio, fecha_fin, dias_en_curso }: Tarea): string {
-  const nombres = { pendiente: 'Pendiente', en_curso: 'En curso', hecha: 'Hecha', omitida: 'Omitida' }
-  // Una omitida puede conservar su inicio, por si se deshace
-  if (estado === 'omitida') return nombres.omitida
-  const partes = [nombres[estado]]
-  if (dias_en_curso !== null) partes.push(contarDias(dias_en_curso))
-  if (fecha_inicio && fecha_fin) partes.push(`${fecha(fecha_inicio)} – ${fecha(fecha_fin)}`)
-  else if (fecha_inicio) partes.push(`Desde el ${fecha(fecha_inicio)}`)
-  else if (fecha_fin) partes.push(fecha(fecha_fin))
-  return partes.join(' · ')
 }

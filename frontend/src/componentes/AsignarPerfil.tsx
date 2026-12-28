@@ -5,7 +5,7 @@ import { conMayuscula } from '../formato.ts'
 import Ventana from './Ventana.tsx'
 
 type Props = {
-  clienta: Clienta
+  clienta: Omit<Clienta, 'avance'>
   cerrar: () => void
   guardar: (perfil: string, tareas: number) => void
 }

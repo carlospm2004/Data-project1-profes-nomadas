@@ -29,6 +29,8 @@ const DIBUJOS = {
   abajo: 'M6 9l6 6 6-6',
   arriba: 'M6 15l6-6 6 6',
   pausa: 'M8 5v14m8-14v14',
+  buscar: 'M18 11a7 7 0 1 1-14 0 7 7 0 1 1 14 0zM16 16l5 5',
+  limpiar: 'M4 4v5h5M4.5 9a8.5 8.5 0 1 1-1 5',
 
   // Avisos, tipos de paso y tipos de contenido
   info: 'M22 12a10 10 0 1 1-20 0 10 10 0 1 1 20 0ZM12 11v5m0-9h.01',

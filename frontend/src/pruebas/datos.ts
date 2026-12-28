@@ -65,6 +65,7 @@ export const CLIENTA: Clienta = {
   estado: 'activa',
   programa: 'crèche',
   destino: 'Irlanda',
+  responsable: 'Carles',
   perfil: null,
   avance: {
     pasos_hechos: 0,

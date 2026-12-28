@@ -80,3 +80,38 @@ test('un enlace a otra web se abre directamente', async () => {
 
   expect((await screen.findByRole('link', { name: 'Ver' })).getAttribute('href')).toBe(url)
 })
+
+test('se filtra por título, tipo y uso', async () => {
+  const video = { ...DOCUMENTO, id: 2, tipo: 'video', titulo: 'Vídeo del CV', pasos: 0 }
+  simularApi({ 'GET /api/contenidos': { datos: [DOCUMENTO, video] } })
+  render(<Contenidos />, { wrapper: MemoryRouter })
+  const elegir = (filtro: string, opcion: string) =>
+    userEvent.selectOptions(screen.getByRole('combobox', { name: filtro }), opcion)
+  await screen.findByText('2 contenidos · 1 sin usar en ningún paso')
+
+  await elegir('Tipo', 'Vídeos')
+  expect(screen.queryByText('Plantilla de CV')).toBeNull()
+  await elegir('Uso', 'En algún paso')
+  expect(screen.getByText(/Ningún contenido coincide/)).toBeTruthy()
+
+  await userEvent.click(screen.getByRole('button', { name: 'Limpiar filtros' }))
+  await userEvent.type(screen.getByRole('searchbox'), 'plantilla')
+  expect(screen.getByText('Plantilla de CV')).toBeTruthy()
+  expect(screen.queryByText('Vídeo del CV')).toBeNull()
+})
+
+test('mientras carga lo dice, y sin contenidos invita a añadir el primero', async () => {
+  simularApi({ 'GET /api/contenidos': { datos: [] } })
+  render(<Contenidos />, { wrapper: MemoryRouter })
+
+  expect(screen.getByRole('status').textContent).toBe('Cargando contenidos…')
+  expect(await screen.findByText('Todavía no hay contenidos. Añade el primero.')).toBeTruthy()
+  expect(screen.queryByRole('searchbox')).toBeNull()
+})
+
+test('si los contenidos no cargan, dice qué hacer', async () => {
+  simularApi({ 'GET /api/contenidos': { estado: 500 } })
+  render(<Contenidos />, { wrapper: MemoryRouter })
+
+  expect((await screen.findByRole('alert')).textContent).toContain('recargando la página')
+})

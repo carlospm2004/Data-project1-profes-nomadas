@@ -19,7 +19,7 @@ async function elegirPerfil() {
   const ventana = screen.getByRole('dialog', { name: 'Asignar perfil' })
   const confirmar = within(ventana).getByRole<HTMLButtonElement>('button', { name: /Confirmar/ })
   expect(confirmar.disabled).toBe(true) // hasta que se elige uno
-  await userEvent.selectOptions(await screen.findByRole('combobox'), PERFIL.nombre)
+  await userEvent.selectOptions(await within(ventana).findByRole('combobox'), PERFIL.nombre)
   expect(ventana.textContent).toContain('Se crearán 19 tareas pendientes.')
   await userEvent.click(confirmar)
 }
@@ -139,4 +139,92 @@ test('si la lista no carga, dice qué hacer', async () => {
   abrir()
 
   expect((await screen.findByRole('alert')).textContent).toContain('recargando la página')
+})
+
+const OTRAS: Clienta[] = [
+  {
+    ...CLIENTA,
+    id: 1,
+    nombre: 'Lucía',
+    apellidos: 'Martín Vega',
+    perfil: PERFIL.nombre,
+    avance: AVANCE,
+  },
+  { ...CLIENTA, id: 2, nombre: 'Irene', programa: 'primaria', destino: 'Noruega', responsable: null },
+  { ...CLIENTA, id: 3, nombre: null, apellidos: null, estado: 'baja', responsable: 'Marta' },
+]
+
+async function abrirVarias() {
+  simularApi({ 'GET /api/clientas': { datos: OTRAS } })
+  const pantalla = abrir()
+  await screen.findByRole('table')
+  return pantalla
+}
+const nombres = () => screen.queryAllByRole('row').slice(1).map((f) => f.querySelector('strong')!.textContent)
+const elegir = (filtro: string, opcion: string) =>
+  userEvent.selectOptions(screen.getByRole('combobox', { name: filtro }), opcion)
+
+test('busca por nombre sin fijarse en tildes, mayúsculas ni orden', async () => {
+  await abrirVarias()
+
+  await userEvent.type(screen.getByRole('searchbox', { name: 'Buscar' }), ' VEGA lucia ')
+
+  expect(nombres()).toEqual(['Lucía Martín Vega'])
+  expect(screen.getByText('1 de 3 clientas')).toBeTruthy()
+})
+
+test.each([
+  ['Programa', 'Primaria', ['Irene Prueba']],
+  ['Destino', 'Noruega', ['Irene Prueba']],
+  ['Estado', 'De baja', ['Sin nombre']],
+  ['Responsable', 'Marta', ['Sin nombre']],
+  ['Responsable', 'Sin responsable', ['Irene Prueba']],
+  ['Ritmo', 'Necesita un empujón', ['Lucía Martín Vega']],
+  ['Perfil', 'Sin perfil', ['Irene Prueba', 'Sin nombre']],
+])('filtra por %s: %s', async (filtro, opcion, quedan) => {
+  await abrirVarias()
+
+  await elegir(filtro, opcion)
+
+  expect(nombres()).toEqual(quedan)
+})
+
+test('los filtros se combinan, y si no queda ninguna lo dice y se pueden limpiar', async () => {
+  await abrirVarias()
+
+  await elegir('Programa', 'Crèche')
+  expect(nombres()).toHaveLength(2)
+  await elegir('Destino', 'Noruega')
+  expect(screen.getByText(/Ninguna clienta coincide con estos filtros/)).toBeTruthy()
+
+  await userEvent.click(screen.getByRole('button', { name: 'Limpiar filtros' }))
+  expect(nombres()).toHaveLength(3)
+  expect(screen.getByText('3 clientas')).toBeTruthy()
+})
+
+test('al volver de una ficha, los filtros siguen puestos', async () => {
+  const { unmount } = await abrirVarias()
+  await elegir('Programa', 'Primaria')
+  unmount()
+
+  await abrirVarias()
+
+  expect(nombres()).toEqual(['Irene Prueba'])
+  expect(screen.getByRole<HTMLSelectElement>('combobox', { name: 'Programa' }).value).toBe('primaria')
+})
+
+test('un filtro recordado que ya no tiene ninguna clienta se sigue viendo', async () => {
+  const { unmount } = await abrirVarias()
+  await elegir('Destino', 'Noruega')
+  unmount()
+
+  simularApi({ 'GET /api/clientas': { datos: [OTRAS[0]] } })
+  abrir()
+
+  expect(await screen.findByText('0 de 1 clienta')).toBeTruthy()
+  expect(screen.getByRole<HTMLSelectElement>('combobox', { name: 'Destino' }).value).toBe('Noruega')
+})
+
+test('debajo del nombre sale su responsable', async () => {
+  expect((await fila({})).getByText('Carles')).toBeTruthy()
 })

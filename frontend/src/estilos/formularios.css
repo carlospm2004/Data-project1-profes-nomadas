@@ -18,7 +18,8 @@
 .formulario input:is([type='text'], [type='url'], [type='number'], [type='email'], [type='tel'], [type='date']),
 .formulario textarea,
 .formulario select,
-.campo select {
+.campo select,
+.con-lupa input {
   width: 100%;
   min-height: 44px;
   padding: 0 13px;
@@ -158,14 +159,47 @@
 
 /* Filtros encima de una tabla */
 .filtros {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: end;
-  justify-content: space-between;
+  display: grid;
   gap: 16px;
   padding: 20px 24px;
 }
 
-.filtros .campo {
-  width: min(100%, 300px);
+.filtros-campos {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+}
+
+.filtros-campos .campo {
+  flex: 1 1 118px;
+}
+
+.filtros-campos .buscador {
+  flex: 2 1 230px;
+}
+
+.con-lupa {
+  position: relative;
+}
+
+.con-lupa .icono-linea {
+  position: absolute;
+  top: 13px;
+  left: 13px;
+  width: 18px;
+  height: 18px;
+  color: var(--pn-gris);
+  pointer-events: none;
+}
+
+.con-lupa input {
+  padding-left: 41px;
+}
+
+.filtros-pie {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px 16px;
 }

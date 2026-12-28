@@ -10,9 +10,16 @@ export type PasoEnCurso = {
   dias_retraso: number | null // 0 si va a tiempo; vacío si no se sabe o está en pausa
 }
 
+export const NOMBRE_RITMO = {
+  bien: 'Va bien',
+  lento: 'Va lento',
+  empujon: 'Necesita un empujón',
+  'sin-datos': 'Sin datos todavía',
+}
+
 /** Los días desde el último hito, comparados con lo que tardaron otras profes. */
 export type Ritmo = {
-  resultado: 'bien' | 'lento' | 'empujon' | 'sin-datos'
+  resultado: keyof typeof NOMBRE_RITMO
   tramo: {
     desde: string
     hasta: string
@@ -35,6 +42,7 @@ export interface Clienta {
   estado: 'activa' | 'pausada' | 'colocada' | 'baja'
   programa: string
   destino: string
+  responsable: string | null
   perfil: string | null
   avance: Avance
 }

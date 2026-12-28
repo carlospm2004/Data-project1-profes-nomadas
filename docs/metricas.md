@@ -8,8 +8,8 @@ Se elige la **opción C por fases**: los datos que ya hay, las fechas de cada ca
 
 | Fase | Qué entra | Datos |
 |---|---|---|
-| 1. Entrega 2 (31 de diciembre) | Las métricas de los bloques 1 y 2 | Los que ya hay. La tabla `cambio_estado` ya está en develop (PR #76) |
-| 2. Entrega 3 | Las del bloque 3 y, de la actividad, «¿Te ha servido?», búsquedas sin resultado y contenido abierto | Datos simulados y la profe fija de la #34 |
+| 1. Entrega 2 (31 de diciembre) | Las métricas de los bloques 1, 2 y 3 | Los que ya hay. La tabla `cambio_estado` ya está en develop (PR #76) y los datos de prueba se ampliaron en la #83 |
+| 2. Entrega 3 | De la actividad, «¿Te ha servido?», búsquedas sin resultado y contenido abierto | Datos simulados y la profe fija de la #34 |
 | 3. Con el login (Entrega 4) | La última actividad de cada clienta | Hace falta saber quién es cada una |
 | 4. Al final, si da tiempo | Hasta dónde se ve cada vídeo | Antes hay que preguntar a la empresa (ver más abajo) |
 
@@ -35,7 +35,7 @@ Para la pantalla de Resumen y la parte de arriba de Métricas.
 |---|---|---|---|
 | Clientas que necesitan un empujón | Saber a quién ayudar hoy | Clientas activas con el ritmo en `empujon`: los días desde su último hito superan el p90 de lo que tardaron otras profes. Es el mismo cálculo que `calcular_ritmo()` en `progreso.py` (decidido en la #38). Solo se calcula para Irlanda, que es de donde hay histórico | `cliente`, `tarea_cliente`, `paso`, `hito`, `duracion_normal`, `cambio_estado` |
 | Pasos con retraso hoy | Saber qué tarea se ha pasado de plazo | Tareas `en_curso` de recorridos abiertos de clientas activas cuyos días en el paso (desde `tarea_cliente.fecha_inicio`, sin pausas) superan `paso.dias_esperados`. No cuentan si su último documento está pendiente de revisar: la clienta ya entregó | `tarea_cliente`, `paso`, `asignacion`, `documento`, `cambio_estado` |
-| Documentos por revisar | Repartir el trabajo del equipo | Número de documentos con `documento.estado = 'pendiente'` | `documento` |
+| Documentos por revisar | Repartir el trabajo del equipo | Número de documentos con `documento.estado = 'pendiente'` que se pueden revisar: los mismos que la cola de revisión (`GET /api/documentos?estado=pendiente`), es decir, de un paso `subir` pendiente o en curso de un recorrido abierto. Uno sin paso o de una clienta ya colocada no cuenta | `documento`, `tarea_cliente`, `asignacion`, `paso` |
 | Días que tardamos en revisar | Ver si el equipo responde a tiempo | Mediana de días entre `documento.subido_en` y `documento.revisado_en` de los documentos revisados (aceptados o rechazados). Los documentos de una baja se borran, así que no cuentan | `documento` |
 | De quién es la espera | Saber quién tiene que moverse | Tareas `en_curso` de recorridos abiertos de clientas activas, agrupadas por `paso.depende_de`: profe, equipo o externo. Si su último documento está pendiente de revisar, cuenta como **equipo** aunque el paso dependa de la profe | `tarea_cliente`, `paso`, `documento` |
 
@@ -52,14 +52,14 @@ Para la pantalla de Resumen y la parte de arriba de Métricas.
 | Dónde se atascan | Decidir qué paso mejorar | Por paso: cuántas clientas lo tienen ahora `en_curso` y cuántas de ellas con retraso. Se ordena por las que tienen retraso | Las de «Pasos con retraso hoy» |
 | Tiempo por paso | Ver si los días esperados son realistas | Por paso: mediana, p75 y p90 de los días entre `fecha_inicio` y `fecha_fin` de las tareas `hecha`, sin los días en pausa, frente a los `dias_esperados` del paso original, que es el actual (las copias de versiones anteriores se agrupan con él). El p75 y el p90 solo los ve el admin (discusión #65). No usa el histórico de Irlanda, sino las tareas de la app | `tarea_cliente`, `paso`, `cambio_estado` |
 
-## Bloque 3. Resultados (Entrega 3)
+## Bloque 3. Resultados
 
-Ya se pueden calcular, porque `cambio_estado` guarda la fecha real de cada cambio. Van en la Entrega 3 porque con los datos de prueba de ahora casi todo saldría vacío.
+Se calculan con `cambio_estado`, que guarda la fecha real de cada cambio. Al principio iban en la Entrega 3, porque con los datos de prueba de entonces casi todo salía vacío; con los de la #83 ya se pueden enseñar y entran en la #40.
 
 | Métrica | Para qué | Cómo se calcula | Tablas |
 |---|---|---|---|
 | Colocadas a los 3, 6 y 12 meses | Ver si el servicio mejora | Para cada plazo N, entre las clientas con `cliente.fecha_alta` de hace al menos N meses: el porcentaje con un cambio a `colocada` antes de cumplir N meses desde el alta. Las que empezaron hace menos no entran, porque aún no han tenido tiempo | `cliente`, `cambio_estado` |
-| Cómo terminan los recorridos | Ver cuántas lo consiguen | De las clientas colocadas o de baja: cuántas terminan (están colocadas, o de baja después de haberlo estado) y cuántas abandonan (de baja sin haber estado nunca colocadas). Así cada clienta cuenta en uno de los dos | `cliente`, `cambio_estado` |
+| Cómo terminan los recorridos | Ver cuántas lo consiguen | De las clientas que hoy están colocadas o de baja: cuántas terminan (están colocadas, o de baja después de haberlo estado) y cuántas abandonan (de baja sin haber estado nunca colocadas). Así cada clienta cuenta en uno de los dos. Una colocada que volvió a activa no ha terminado y no entra | `cliente`, `cambio_estado` |
 | Cuándo y en qué paso abandonan | Actuar antes de ese punto | De las que abandonan: la mediana de días activa desde el alta hasta la baja y el paso que tenían en curso al darse de baja (las tareas se conservan al cerrar el recorrido) | `cambio_estado`, `asignacion`, `tarea_cliente`, `paso` |
 | Tiempo total hasta colocarse | Saber cuánto se tarda de verdad | Mediana de días activa desde el inicio de su primera asignación (`asignacion.fecha_inicio`) hasta el primer cambio a `colocada`. Si se ha colocado más de una vez, cuenta la primera | `asignacion`, `cambio_estado` |
 

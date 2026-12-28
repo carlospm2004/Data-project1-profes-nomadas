@@ -118,6 +118,8 @@ def leer_tareas(
         """
         SELECT t.asignacion_id, t.id, t.estado, t.fecha_inicio, t.fecha_fin,
                a.cliente_id, current_date AS hoy,
+               -- Las versiones de un paso (#39) se agrupan con su original.
+               coalesce(p.version_de, p.id) AS paso_original_id,
                p.nombre, p.depende_de, p.dias_esperados,
                f.id AS fase_id, f.nombre AS fase,
                h.id AS hito_id, h.nombre AS hito, h.orden AS orden_hito,

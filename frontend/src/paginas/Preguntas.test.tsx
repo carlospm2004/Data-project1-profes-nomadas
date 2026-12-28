@@ -1,4 +1,4 @@
-import { render, screen } from '@testing-library/react'
+import { render, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { MemoryRouter } from 'react-router'
 import { expect, test } from 'vitest'
@@ -29,7 +29,7 @@ test('enseña dónde aparece cada pregunta y si está visible', async () => {
   expect(general.textContent).toContain('Visible')
   expect(delPaso.textContent).toContain('Subir tu CV')
   expect(delPaso.textContent).toContain('Oculta')
-  expect(screen.getByRole('status').textContent).toBe('2 preguntas')
+  expect(screen.getByText('2 preguntas')).toBeTruthy()
   expect(
     screen.getByRole('link', { name: `Editar «${DEL_CV.pregunta}»` }).getAttribute('href'),
   ).toBe('/preguntas/2')
@@ -99,15 +99,32 @@ test('los filtros se combinan y se limpian', async () => {
   abrir()
   const donde = await screen.findByLabelText('Dónde aparece')
 
+  // Los pasos salen debajo de su fase
+  expect(within(donde).getByRole('group', { name: 'CV y carta' }).textContent).toBe('Subir tu CV')
   await userEvent.selectOptions(donde, 'Subir tu CV')
   expect(titulos()).toEqual([DEL_CV.pregunta])
   await userEvent.selectOptions(screen.getByLabelText('Estado'), 'Visibles')
   expect(titulos()).toEqual([])
-  expect(screen.getByText('Ninguna pregunta coincide con los filtros.')).toBeTruthy()
+  expect(screen.getByText(/^Ninguna pregunta coincide con estos filtros/)).toBeTruthy()
   await userEvent.selectOptions(donde, 'Generales')
   expect(titulos()).toEqual([PREGUNTA.pregunta])
-  expect(screen.getByRole('status').textContent).toBe('1 pregunta')
+  expect(screen.getByText('1 de 2 preguntas')).toBeTruthy()
 
   await userEvent.click(screen.getByRole('button', { name: 'Limpiar filtros' }))
   expect(titulos()).toHaveLength(2)
+})
+
+test('si el paso elegido se queda sin preguntas, el filtro lo dice', async () => {
+  const respuestas = { [LISTADO]: { datos: [PREGUNTA, DEL_CV] } }
+  simularApi(respuestas)
+  const { unmount } = abrir()
+  await userEvent.selectOptions(await screen.findByLabelText('Dónde aparece'), 'Subir tu CV')
+  unmount()
+
+  // Al volver, su única pregunta se ha borrado
+  respuestas[LISTADO] = { datos: [PREGUNTA] }
+  abrir()
+  const donde = await screen.findByLabelText<HTMLSelectElement>('Dónde aparece')
+  expect(donde.selectedOptions[0].textContent).toBe('Paso sin preguntas')
+  expect(titulos()).toEqual([])
 })

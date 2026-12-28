@@ -6,7 +6,7 @@ import { MemoryRouter } from 'react-router'
 import { expect, test } from 'vitest'
 import App from './App.tsx'
 import { simularApi } from './pruebas/api.ts'
-import { CLIENTA, FASE, FICHA } from './pruebas/datos.ts'
+import { CLIENTA, FASE, FICHA, PREGUNTA } from './pruebas/datos.ts'
 
 const CATALOGOS = {
   'GET /api/programas': { datos: [{ id: 1, nombre: 'crèche' }] },
@@ -98,6 +98,20 @@ const CREAR: Caso[] = [
       await escribir('URL', 'https://example.com/')
     },
   },
+  {
+    tabla: 'preguntas',
+    boton: 'Añadir pregunta',
+    guardar: /Guardar|Crear|Añadir/,
+    api: {
+      'GET /api/preguntas/pasos': { datos: [] },
+      'POST /api/preguntas': { estado: 201, datos: PREGUNTA },
+    },
+    fila: PREGUNTA,
+    async rellenar() {
+      await escribir('Pregunta', '¿Dos?')
+      await escribir('Respuesta', 'Sí.')
+    },
+  },
 ]
 
 test.each(CREAR)('al crear algo en $tabla, se quitan sus filtros para que se vea', async (caso) => {
@@ -109,7 +123,7 @@ test.each(CREAR)('al crear algo en $tabla, se quitan sus filtros para que se vea
     </MemoryRouter>,
   )
   await userEvent.type(await screen.findByRole('searchbox'), 'zzz')
-  expect(screen.queryByRole('table')).toBeNull()
+  expect(screen.getByText(/^Ning[uú]na? .* coincide con estos filtros/)).toBeTruthy()
 
   await userEvent.click(screen.getByRole('link', { name: boton }))
   await within(screen.getByRole('main')).findByRole('button', { name: guardar })
@@ -118,8 +132,8 @@ test.each(CREAR)('al crear algo en $tabla, se quitan sus filtros para que se vea
 
   const enMenu = screen.getAllByRole('link', { name: new RegExp(`^${tabla}$`, 'i') })[0]
   await userEvent.click(enMenu)
-  expect(await screen.findByRole('table')).toBeTruthy()
-  expect(screen.getByRole<HTMLInputElement>('searchbox').value).toBe('')
+  expect((await screen.findByRole<HTMLInputElement>('searchbox')).value).toBe('')
+  expect(screen.queryByText(/coincide con estos filtros/)).toBeNull()
   expect(peticiones.some(({ peticion }) => peticion === `POST /api/${tabla}`)).toBe(true)
 })
 

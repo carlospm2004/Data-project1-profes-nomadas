@@ -104,7 +104,7 @@ def panel(cliente):
             db.execute("DELETE FROM hito WHERE id = ANY(%s)", (hitos_ids,))
 
 
-def nueva(panel, nombre, tareas, estado="activa", alta=100):
+def nueva(panel, nombre, tareas, estado="activa", alta=100, asignar=True):
     """Una clienta del responsable de prueba, con el perfil asignado hace `alta` días
     y sus tareas como se indica: {"A": ("hecha", -30, -20), "B": ("en_curso", -20)}.
     Las que no se indican quedan pendientes."""
@@ -125,8 +125,11 @@ def nueva(panel, nombre, tareas, estado="activa", alta=100):
             " VALUES (%s, 'activa', current_date - %s)",
             (cliente_id, alta),
         )
-    clienta = SimpleNamespace(id=cliente_id, nombre=f"{nombre} Prueba")
+    clienta = SimpleNamespace(id=cliente_id, nombre=f"{nombre} Prueba", tareas={})
     panel.clientas.append(clienta)
+    if not asignar:
+        cambiar_estado(clienta, estado)
+        return clienta
     respuesta = panel.api.post(
         f"/api/clientas/{cliente_id}/asignaciones", json={"perfil_id": panel.perfil_id}
     )
@@ -152,16 +155,21 @@ def nueva(panel, nombre, tareas, estado="activa", alta=100):
                 " fecha_registro = CASE WHEN %s = 'hecha' THEN now() END WHERE id = %s",
                 (estado_tarea, inicio, fin, estado_tarea, tarea_id),
             )
-        if estado != "activa":
-            db.execute(
-                "UPDATE cliente SET estado = %s WHERE id = %s", (estado, cliente_id)
-            )
-            db.execute(
-                "INSERT INTO cambio_estado (cliente_id, estado, fecha)"
-                " VALUES (%s, %s, current_date)",
-                (cliente_id, estado),
-            )
+    cambiar_estado(clienta, estado)
     return clienta
+
+
+def cambiar_estado(clienta, estado, hace=0):
+    """Como lo haría la API: el estado de hoy y su cambio, con fecha."""
+    if estado == "activa" and not hace:
+        return
+    with conectar() as db:
+        db.execute("UPDATE cliente SET estado = %s WHERE id = %s", (estado, clienta.id))
+        db.execute(
+            "INSERT INTO cambio_estado (cliente_id, estado, fecha)"
+            " VALUES (%s, %s, current_date - %s)",
+            (clienta.id, estado, hace),
+        )
 
 
 def documento(clienta, paso, estado="pendiente", subido=0, revisado=None):
@@ -309,3 +317,156 @@ def test_dias_en_revisar_es_la_mediana(panel):
     for dias in (1, 2, 3, 4, 10):
         documento(ana, "B", estado="aceptado", subido=dias + 10, revisado=10)
     assert metricas(panel)["hoy"]["dias_en_revisar"] == {"dias": 3.0, "muestras": 5}
+
+
+# --- Bloque 2: cómo va el proceso ---
+
+
+def test_clientas_por_estado(panel):
+    for nombre, estado in (
+        ("Ana", "activa"),
+        ("Bea", "activa"),
+        ("Cris", "pausada"),
+        ("Dora", "colocada"),
+        ("Eva", "baja"),
+    ):
+        nueva(panel, nombre, {"A": ("en_curso", -1)}, estado)
+    assert metricas(panel)["proceso"]["por_estado"] == {
+        "activa": 2,
+        "pausada": 1,
+        "colocada": 1,
+        "baja": 1,
+    }
+
+
+def test_clientas_por_ritmo(panel):
+    # Desde H1: p75 = 10 días y p90 = 20 días.
+    nueva(panel, "Ana", {"A": ("hecha", -30, -25), "B": ("en_curso", -25)})  # empujón
+    nueva(panel, "Bea", {"A": ("hecha", -20, -15), "B": ("en_curso", -15)})  # lenta
+    nueva(panel, "Cris", {"A": ("hecha", -10, -5), "B": ("en_curso", -5)})  # bien
+    nueva(panel, "Dora", {"A": ("en_curso", -3)})  # sin datos: aún no ha hecho H1
+    nueva(panel, "Eva", {"A": ("hecha", -30, -25)}, "pausada")  # no cuenta
+    assert metricas(panel)["proceso"]["por_ritmo"] == {
+        "bien": 1,
+        "lento": 1,
+        "empujon": 1,
+        "con_datos": 3,
+        "sin_datos": 1,
+    }
+
+
+def test_clientas_por_fase_y_sin_perfil(panel):
+    nueva(panel, "Ana", {"A": ("en_curso", -1)})
+    nueva(panel, "Bea", {"A": ("hecha", -5, -3), "B": ("en_curso", -3)}, "pausada")
+    # Ya lo ha hecho todo: no está en ninguna fase.
+    nueva(panel, "Cris", {p: ("hecha", -9, -8) for p in PASOS})
+    nueva(panel, "Dora", {}, asignar=False)
+    nueva(panel, "Eva", {}, "baja", asignar=False)  # de baja: no le falta perfil
+    proceso = metricas(panel)["proceso"]
+    assert [(f["fase"], f["clientas"]) for f in proceso["por_fase"]] == [
+        (PREFIJO + "Fase", 2)
+    ]
+    assert proceso["sin_perfil"] == 1
+
+
+HECHOS_25_50_75_100_0 = [
+    {"A": ("hecha", -9, -8)},
+    {"A": ("hecha", -9, -8), "B": ("hecha", -8, -7)},
+    {"A": ("hecha", -9, -8), "B": ("hecha", -8, -7), "C": ("hecha", -7, -6)},
+    {p: ("hecha", -9, -8) for p in PASOS},
+    {"A": ("en_curso", -1)},
+]
+
+
+def test_avance_medio_con_pocos_recorridos_solo_da_el_recuento(panel):
+    for numero, tareas in enumerate(HECHOS_25_50_75_100_0[:4]):
+        nueva(panel, f"Clienta{numero}", tareas)
+    proceso = metricas(panel)["proceso"]
+    assert proceso["avance_por_perfil"] == [
+        {
+            "id": panel.perfil_id,
+            "nombre": PREFIJO + "Perfil métricas",
+            "porcentaje": None,
+            "clientas": 4,
+        }
+    ]
+
+
+def test_avance_medio_por_perfil_y_por_fase(panel):
+    for numero, tareas in enumerate(HECHOS_25_50_75_100_0):
+        nueva(panel, f"Clienta{numero}", tareas)
+    # Una omitida no cuenta: A hecha y B omitida es 1 de 3 (33,3 %).
+    nueva(panel, "Omite", {"A": ("hecha", -9, -8), "B": ("omitida",)})
+    # (25 + 50 + 75 + 100 + 0 + 33,3) / 6 = 47,2 %
+    proceso = metricas(panel)["proceso"]
+    assert [(a["porcentaje"], a["clientas"]) for a in proceso["avance_por_perfil"]] == [
+        (47.2, 6)
+    ]
+    # El perfil tiene una sola fase: su avance es el mismo.
+    assert [(a["porcentaje"], a["clientas"]) for a in proceso["avance_por_fase"]] == [
+        (47.2, 6)
+    ]
+
+
+def test_donde_se_atascan(panel):
+    nueva(panel, "Ana", {"A": ("hecha", -30, -25), "B": ("en_curso", -25)})  # retraso
+    nueva(panel, "Bea", {"A": ("hecha", -9, -5), "B": ("en_curso", -5)})
+    nueva(panel, "Cris", {"A": ("hecha", -9, -8), "D": ("en_curso", -2)})
+    atascos = metricas(panel)["proceso"]["atascos"]
+    assert [(a["paso"], a["en_curso"], a["con_retraso"]) for a in atascos] == [
+        (PREFIJO + "B", 2, 1),
+        (PREFIJO + "D", 1, 0),
+    ]
+
+
+def test_tiempo_por_paso(panel):
+    # A tardó 2, 4, 6, 8 y 10 días: mediana 6, p75 8 y p90 9,2.
+    for dias in (2, 4, 6, 8, 10):
+        nueva(panel, f"Tarda{dias}", {"A": ("hecha", -20, -20 + dias)})
+    tiempos = metricas(panel)["proceso"]["tiempo_por_paso"]
+    assert [t for t in tiempos if t["paso"] == PREFIJO + "A"] == [
+        {
+            "paso_id": tiempos[0]["paso_id"],
+            "paso": PREFIJO + "A",
+            "dias_esperados": 5,
+            "mediana": 6.0,
+            "p75": 8.0,
+            "p90": 9.2,
+            "muestras": 5,
+        }
+    ]
+
+
+def test_tiempo_por_paso_sin_pausas_y_con_las_versiones_anteriores(panel):
+    clientas = [
+        nueva(panel, f"Clienta{n}", {"A": ("hecha", -20, -10)}) for n in range(5)
+    ]
+    # Estuvieron 4 días en pausa mientras hacían A: tardaron 6 días, no 10.
+    for clienta in clientas:
+        cambiar_estado(clienta, "pausada", hace=18)
+        cambiar_estado(clienta, "activa", hace=14)
+    # Al editar A, las tareas hechas pasan a una copia: siguen contando con A,
+    # comparadas con los días esperados de ahora.
+    respuesta = panel.api.patch(
+        f"/api/pasos/{id_del_paso(panel, 'A')}",
+        json={"dias_esperados": 7, "clientas": []},
+    )
+    assert respuesta.status_code == 200
+    tiempo = next(
+        t
+        for t in metricas(panel)["proceso"]["tiempo_por_paso"]
+        if t["paso"] == PREFIJO + "A"
+    )
+    assert (tiempo["mediana"], tiempo["dias_esperados"], tiempo["muestras"]) == (
+        6.0,
+        7,
+        5,
+    )
+
+
+def id_del_paso(panel, nombre):
+    with conectar() as db:
+        return db.execute(
+            "SELECT id FROM paso WHERE nombre = %s AND version_de IS NULL",
+            (PREFIJO + nombre,),
+        ).fetchone()[0]

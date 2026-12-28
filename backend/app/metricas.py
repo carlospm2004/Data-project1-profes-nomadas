@@ -7,7 +7,9 @@ Cada número lleva cuántas clientas, tareas o documentos incluye. Con menos de
 MINIMO, las medianas, medias y porcentajes vienen vacíos y solo se da el recuento.
 """
 
-from statistics import median
+from collections import Counter, defaultdict
+from math import ceil, floor
+from statistics import mean, median
 from typing import Annotated
 
 import psycopg
@@ -15,7 +17,14 @@ from fastapi import APIRouter, Depends, Query
 from pydantic import BaseModel
 
 from app.db import obtener_conexion
-from app.progreso import MINIMO_PROFES, calcular_avance, leer_plazos, leer_tareas
+from app.pausas import contar_dias_activa, leer_paradas
+from app.progreso import (
+    MINIMO_PROFES,
+    buscar_fase_actual,
+    calcular_avance,
+    leer_plazos,
+    leer_tareas,
+)
 
 router = APIRouter(tags=["metricas"])
 Conexion = Annotated[psycopg.Connection, Depends(obtener_conexion)]
@@ -63,9 +72,73 @@ class Hoy(BaseModel):
     espera: Espera
 
 
+class PorEstado(BaseModel):
+    activa: int
+    pausada: int
+    colocada: int
+    baja: int
+
+
+class PorRitmo(BaseModel):
+    """De las activas con recorrido abierto. Las «sin-datos» no entran en el reparto."""
+
+    bien: int
+    lento: int
+    empujon: int
+    con_datos: int  # bien + lento + empujon
+    sin_datos: int
+
+
+class ClientasEnFase(BaseModel):
+    fase_id: int
+    fase: str
+    clientas: int
+
+
+class AvanceMedio(BaseModel):
+    """Media de lo hecho, en %, con cuántos recorridos incluye."""
+
+    id: int
+    nombre: str
+    porcentaje: float | None  # vacío si hay menos de MINIMO recorridos
+    clientas: int
+
+
+class Atasco(BaseModel):
+    paso_id: int  # el paso original: sus versiones anteriores cuentan con él
+    paso: str
+    en_curso: int
+    con_retraso: int
+
+
+class TiempoPorPaso(BaseModel):
+    paso_id: int
+    paso: str
+    dias_esperados: int | None
+    # Vacíos si hay menos de MINIMO tareas hechas.
+    mediana: float | None
+    p75: float | None
+    p90: float | None
+    muestras: int
+
+
+class Proceso(BaseModel):
+    """Bloque 2: cómo va el proceso."""
+
+    por_estado: PorEstado
+    por_ritmo: PorRitmo
+    por_fase: list[ClientasEnFase]
+    sin_perfil: int
+    avance_por_perfil: list[AvanceMedio]
+    avance_por_fase: list[AvanceMedio]
+    atascos: list[Atasco]
+    tiempo_por_paso: list[TiempoPorPaso]
+
+
 class Metricas(BaseModel):
     clientas: int  # cuántas entran con los filtros
     hoy: Hoy
+    proceso: Proceso
 
 
 # --- Filtros ---
@@ -91,11 +164,13 @@ def leer_clientas(conexion: psycopg.Connection, filtros: Filtros) -> list[dict]:
                c.id, c.estado, c.programa_id, pais.codigo_iso AS destino, c.fecha_alta,
                coalesce(trim(cc.nombre || ' ' || coalesce(cc.apellidos, '')),
                         'Clienta ' || c.id) AS nombre,
-               a.id AS asignacion_id, a.fecha_fin AS recorrido_cerrado
+               a.id AS asignacion_id, a.fecha_fin AS recorrido_cerrado,
+               a.perfil_id, perfil.nombre AS perfil
         FROM cliente c
         JOIN pais ON pais.id = c.pais_destino_id
         LEFT JOIN cliente_contacto cc ON cc.cliente_id = c.id
         LEFT JOIN asignacion a ON a.cliente_id = c.id
+        LEFT JOIN perfil ON perfil.id = a.perfil_id
         WHERE (%(programa)s::int IS NULL OR c.programa_id = %(programa)s)
           AND (%(destino)s::int IS NULL OR c.pais_destino_id = %(destino)s)
           AND (%(responsable)s::int IS NULL OR c.responsable_id = %(responsable)s)
@@ -112,6 +187,49 @@ def leer_clientas(conexion: psycopg.Connection, filtros: Filtros) -> list[dict]:
 def mediana(valores: list[float]) -> Mediana:
     dias = round(median(valores), 1) if len(valores) >= MINIMO else None
     return Mediana(dias=dias, muestras=len(valores))
+
+
+def percentil(valores: list[float], q: float) -> float:
+    """Con interpolación lineal, como percentile_cont de PostgreSQL."""
+    ordenados = sorted(valores)
+    posicion = (len(ordenados) - 1) * q
+    abajo, arriba = floor(posicion), ceil(posicion)
+    peso = posicion - abajo
+    return round(ordenados[abajo] * (1 - peso) + ordenados[arriba] * peso, 1)
+
+
+def en_marcha(clienta: dict) -> bool:
+    """Activa o en pausa, con su recorrido abierto."""
+    return (
+        clienta["estado"] in ("activa", "pausada")
+        and clienta["asignacion_id"] is not None
+        and clienta["recorrido_cerrado"] is None
+    )
+
+
+def proporcion(tareas: list[dict]) -> float | None:
+    """Lo hecho entre lo que cuenta: los omitidos no cuentan, ni arriba ni abajo."""
+    cuentan = [t for t in tareas if t["estado"] != "omitida"]
+    if not cuentan:
+        return None
+    return sum(t["estado"] == "hecha" for t in cuentan) / len(cuentan)
+
+
+def media_avance(grupos: dict[tuple[int, str], list[float]]) -> list[AvanceMedio]:
+    return sorted(
+        (
+            AvanceMedio(
+                id=id_,
+                nombre=nombre,
+                porcentaje=round(mean(valores) * 100, 1)
+                if len(valores) >= MINIMO
+                else None,
+                clientas=len(valores),
+            )
+            for (id_, nombre), valores in grupos.items()
+        ),
+        key=lambda a: a.nombre,
+    )
 
 
 # --- Bloque 1 ---
@@ -171,6 +289,140 @@ def calcular_hoy(
     )
 
 
+# --- Bloque 2 ---
+
+
+def calcular_proceso(
+    conexion: psycopg.Connection,
+    clientas: list[dict],
+    tareas: dict[int, list[dict]],
+    hoy: Hoy,
+) -> Proceso:
+    plazos = leer_plazos(conexion)
+    estados = Counter(c["estado"] for c in clientas)
+    ritmos: Counter = Counter()
+    por_fase: Counter = Counter()
+    nombres_fase: dict[int, str] = {}
+    por_perfil: dict[tuple[int, str], list[float]] = defaultdict(list)
+    fases: dict[tuple[int, str], list[float]] = defaultdict(list)
+    en_curso: Counter = Counter()
+    for clienta in clientas:
+        if not en_marcha(clienta):
+            continue
+        suyas = tareas.get(clienta["asignacion_id"], [])
+        if clienta["estado"] == "activa":
+            ritmo = calcular_avance(clienta, suyas, plazos).ritmo
+            ritmos[ritmo.resultado if ritmo else "sin-datos"] += 1
+            for t in suyas:
+                if t["estado"] == "en_curso":
+                    en_curso[t["paso_original_id"]] += 1
+        fase, _ = buscar_fase_actual(suyas)
+        if fase:
+            por_fase[fase.id] += 1
+            nombres_fase[fase.id] = fase.nombre
+        if (avance := proporcion(suyas)) is not None:
+            por_perfil[(clienta["perfil_id"], clienta["perfil"])].append(avance)
+        for fase_id, nombre in dict.fromkeys((t["fase_id"], t["fase"]) for t in suyas):
+            de_la_fase = [t for t in suyas if t["fase_id"] == fase_id]
+            if (avance := proporcion(de_la_fase)) is not None:
+                fases[(fase_id, nombre)].append(avance)
+
+    # Dónde se atascan: los mismos retrasos que «Pasos con retraso hoy».
+    original = {
+        t["id"]: t["paso_original_id"] for lista in tareas.values() for t in lista
+    }
+    con_retraso = Counter(original[r.tarea_id] for r in hoy.pasos_con_retraso)
+    nombres_paso = leer_nombres_de_pasos(conexion, set(en_curso))
+    atascos = sorted(
+        (
+            Atasco(
+                paso_id=paso_id,
+                paso=nombres_paso[paso_id]["nombre"],
+                en_curso=n,
+                con_retraso=con_retraso[paso_id],
+            )
+            for paso_id, n in en_curso.items()
+        ),
+        key=lambda a: (-a.con_retraso, -a.en_curso, a.paso),
+    )
+
+    return Proceso(
+        por_estado=PorEstado(**{e: estados[e] for e in PorEstado.model_fields}),
+        por_ritmo=PorRitmo(
+            bien=ritmos["bien"],
+            lento=ritmos["lento"],
+            empujon=ritmos["empujon"],
+            con_datos=ritmos["bien"] + ritmos["lento"] + ritmos["empujon"],
+            sin_datos=ritmos["sin-datos"],
+        ),
+        por_fase=sorted(
+            (
+                ClientasEnFase(fase_id=id_, fase=nombres_fase[id_], clientas=n)
+                for id_, n in por_fase.items()
+            ),
+            key=lambda f: (-f.clientas, f.fase),
+        ),
+        sin_perfil=sum(
+            c["estado"] in ("activa", "pausada") and not en_marcha(c) for c in clientas
+        ),
+        avance_por_perfil=media_avance(por_perfil),
+        avance_por_fase=media_avance(fases),
+        atascos=atascos,
+        tiempo_por_paso=calcular_tiempos(conexion, clientas),
+    )
+
+
+def leer_nombres_de_pasos(
+    conexion: psycopg.Connection, ids: set[int]
+) -> dict[int, dict]:
+    filas = conexion.execute(
+        "SELECT id, nombre, dias_esperados FROM paso WHERE id = ANY(%s)", (list(ids),)
+    ).fetchall()
+    return {f["id"]: f for f in filas}
+
+
+def calcular_tiempos(
+    conexion: psycopg.Connection, clientas: list[dict]
+) -> list[TiempoPorPaso]:
+    """Días activa entre el inicio y el fin de cada tarea hecha, por paso original.
+
+    Entran todos los recorridos, también los cerrados y los de un perfil anterior.
+    """
+    ids = [c["id"] for c in clientas]
+    asignaciones = [
+        f["id"]
+        for f in conexion.execute(
+            "SELECT id FROM asignacion WHERE cliente_id = ANY(%s)", (ids,)
+        ).fetchall()
+    ]
+    paradas = leer_paradas(conexion, ids)
+    dias: dict[int, list[float]] = defaultdict(list)
+    for lista in leer_tareas(conexion, asignaciones).values():
+        for t in lista:
+            if t["estado"] == "hecha" and t["fecha_inicio"] and t["fecha_fin"]:
+                dias[t["paso_original_id"]].append(
+                    contar_dias_activa(
+                        t["fecha_inicio"], t["fecha_fin"], paradas[t["cliente_id"]]
+                    )
+                )
+    pasos = leer_nombres_de_pasos(conexion, set(dias))
+    tiempos = []
+    for paso_id, valores in dias.items():
+        bastantes = len(valores) >= MINIMO
+        tiempos.append(
+            TiempoPorPaso(
+                paso_id=paso_id,
+                paso=pasos[paso_id]["nombre"],
+                dias_esperados=pasos[paso_id]["dias_esperados"],
+                mediana=round(median(valores), 1) if bastantes else None,
+                p75=percentil(valores, 0.75) if bastantes else None,
+                p90=percentil(valores, 0.90) if bastantes else None,
+                muestras=len(valores),
+            )
+        )
+    return sorted(tiempos, key=lambda t: (-t.muestras, t.paso))
+
+
 # --- Endpoint ---
 
 
@@ -179,6 +431,9 @@ def ver_metricas(conexion: Conexion, filtros: Annotated[Filtros, Query()]) -> Me
     clientas = leer_clientas(conexion, filtros)
     abiertas = [c["asignacion_id"] for c in clientas if c["asignacion_id"]]
     tareas = leer_tareas(conexion, abiertas)
+    hoy = calcular_hoy(conexion, clientas, tareas)
     return Metricas(
-        clientas=len(clientas), hoy=calcular_hoy(conexion, clientas, tareas)
+        clientas=len(clientas),
+        hoy=hoy,
+        proceso=calcular_proceso(conexion, clientas, tareas, hoy),
     )

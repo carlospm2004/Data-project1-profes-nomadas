@@ -29,6 +29,7 @@ const DIBUJOS = {
   ir: 'M4 12h16m-7-7 7 7-7 7',
   volver: 'M20 12H4m7-7-7 7 7 7',
   siguiente: 'm9 6 6 6-6 6',
+  salir: 'M5 19 19 5M7 5h12v12',
   abajo: 'M6 9l6 6 6-6',
   arriba: 'M6 15l6-6 6 6',
   pausa: 'M8 5v14m8-14v14',

@@ -19,11 +19,17 @@ export type DatosPregunta = Pick<
   'pregunta' | 'respuesta' | 'activa' | 'paso_id' | 'orden'
 >
 
+/** Una pregunta como la ve la profe: solo le llegan las visibles. */
+export type PreguntaDeClienta = Pick<Pregunta, 'id' | 'pregunta' | 'respuesta' | 'paso'>
+
 /** Un paso al que se le puede añadir una pregunta. */
 export type PasoElegible = { id: number; nombre: string; fase_id: number; fase: string }
 
 export const listarPreguntas = (): Promise<Pregunta[]> => pedir('/api/preguntas')
 export const listarPasos = (): Promise<PasoElegible[]> => pedir('/api/preguntas/pasos')
+/** Las generales y las de su recorrido. */
+export const listarPreguntasDeClienta = (clientaId: number): Promise<PreguntaDeClienta[]> =>
+  pedir(`/api/clientas/${clientaId}/preguntas`)
 /** Sin orden, queda la última. */
 export const crearPregunta = (
   datos: Omit<DatosPregunta, 'orden'> & { orden?: number },
@@ -57,6 +63,14 @@ export function filtrarPreguntas(preguntas: Pregunta[], { texto, donde, estado }
       simplificar(`${p.pregunta}\n${p.respuesta}`).includes(buscado) &&
       (!donde || (donde === 'generales' ? p.paso_id === null : p.paso_id === Number(donde))) &&
       (!estado || p.activa === (estado === 'visibles')),
+  )
+}
+
+/** Las que llevan ese texto en lo que ve la profe: la pregunta, la respuesta o el paso. */
+export function buscarPreguntas(preguntas: PreguntaDeClienta[], texto: string) {
+  const buscado = simplificar(texto.trim())
+  return preguntas.filter((p) =>
+    simplificar(`${p.pregunta}\n${p.respuesta}\n${p.paso ?? ''}`).includes(buscado),
   )
 }
 

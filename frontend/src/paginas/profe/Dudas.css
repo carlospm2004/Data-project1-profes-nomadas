@@ -1,0 +1,40 @@
+/* Dudas en el portal, según DESIGN.md y el mockup. Los colores salen de las variables de index.css. */
+
+.buscar-dudas {
+  margin: 0 3px;
+}
+
+.buscar-dudas input {
+  width: 100%;
+  min-height: 44px;
+  padding: 0 13px 0 41px;
+  border: 1px solid var(--pn-borde);
+  border-radius: var(--pn-radio-campo);
+  background: var(--pn-blanco) url('../../recursos/buscar.svg') no-repeat left 12px center;
+  color: var(--pn-texto);
+  font: inherit;
+  font-size: 16px;
+  font-weight: 400;
+}
+
+.escribir-equipo {
+  display: grid;
+  gap: 8px;
+}
+
+.escribir-equipo h2 {
+  font-size: 20px;
+}
+
+.escribir-equipo p:not(.alerta) {
+  color: var(--pn-gris);
+}
+
+.escribir-equipo .boton {
+  min-height: 50px;
+  margin-top: 4px;
+}
+
+.escribir-equipo .boton:disabled {
+  cursor: not-allowed;
+}

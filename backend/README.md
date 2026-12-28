@@ -76,6 +76,7 @@ Si el contenedor `api` de Docker está encendido, ocupa el puerto 8000: apágalo
 | `POST /api/preguntas` | Pregunta nueva: `pregunta`, `respuesta`, `paso_id` (sin él, general), `activa` (sin ella, visible) y `orden` (sin él, la última). `422` si un texto está vacío o el paso no está en la plantilla |
 | `PATCH /api/preguntas/{id}` | Cambiar solo lo que se envía: los textos, ocultarla o mostrarla (`activa`), moverla (`orden`) o pasarla a otro paso (`paso_id`; con `null`, general) |
 | `DELETE /api/preguntas/{id}` | Borrarla. No se puede deshacer |
+| `GET /api/clientas/{cliente_id}/preguntas` | Las que ve una clienta (#52): las visibles generales y, después, las de los pasos de su recorrido, cada una con el nombre de su `paso` (nulo si es general). `404` si la clienta no existe |
 
 La documentación completa se genera sola en http://localhost:8000/docs.
 

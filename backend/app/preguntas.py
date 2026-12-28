@@ -70,6 +70,13 @@ class PasoElegible(BaseModel):
     fase: str
 
 
+class PreguntaDeClienta(BaseModel):
+    id: int
+    pregunta: str
+    respuesta: str
+    paso: str | None  # vacío si es general
+
+
 def error(codigo: int, mensaje: str) -> HTTPException:
     return HTTPException(status_code=codigo, detail=mensaje)
 
@@ -208,3 +215,41 @@ def borrar_pregunta(pregunta_id: int, conexion: Conexion) -> None:
     buscar(conexion, pregunta_id)
     conexion.execute("DELETE FROM faq WHERE id = %s", (pregunta_id,))
     conexion.commit()
+
+
+# --- Portal de la profe ---
+
+
+@router.get("/api/clientas/{cliente_id}/preguntas")
+def preguntas_de_una_clienta(
+    cliente_id: int, conexion: Conexion
+) -> list[PreguntaDeClienta]:
+    """Las visibles: primero las generales y después las de su recorrido, en su orden.
+
+    El recorrido es el abierto o, si no hay, el último cerrado, como al verlo.
+    """
+    if not conexion.execute(
+        "SELECT 1 FROM cliente WHERE id = %s", (cliente_id,)
+    ).fetchone():
+        raise error(status.HTTP_404_NOT_FOUND, "No se encontró la clienta.")
+    return conexion.execute(
+        """
+        WITH recorrido AS (
+            SELECT id, perfil_id FROM asignacion WHERE cliente_id = %s
+            ORDER BY fecha_fin DESC NULLS FIRST, id DESC LIMIT 1
+        ), pasos AS (
+            SELECT p.id, p.nombre,
+                   row_number() OVER (ORDER BY pf.orden, p.fase_id, p.orden) AS posicion
+            FROM recorrido r
+            JOIN tarea_cliente t ON t.asignacion_id = r.id
+            JOIN paso p ON p.id = t.paso_id
+            LEFT JOIN perfil_fase pf
+                ON pf.fase_id = p.fase_id AND pf.perfil_id = r.perfil_id
+        )
+        SELECT q.id, q.pregunta, q.respuesta, pasos.nombre AS paso
+        FROM faq q LEFT JOIN pasos ON pasos.id = q.paso_id
+        WHERE q.activa AND (q.paso_id IS NULL OR pasos.id IS NOT NULL)
+        ORDER BY pasos.posicion NULLS FIRST, q.orden, q.id
+        """,
+        (cliente_id,),
+    ).fetchall()

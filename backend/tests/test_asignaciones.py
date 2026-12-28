@@ -18,6 +18,7 @@ from tests.test_tareas import (
 from tests.test_tareas import recorrido  # noqa: F401 (es una fixture)
 
 SIN_PERFIL = "La clienta no tiene un perfil asignado."
+CAMPOS = ("asignacion_id", "pasos_hechos", "pasos_omitidos", "documentos")
 HA_CAMBIADO = "Su recorrido ha cambiado. Cierra la ventana y vuelve a intentarlo."
 
 
@@ -28,7 +29,7 @@ def ver(clienta):  # noqa: F811
 def quitar(clienta, visto=None):  # noqa: F811
     """Lo quita como lo haría la pantalla: con lo que se acaba de consultar."""
     visto = visto or ver(clienta).json()
-    cuerpo = {c: visto[c] for c in ("asignacion_id", "pasos_hechos", "documentos")}
+    cuerpo = {c: visto[c] for c in CAMPOS}
     return clienta.api.post(
         f"/api/clientas/{clienta.cliente_id}/perfil/quitar", json=cuerpo
     )
@@ -84,6 +85,7 @@ def test_dice_lo_que_ha_hecho_con_su_perfil(clienta):  # noqa: F811
     assert datos == {
         "asignacion_id": clienta.asignacion_id,
         "pasos_hechos": 1,
+        "pasos_omitidos": 0,
         "documentos": 3,
         "documentos_pendientes": 1,
     }
@@ -117,6 +119,18 @@ def test_con_un_documento_tambien_se_conserva(clienta, estado):  # noqa: F811
     assert quitar(clienta).status_code == 200
     assert cierre(clienta) == 0
     assert contar("documento", clienta) == 1
+
+
+def test_con_un_paso_omitido_tambien_se_conserva(clienta):  # noqa: F811
+    poner(clienta, AL_EMPEZAR)
+    assert cambiar(clienta, "A1", "omitida").status_code == 200
+    antes, visto = leer(clienta), ver(clienta).json()
+    assert (visto["pasos_hechos"], visto["pasos_omitidos"]) == (0, 1)
+    assert quitar(clienta).status_code == 200
+    assert cierre(clienta) == 0
+    assert [a["pasos_omitidos"] for a in anteriores(clienta)] == [1]
+    assert seguir(clienta).status_code == 201
+    assert leer(clienta) == antes
 
 
 @pytest.mark.parametrize("con_pasos", [True, False])
@@ -168,6 +182,7 @@ def test_puede_seguir_donde_lo_dejo(clienta):  # noqa: F811
             "asignacion_id": clienta.asignacion_id,
             "fecha_fin": dia(0).isoformat(),
             "pasos_hechos": 1,
+            "pasos_omitidos": 0,
             "documentos": 1,
         }
     ]
@@ -270,9 +285,10 @@ def test_sin_perfil_no_hay_nada_que_quitar(clienta):  # noqa: F811
     "cambio",
     [
         lambda c: cambiar(c, "A2", "hecha"),
+        lambda c: cambiar(c, "A2", "omitida"),
         lambda c: documento(c, "A2"),
     ],
-    ids=["paso", "documento"],
+    ids=["paso", "omitido", "documento"],
 )
 def test_si_ha_avanzado_mientras_tanto_no_se_quita(clienta, cambio):  # noqa: F811
     visto = ver(clienta).json()
@@ -302,6 +318,28 @@ def test_una_colocada_conserva_su_recorrido(clienta):  # noqa: F811
     assert ver(clienta).json() == visto
 
 
+@pytest.mark.parametrize("volver", ["deshacer", "activa"])
+def test_no_vuelve_un_perfil_quitado_de_otro_programa(clienta, volver):  # noqa: F811
+    """Todo el mismo día: se le quita, cambia de programa, se coloca y vuelve."""
+    assert quitar(clienta).status_code == 200
+    ruta = f"/api/clientas/{clienta.cliente_id}"
+    programa = clienta.api.get(ruta).json()["programa_id"]
+    with conectar() as db:
+        otro = db.execute(
+            "SELECT id FROM programa WHERE id <> %s ORDER BY id LIMIT 1", (programa,)
+        ).fetchone()[0]
+    assert clienta.api.patch(ruta, json={"programa_id": otro}).status_code == 200
+    assert pasar_a(clienta, "colocada").status_code == 200
+    respuesta = (
+        deshacer(clienta, "colocada")
+        if volver == "deshacer"
+        else pasar_a(clienta, "activa")
+    )
+    assert respuesta.status_code == 200
+    assert respuesta.json()["perfil"] is None
+    assert cierre(clienta) == 0
+
+
 def test_a_una_de_baja_no_se_le_quita(clienta):  # noqa: F811
     visto = ver(clienta).json()
     ruta = f"/api/clientas/{clienta.cliente_id}"
@@ -314,13 +352,18 @@ def test_a_una_de_baja_no_se_le_quita(clienta):  # noqa: F811
 def test_quitar_a_una_clienta_que_no_existe(cliente):
     ruta = "/api/clientas/999999/perfil"
     assert cliente.get(ruta).status_code == 404
-    cuerpo = {"asignacion_id": 1, "pasos_hechos": 0, "documentos": 0}
+    cuerpo = dict.fromkeys(CAMPOS, 0) | {"asignacion_id": 1}
     assert cliente.post(f"{ruta}/quitar", json=cuerpo).status_code == 404
 
 
 @pytest.mark.parametrize(
     "cambio",
-    [{"asignacion_id": 0}, {"pasos_hechos": -1}, {"documentos": None}],
+    [
+        {"asignacion_id": 0},
+        {"pasos_hechos": -1},
+        {"pasos_omitidos": -1},
+        {"documentos": None},
+    ],
 )
 def test_datos_no_validos(clienta, cambio):  # noqa: F811
     assert quitar(clienta, ver(clienta).json() | cambio).status_code == 422

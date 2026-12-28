@@ -28,6 +28,7 @@ class Clienta(BaseModel):
     estado: str
     programa: str
     destino: str
+    responsable: str | None
     perfil: str | None
     avance: Avance
 
@@ -37,11 +38,13 @@ def listar_clientas(conexion: Conexion) -> list[Clienta]:
     filas = conexion.execute(
         """
         SELECT c.id, cc.nombre, cc.apellidos, c.estado,
-               p.nombre AS programa, pd.nombre AS destino, pf.nombre AS perfil
+               p.nombre AS programa, pd.nombre AS destino, u.nombre AS responsable,
+               pf.nombre AS perfil
         FROM cliente AS c
         LEFT JOIN cliente_contacto AS cc ON cc.cliente_id = c.id
         JOIN programa AS p ON p.id = c.programa_id
         JOIN pais AS pd ON pd.id = c.pais_destino_id
+        LEFT JOIN usuario AS u ON u.id = c.responsable_id
         LEFT JOIN asignacion AS a ON a.cliente_id = c.id AND a.fecha_fin IS NULL
         LEFT JOIN perfil AS pf ON pf.id = a.perfil_id
         ORDER BY c.id

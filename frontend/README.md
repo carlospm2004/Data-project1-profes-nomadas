@@ -27,7 +27,7 @@ src/
 ├── estilos/       Estilos comunes: componentes.css (tarjetas, botones, tablas…), formularios.css y recorridos.css (fases, pasos y perfiles)
 ├── formato.ts     Cómo se escriben las fechas, los días y los programas
 ├── recursos/      Dibujos del mockup: sellos de los países, trayecto y saludo
-├── api/           Llamadas a la API, por tema (clientas.ts, contenidos.ts, fases.ts, perfiles.ts, paises.ts, preguntas.ts) y peticiones.ts, común a todas
+├── api/           Llamadas a la API, por tema (clientas.ts, contenidos.ts, fases.ts, perfiles.ts, paises.ts, preguntas.ts, contacto.ts…) y peticiones.ts, común a todas
 ├── componentes/   Piezas que usan varias pantallas (ver «Componentes comunes»)
 ├── zonas/         Las dos zonas de la webapp
 │   ├── Panel.tsx      Panel del admin: barra de arriba y menú lateral (con Panel.css)
@@ -70,7 +70,9 @@ Mientras no hay login, un botón cambia de una zona a otra y cada una usa un usu
 | `Etiqueta`, `EtiquetaEstado` | Dato corto con color. `EtiquetaEstado` es la del estado de una clienta |
 | `Semaforo` | «Va bien», «Va lento», «Necesita un empujón» o «Sin datos todavía» |
 | `BarraProgreso` | Avance con un tramo por fase, o con uno solo |
+| `Filtros` | Buscador y desplegables encima de una tabla. Se usa con `useFiltros` (`filtros.ts`), que recuerda lo elegido hasta recargar la página |
 | `Confirmar` | Ventana que pide confirmación antes de borrar. Usa `Ventana`, que sirve para cualquier otra |
+| `ElegirClientas` | Ventana con casillas para elegir qué clientas reciben un cambio. La usa `CambiarPaso` al editar, añadir o quitar un paso |
 | `Cargando`, `MensajeError`, `SinDatos`, `Aviso` | Los estados de una pantalla con datos y el aviso amarillo (`Mensajes.tsx`) |
 | `SinActualizar` | Aviso de que el cambio está guardado, pero no se ha podido volver a pedir lo que se ve |
 | `FasesRecorrido` | Las fases de un recorrido, desplegables. Las actuales salen abiertas; cada zona pinta sus pasos |

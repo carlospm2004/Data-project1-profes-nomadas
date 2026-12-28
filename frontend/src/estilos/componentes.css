@@ -460,6 +460,10 @@ button.etiqueta:hover {
   color: var(--pn-texto);
 }
 
+.ventana.ancha {
+  width: min(700px, calc(100vw - 32px));
+}
+
 .ventana::backdrop {
   background: rgb(46 43 38 / 47%);
 }

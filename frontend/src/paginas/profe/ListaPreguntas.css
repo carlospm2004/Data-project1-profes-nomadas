@@ -1,0 +1,51 @@
+/* Preguntas que se despliegan en el portal. Los colores salen de las variables de index.css. */
+
+.preguntas-portal summary .icono-linea {
+  color: var(--pn-gris);
+}
+
+.preguntas-portal details + details {
+  border-top: 1px solid var(--pn-borde);
+}
+
+.preguntas-portal summary {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  min-height: 44px;
+  margin-inline: -8px;
+  padding: 8px;
+  border-radius: var(--pn-radio-campo);
+  list-style: none;
+  cursor: pointer;
+}
+
+.preguntas-portal summary:hover {
+  background: var(--pn-crema);
+}
+
+.preguntas-portal summary::-webkit-details-marker {
+  display: none;
+}
+
+.preguntas-portal h3 {
+  font-size: 16px;
+}
+
+/* El paso de la pregunta, debajo de ella */
+.preguntas-portal summary .nota {
+  display: block;
+  margin-top: 4px;
+  font-size: 13px;
+}
+
+.preguntas-portal [open] summary .icono-linea {
+  rotate: 180deg;
+}
+
+.preguntas-portal p {
+  padding-bottom: 12px;
+  color: var(--pn-gris);
+  white-space: pre-line; /* conserva los saltos de línea que se escribieron */
+}

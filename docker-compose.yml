@@ -34,6 +34,8 @@ services:
       POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Falta POSTGRES_PASSWORD en .env}
       # Carpeta de los ficheros subidos (vídeos y documentos); luego será el bucket.
       ALMACENAMIENTO_DIR: /app/ficheros
+      # WhatsApp del equipo. Sin él, el botón del portal sale desactivado.
+      WHATSAPP_NUMERO: ${WHATSAPP_NUMERO:-}
     ports:
       - "8000:8000"
     volumes:

@@ -7,21 +7,24 @@ import {
   detalle,
   listarContenidos,
   NOMBRE_TIPO,
-  type TipoContenido,
   urlFichero,
 } from '../api/contenidos.ts'
 import { mensajeError } from '../api/peticiones.ts'
 import Confirmar from '../componentes/Confirmar.tsx'
 import Etiqueta from '../componentes/Etiqueta.tsx'
+import Filtros from '../componentes/Filtros.tsx'
 import Icono from '../componentes/Icono.tsx'
 import IconoTipo from '../componentes/IconoTipo.tsx'
 import { Cargando, MensajeError, SinDatos } from '../componentes/Mensajes.tsx'
 import Tabla from '../componentes/Tabla.tsx'
 import UsosContenido from '../componentes/UsosContenido.tsx'
 import VerFichero from '../componentes/VerFichero.tsx'
+import { coincide, contarFiltradas, contiene, useFiltros } from '../filtros.ts'
+
+const SIN_FILTROS = { buscar: '', tipo: '', uso: '' }
 
 function Contenidos() {
-  const [tipo, setTipo] = useState<TipoContenido | ''>('')
+  const { filtros, cambiar, limpiar } = useFiltros('contenidos', SIN_FILTROS)
   const [contenidos, setContenidos] = useState<Contenido[] | null>(null)
   const [error, setError] = useState(false)
   const [aviso, setAviso] = useState<string | null>(null)
@@ -31,13 +34,13 @@ function Contenidos() {
 
   useEffect(() => {
     let vigente = true
-    listarContenidos(tipo || undefined)
+    listarContenidos()
       .then((datos) => vigente && setContenidos(datos))
       .catch(() => vigente && setError(true))
     return () => {
       vigente = false
     }
-  }, [tipo])
+  }, [])
 
   async function borrar(contenido: Contenido) {
     setAviso(null)
@@ -50,13 +53,14 @@ function Contenidos() {
     }
   }
 
-  function filtrar(nuevo: TipoContenido | '') {
-    setError(false)
-    setContenidos(null)
-    setTipo(nuevo)
-  }
-
-  const sinUsar = contenidos?.filter((c) => c.pasos === 0).length ?? 0
+  const vistos =
+    contenidos?.filter(
+      (c) =>
+        contiene(c.titulo, filtros.buscar) &&
+        coincide(c.tipo, filtros.tipo) &&
+        coincide(c.pasos > 0 ? 'si' : 'no', filtros.uso),
+    ) ?? []
+  const sinUsar = vistos.filter((c) => c.pasos === 0).length
 
   return (
     <div className="pagina">
@@ -70,26 +74,6 @@ function Contenidos() {
         </Link>
       </header>
 
-      <div className="tarjeta filtros">
-        <label className="campo">
-          Tipo
-          <select value={tipo} onChange={(e) => filtrar(e.target.value as TipoContenido | '')}>
-            <option value="">Todos</option>
-            {(Object.entries(NOMBRE_TIPO) as [TipoContenido, string][]).map(([valor, nombre]) => (
-              <option key={valor} value={valor}>
-                {nombre}s
-              </option>
-            ))}
-          </select>
-        </label>
-        {contenidos && (
-          <p className="nota" role="status">
-            {contenidos.length === 1 ? '1 contenido' : `${contenidos.length} contenidos`}
-            {sinUsar > 0 && ` · ${sinUsar} sin usar en ningún paso`}
-          </p>
-        )}
-      </div>
-
       {aviso && (
         <p className="alerta" role="alert">
           {aviso}
@@ -102,16 +86,43 @@ function Contenidos() {
       )}
       {!error && !contenidos && <Cargando>Cargando contenidos…</Cargando>}
       {contenidos?.length === 0 && (
-        <SinDatos>
-          {tipo
-            ? `Todavía no hay ${NOMBRE_TIPO[tipo].toLowerCase()}s.`
-            : 'Todavía no hay contenidos. Añade el primero.'}
-        </SinDatos>
+        <SinDatos>Todavía no hay contenidos. Añade el primero.</SinDatos>
       )}
 
       {contenidos && contenidos.length > 0 && (
+        <Filtros
+          filtros={filtros}
+          cambiar={cambiar}
+          limpiar={limpiar}
+          buscar="Título del contenido"
+          desplegables={[
+            {
+              campo: 'tipo',
+              nombre: 'Tipo',
+              opciones: Object.entries(NOMBRE_TIPO).map(([valor, texto]) => [valor, `${texto}s`]),
+            },
+            {
+              campo: 'uso',
+              nombre: 'Uso',
+              opciones: [
+                ['si', 'En algún paso'],
+                ['no', 'Sin usar'],
+              ],
+            },
+          ]}
+        >
+          {contarFiltradas(vistos.length, contenidos.length, 'contenido', 'contenidos')}
+          {sinUsar > 0 && ` · ${sinUsar} sin usar en ningún paso`}
+        </Filtros>
+      )}
+      {contenidos && contenidos.length > 0 && vistos.length === 0 && (
+        <SinDatos>
+          Ningún contenido coincide con estos filtros. Prueba a cambiarlos o límpialos.
+        </SinDatos>
+      )}
+      {vistos.length > 0 && (
         <Tabla nombre="Listado de contenidos" columnas={['Contenido', 'Detalle', 'Se usa en', 'Acciones']}>
-          {contenidos.map((contenido) => (
+          {vistos.map((contenido) => (
             <Fragment key={contenido.id}>
               <tr>
                 <td className="principal">

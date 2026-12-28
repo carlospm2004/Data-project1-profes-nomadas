@@ -12,6 +12,24 @@ def test_listado_incluye_todas_las_clientas(cliente):
     assert [fila["id"] for fila in filas] == [fila[0] for fila in ids]
 
 
+def test_listado_dice_quien_es_la_responsable(cliente, ficha_temporal):
+    cliente_id, _ = ficha_temporal
+
+    def responsable():
+        filas = cliente.get("/api/clientas").json()
+        return next(c["responsable"] for c in filas if c["id"] == cliente_id)
+
+    assert responsable() is None
+    with conectar() as db:
+        nombre = db.execute(
+            "UPDATE cliente SET responsable_id = u.id FROM usuario u"
+            " WHERE cliente.id = %s AND u.id = (SELECT min(id) FROM usuario)"
+            " RETURNING u.nombre",
+            (cliente_id,),
+        ).fetchone()[0]
+    assert responsable() == nombre
+
+
 @pytest.fixture
 def ficha_temporal():
     with conectar() as db:

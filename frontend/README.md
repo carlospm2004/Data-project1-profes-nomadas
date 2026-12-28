@@ -27,7 +27,7 @@ src/
 ├── estilos/       Estilos comunes: componentes.css (tarjetas, botones, tablas…), formularios.css y recorridos.css (fases, pasos y perfiles)
 ├── formato.ts     Cómo se escriben las fechas, los días y los programas
 ├── recursos/      Dibujos del mockup: sellos de los países, trayecto y saludo
-├── api/           Llamadas a la API, por tema (clientas.ts, contenidos.ts, fases.ts, perfiles.ts, paises.ts) y peticiones.ts, común a todas
+├── api/           Llamadas a la API, por tema (clientas.ts, contenidos.ts, fases.ts, perfiles.ts, paises.ts, preguntas.ts) y peticiones.ts, común a todas
 ├── componentes/   Piezas que usan varias pantallas (ver «Componentes comunes»)
 ├── zonas/         Las dos zonas de la webapp
 │   ├── Panel.tsx      Panel del admin: barra de arriba y menú lateral (con Panel.css)
@@ -47,6 +47,8 @@ src/
     ├── FaseFormulario.tsx        Alta y edición de una fase con sus pasos
     ├── Perfiles.tsx              Listado de perfiles
     ├── PerfilFormulario.tsx      Alta y edición de un perfil con sus fases
+    ├── Preguntas.tsx             Listado de preguntas frecuentes, con filtros (con Preguntas.css)
+    ├── PreguntaFormulario.tsx    Alta, edición y borrado de una pregunta
     ├── Paises.tsx                Destinos, clientas y recorridos (con Paises.css)
     └── NoEncontrada.tsx
 ```

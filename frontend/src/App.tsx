@@ -13,6 +13,8 @@ import NoEncontrada from './paginas/NoEncontrada.tsx'
 import Paises from './paginas/Paises.tsx'
 import PerfilFormulario from './paginas/PerfilFormulario.tsx'
 import Perfiles from './paginas/Perfiles.tsx'
+import PreguntaFormulario from './paginas/PreguntaFormulario.tsx'
+import Preguntas from './paginas/Preguntas.tsx'
 import RecorridoClienta from './paginas/RecorridoClienta.tsx'
 import Aula from './paginas/profe/Aula.tsx'
 import DetallePaso from './paginas/profe/DetallePaso.tsx'
@@ -41,6 +43,9 @@ function App() {
         <Route path="/perfiles" element={<Perfiles />} />
         <Route path="/perfiles/nuevo" element={<PerfilFormulario />} />
         <Route path="/perfiles/:id" element={<PerfilFormulario />} />
+        <Route path="/preguntas" element={<Preguntas />} />
+        <Route path="/preguntas/nueva" element={<PreguntaFormulario />} />
+        <Route path="/preguntas/:id" element={<PreguntaFormulario />} />
         <Route path="/paises" element={<Paises />} />
         <Route path="*" element={<NoEncontrada />} />
       </Route>

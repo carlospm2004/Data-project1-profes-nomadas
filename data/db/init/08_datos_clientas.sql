@@ -54,7 +54,39 @@ INSERT INTO demo_clienta VALUES
     -- Noruega
     ('CRM-0011', 'Laia',   'Puig Ferrer',    '+34 600 000 011', 'Primaria · España → Noruega',   'activa',   'B2', 'Grado en Educación Primaria',   'Marta',  true,   40,   3, 20, NULL),
     -- Baja: se anonimiza al final del fichero
-    ('CRM-0012', 'Rocío',  'Iglesias Peña',  '+34 600 000 012', 'Crèche · España → Irlanda',     'baja',     'B2', 'Técnica en Educación Infantil', 'Carles', true,   90,   6, 30,   10);
+    ('CRM-0012', 'Rocío',  'Iglesias Peña',  '+34 600 000 012', 'Crèche · España → Irlanda',     'baja',     'B2', 'Técnica en Educación Infantil', 'Carles', true,   90,   6, 30,   10),
+    -- Más clientas para las métricas (#83): al menos 5 con recorrido abierto en cada
+    -- perfil, más colocadas y bajas. Crèche: necesita un empujón, buscando piso con retraso,
+    -- colocada y una baja sin haber sido colocada.
+    ('CRM-0013', 'Alba',     'Herrero Cano',    '+34 600 000 013', 'Crèche · España → Irlanda',     'activa',   'B2', 'Técnica en Educación Infantil', 'Laura',  true,  100,   7, 10, NULL),
+    ('CRM-0014', 'Beatriz',  'Molina Ríos',     '+34 600 000 014', 'Crèche · España → Irlanda',     'activa',   'C1', 'Grado en Educación Infantil',   'Laura',  true,  150,  10, 40, NULL),
+    ('CRM-0015', 'Cristina', 'Vidal Sanz',      '+34 600 000 015', 'Crèche · España → Irlanda',     'colocada', 'C1', 'Grado en Educación Infantil',   'Laura',  true,  260, 999, 20,   20),
+    ('CRM-0016', 'Diana',    'Cabrera León',    '+34 600 000 016', 'Crèche · España → Irlanda',     'baja',     'B1', 'Técnica en Educación Infantil', 'Marta',  true,   60,   3, 25,   15),
+    -- Primaria en Irlanda: certificado de inglés, candidaturas con retraso, espera del TC
+    -- (va lenta, aunque sin contar su pausa) y una colocada que luego pidió la baja
+    ('CRM-0017', 'Eva',      'Ramos Fuentes',   '+34 600 000 017', 'Primaria · España → Irlanda',   'activa',   'C1', 'Grado en Educación Primaria',   'Laura',  true,   50,   4, 10, NULL),
+    ('CRM-0018', 'Fátima',   'Benítez Lara',    '+34 600 000 018', 'Primaria · España → Irlanda',   'activa',   'C2', 'Grado en Educación Primaria',   'Marta',  true,  210,  13, 35, NULL),
+    ('CRM-0019', 'Gloria',   'Serrano Calvo',   '+34 600 000 019', 'Primaria · España → Irlanda',   'activa',   'C1', 'Grado en Educación Primaria',   'Carles', true,  260,   8, 160, NULL),
+    ('CRM-0020', 'Helena',   'Castro Rubio',    '+34 600 000 020', 'Primaria · España → Irlanda',   'baja',     'C1', 'Grado en Educación Primaria',   'Laura',  true,  300, 999, 40,   10),
+    -- Secundaria: papeles, solicitud al TC (va lenta), CV rechazado, pausada y colocada
+    ('CRM-0021', 'Julia',    'Ortiz Medina',    '+34 600 000 021', 'Secundaria · España → Irlanda', 'activa',   'C1', 'Máster en Profesorado',         'Laura',  true,   25,   2, 20, NULL),
+    ('CRM-0022', 'Lorena',   'Gil Morales',     '+34 600 000 022', 'Secundaria · España → Irlanda', 'activa',   'C2', 'Máster en Profesorado',         'Carles', true,  310,   6, 10, NULL),
+    ('CRM-0023', 'María',    'Delgado Rey',     '+34 600 000 023', 'Secundaria · España → Irlanda', 'activa',   'C1', 'Máster en Profesorado',         'Marta',  true,  200,  10, 20, NULL),
+    ('CRM-0024', 'Noelia',   'Lozano Vera',     '+34 600 000 024', 'Secundaria · España → Irlanda', 'pausada',  'C1', 'Máster en Profesorado',         'Laura',  true,  170,   9, 30,   20),
+    ('CRM-0025', 'Olga',     'Méndez Soto',     '+34 600 000 025', 'Secundaria · España → Irlanda', 'colocada', 'C1', 'Máster en Profesorado',         'Carles', true,  330, 999, 60,   60),
+    -- Noruega: recién llegadas, reconocimiento del título con retraso, candidaturas
+    -- y una baja sin haber sido colocada
+    ('CRM-0026', 'Patricia', 'Cruz Ibáñez',     '+34 600 000 026', 'Primaria · España → Noruega',   'activa',   'B2', 'Grado en Educación Primaria',   'Laura',  true,   10,   1,  8, NULL),
+    ('CRM-0027', 'Raquel',   'Marín Esteban',   '+34 600 000 027', 'Primaria · España → Noruega',   'activa',   'C1', 'Grado en Educación Primaria',   'Carles', true,  120,   4, 100, NULL),
+    ('CRM-0028', 'Silvia',   'Pascual Nieto',   '+34 600 000 028', 'Primaria · España → Noruega',   'activa',   'B2', 'Grado en Educación Primaria',   'Marta',  true,  160,   9, 15, NULL),
+    ('CRM-0029', 'Teresa',   'Vargas Rojas',    NULL,              'Primaria · España → Noruega',   'activa',   'C1', 'Grado en Educación Primaria',   'Laura',  false,   3,   0,  3, NULL),
+    ('CRM-0030', 'Valeria',  'Santos Arias',    '+34 600 000 030', 'Primaria · España → Noruega',   'baja',     'B1', 'Grado en Educación Primaria',   'Carles', true,  100,   5, 40,   30),
+    -- Sin perfil todavía: el perfil solo da su programa y su destino (ver al final)
+    ('CRM-0031', 'Yolanda',  'Fernández Gómez', NULL,              'Crèche · España → Irlanda',     'activa',   'B2', 'Grado en Educación Infantil',   'Marta',  false,   1,   0,  1, NULL),
+    -- Dos colocadas más, para los resultados: una en menos de 3 meses y otra que
+    -- empezó hace más de un año
+    ('CRM-0032', 'Zoe',      'Aguilar Bravo',   '+34 600 000 032', 'Primaria · España → Noruega',   'colocada', 'C1', 'Grado en Educación Primaria',   'Marta',  true,  200, 999, 120, 120),
+    ('CRM-0033', 'Ainhoa',   'Etxeberria Sola', '+34 600 000 033', 'Crèche · España → Irlanda',     'colocada', 'C1', 'Grado en Educación Infantil',   'Carles', true,  420, 999, 90,   90);
 
 -- -----------------------------------------------------------------------------
 -- Logins de las clientas
@@ -62,7 +94,8 @@ INSERT INTO demo_clienta VALUES
 INSERT INTO usuario (auth_uid, rol, ultimo_acceso)
 SELECT 'demo-' || lower(d.crm_id), 'clienta', now() - make_interval(days => least(d.dias_en_paso, 7))
 FROM demo_clienta AS d
-WHERE d.con_login;
+WHERE d.con_login
+ORDER BY d.crm_id;
 
 -- -----------------------------------------------------------------------------
 -- Clientas y sus datos personales
@@ -192,20 +225,56 @@ FROM cliente AS c
 WHERE c.crm_id = 'CRM-0008';
 
 -- -----------------------------------------------------------------------------
--- Baja de Rocío: se borran sus datos personales, su login y sus documentos,
--- y se vacían crm_id, objetivo y titulacion. Su recorrido se queda cerrado y
--- anónimo, para las métricas.
+-- Casos que no salen de una sola fila (#83)
 -- -----------------------------------------------------------------------------
-DELETE FROM cliente_contacto
-WHERE cliente_id = (SELECT id FROM cliente WHERE crm_id = 'CRM-0012');
 
-DELETE FROM documento
-WHERE cliente_id = (SELECT id FROM cliente WHERE crm_id = 'CRM-0012');
+-- Gloria estuvo en pausa un mes y volvió: sus días en pausa no cuentan en el ritmo.
+INSERT INTO cambio_estado (cliente_id, estado, fecha, registrado_en)
+SELECT c.id, cambio.estado, current_date - cambio.dias, current_date - cambio.dias
+FROM cliente AS c,
+     (VALUES ('pausada', 120), ('activa', 90)) AS cambio (estado, dias)
+WHERE c.crm_id = 'CRM-0019';
+
+-- Helena se colocó y, un mes después, pidió la baja: cuenta como que terminó, no
+-- como abandono. Su recorrido se cerró el día en que la colocaron.
+INSERT INTO cambio_estado (cliente_id, estado, fecha, registrado_en)
+SELECT c.id, 'colocada', current_date - 40, current_date - 40
+FROM cliente AS c
+WHERE c.crm_id = 'CRM-0020';
+
+UPDATE asignacion SET fecha_fin = current_date - 40
+WHERE cliente_id = (SELECT id FROM cliente WHERE crm_id = 'CRM-0020');
+
+-- A María le rechazaron el CV y todavía no ha subido otro.
+UPDATE documento AS d
+SET estado = 'rechazado', subido_en = now() - interval '7 days',
+    revisado_por = c.responsable_id, revisado_en = now() - interval '5 days',
+    comentario_revision = 'Falta la experiencia en prácticas y la foto no es profesional.'
+FROM cliente AS c
+WHERE d.cliente_id = c.id AND c.crm_id = 'CRM-0023' AND d.nombre_original LIKE 'CV %';
+
+-- Yolanda se acaba de dar de alta y todavía no tiene perfil.
+DELETE FROM asignacion
+WHERE cliente_id = (SELECT id FROM cliente WHERE crm_id = 'CRM-0031');
+
+-- -----------------------------------------------------------------------------
+-- Bajas (Rocío, Diana, Helena y Valeria): se borran sus datos personales, su
+-- login y sus documentos, y se vacían crm_id, objetivo y titulacion. Su recorrido
+-- se queda cerrado y anónimo, para las métricas.
+-- -----------------------------------------------------------------------------
+CREATE TEMP TABLE demo_baja AS
+SELECT id, usuario_id FROM cliente WHERE estado = 'baja';
+
+DELETE FROM cliente_contacto WHERE cliente_id IN (SELECT id FROM demo_baja);
+
+DELETE FROM documento WHERE cliente_id IN (SELECT id FROM demo_baja);
 
 -- Al borrar su usuario, cliente.usuario_id se vacía solo (ON DELETE SET NULL).
-DELETE FROM usuario
-WHERE id = (SELECT usuario_id FROM cliente WHERE crm_id = 'CRM-0012');
+DELETE FROM usuario WHERE id IN (SELECT usuario_id FROM demo_baja);
 
-UPDATE cliente SET crm_id = NULL, objetivo = NULL, titulacion = NULL WHERE crm_id = 'CRM-0012';
+UPDATE cliente SET crm_id = NULL, objetivo = NULL, titulacion = NULL
+WHERE id IN (SELECT id FROM demo_baja);
+
+DROP TABLE demo_baja;
 
 DROP TABLE demo_clienta;

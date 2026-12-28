@@ -13,6 +13,7 @@ from app import (
     fichas,
     paises,
     perfiles,
+    preguntas,
     progreso,
     tareas,
 )
@@ -27,6 +28,7 @@ app.include_router(fichas.router)
 app.include_router(paises.router)
 app.include_router(fases.router)
 app.include_router(perfiles.router)
+app.include_router(preguntas.router)
 app.include_router(progreso.router)
 app.include_router(tareas.router)
 

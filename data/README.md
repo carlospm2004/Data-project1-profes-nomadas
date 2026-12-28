@@ -81,7 +81,7 @@ La documentación completa del modelo está en [`docs/modelo-de-datos/`](../docs
 | Países | Irlanda y Noruega como destino; España como origen |
 | Perfiles | Crèche, Primaria y Secundaria de España a Irlanda, y Primaria de España a Noruega |
 | Equipo | Laura, Carles y Marta (admin) |
-| Clientas | 12, en distintas situaciones: al día, con retraso, paradas, pausada, colocada, recién llegada y una baja anonimizada |
+| Clientas | 33, con al menos 5 con recorrido abierto en cada perfil para que las métricas no salgan vacías. Hay de todo: al día, con retraso, con el ritmo bien, lento o necesitando un empujón, en pausa o con una pausa ya terminada, colocadas, una colocada que luego pidió la baja, bajas anonimizadas, un CV rechazado y una sin perfil |
 | Histórico | 100 profes inventadas (`Profe D001`…), con la estructura del CSV de la empresa |
 
 Las fechas de las clientas son relativas al día en que se crea la base de datos, así que siempre se ven las mismas situaciones.

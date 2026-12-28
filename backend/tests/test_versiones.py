@@ -184,20 +184,40 @@ def test_las_tareas_hechas_no_cambian_nunca(perfil):
     assert recorrido(perfil, "Bea")["F3"] == ("hecha", None, True)
 
 
-def test_la_copia_conserva_las_preguntas_frecuentes(perfil):
-    with conectar() as db:
-        db.execute(
-            "INSERT INTO faq (paso_id, pregunta, respuesta) VALUES (%s, '¿Cuándo?', 'Ya')",
-            (perfil.pasos["F3"],),
-        )
-    editar(perfil, "F3", [], dias_esperados=7)
-    with conectar() as db:
-        preguntas = db.execute(
-            "SELECT count(*) FROM faq f JOIN paso p ON p.id = f.paso_id"
-            " WHERE p.version_de = %s",
-            (perfil.pasos["F3"],),
-        ).fetchone()[0]
-    assert preguntas == 1
+def test_la_copia_usa_las_preguntas_del_original(perfil):
+    """Ocultar o corregir una pregunta les llega a todas, tengan la versión que tengan (#46)."""
+    pregunta = perfil.api.post(
+        "/api/preguntas",
+        json={"pregunta": "¿Cuándo?", "respuesta": "Ya", "paso_id": perfil.pasos["F3"]},
+    ).json()
+    editar(perfil, "F3", ["Ana"], dias_esperados=7)  # Bea se queda con una copia
+
+    def respuestas(clienta):
+        """Lo que lee en el paso y en Dudas."""
+        ruta = f"/api/clientas/{perfil.clientas[clienta]}"
+        fases = perfil.api.get(f"{ruta}/recorrido").json()["fases"]
+        en_el_paso = [
+            p["respuesta"]
+            for fase in fases
+            for tarea in fase["tareas"]
+            for p in tarea["preguntas"]
+            if tarea["nombre"] == PREFIJO + "F3"
+        ]
+        en_dudas = [
+            p["respuesta"]
+            for p in perfil.api.get(f"{ruta}/preguntas").json()
+            if p["paso"] == PREFIJO + "F3"
+        ]
+        return en_el_paso, en_dudas
+
+    assert recorrido(perfil, "Bea")["F3"][2] is True
+    assert respuestas("Ana") == respuestas("Bea") == (["Ya"], ["Ya"])
+
+    ruta = f"/api/preguntas/{pregunta['id']}"
+    perfil.api.patch(ruta, json={"respuesta": "Mañana"})
+    assert respuestas("Ana") == respuestas("Bea") == (["Mañana"], ["Mañana"])
+    perfil.api.patch(ruta, json={"activa": False})
+    assert respuestas("Ana") == respuestas("Bea") == ([], [])
 
 
 def test_una_segunda_edicion_apunta_al_original(perfil):

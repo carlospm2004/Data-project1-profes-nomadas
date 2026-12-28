@@ -3,6 +3,7 @@
 import { type Clienta, type Progreso, type Recorrido, type Tarea } from '../api/clientas.ts'
 import { type FaseResumen } from '../api/fases.ts'
 import { type Ficha } from '../api/fichas.ts'
+import { type Pregunta } from '../api/preguntas.ts'
 
 export function tarea(estado: Tarea['estado'], id = 1): Tarea {
   return {
@@ -106,4 +107,16 @@ export const FICHA: Ficha = {
   fecha_alta: '2026-09-01',
   fecha_prevista_salida: null,
   perfil: null,
+}
+
+export const PREGUNTA: Pregunta = {
+  id: 1,
+  pregunta: '¿Cuánto dura el proceso?',
+  respuesta: 'En crèche suele ser más corto.',
+  activa: true,
+  paso_id: null,
+  paso: null,
+  fase: null,
+  paso_retirado: false,
+  orden: 1,
 }

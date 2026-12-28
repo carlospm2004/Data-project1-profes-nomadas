@@ -51,6 +51,15 @@ def documento(clienta, tarea, estado="pendiente"):  # noqa: F811
         )
 
 
+def es_de_subir(clienta, tarea):  # noqa: F811
+    with conectar() as db:
+        db.execute(
+            "UPDATE paso SET tipo = 'subir' WHERE id ="
+            " (SELECT paso_id FROM tarea_cliente WHERE id = %s)",
+            (clienta.ids[tarea],),
+        )
+
+
 def contar(tabla, clienta):  # noqa: F811
     filtro = {
         "asignacion": "id = %s",
@@ -65,8 +74,10 @@ def contar(tabla, clienta):  # noqa: F811
 
 
 def test_dice_lo_que_ha_hecho_con_su_perfil(clienta):  # noqa: F811
+    es_de_subir(clienta, "A1")
+    es_de_subir(clienta, "A2")
     documento(clienta, "A1", "rechazado")
-    documento(clienta, "A1", "aceptado")
+    documento(clienta, "A1")  # el paso ya está hecho: no está en la cola de revisión
     documento(clienta, "A2")
     datos = ver(clienta).json()
     assert datos.pop("perfil")
@@ -147,12 +158,7 @@ def seguir(clienta, **cambios):  # noqa: F811
 
 
 def test_puede_seguir_donde_lo_dejo(clienta):  # noqa: F811
-    with conectar() as db:
-        db.execute(
-            "UPDATE paso SET tipo = 'subir' WHERE id ="
-            " (SELECT paso_id FROM tarea_cliente WHERE id = %s)",
-            (clienta.ids["A2"],),
-        )
+    es_de_subir(clienta, "A2")
     documento(clienta, "A2")
     assert anteriores(clienta) == []  # todavía lo tiene
     visto, tareas = ver(clienta).json(), leer(clienta)

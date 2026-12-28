@@ -28,7 +28,8 @@ class PerfilAQuitar(BaseModel):
 
 class PerfilActivo(PerfilAQuitar):
     perfil: str
-    documentos_pendientes: int  # al cerrar el recorrido ya no se pueden revisar
+    # Los que están en la cola de revisión. Con el recorrido cerrado no se pueden revisar.
+    documentos_pendientes: int
 
 
 def leer_perfil_activo(
@@ -40,10 +41,14 @@ def leer_perfil_activo(
                (SELECT count(*) FROM tarea_cliente t
                 WHERE t.asignacion_id = a.id AND t.estado = 'hecha') AS pasos_hechos,
                count(d.id) AS documentos,
-               count(d.id) FILTER (WHERE d.estado = 'pendiente') AS documentos_pendientes
+               count(d.id) FILTER (
+                   WHERE d.estado = 'pendiente' AND paso.tipo = 'subir'
+                     AND t.estado IN ('pendiente', 'en_curso')
+               ) AS documentos_pendientes
         FROM asignacion a
         JOIN perfil p ON p.id = a.perfil_id
         LEFT JOIN tarea_cliente t ON t.asignacion_id = a.id
+        LEFT JOIN paso ON paso.id = t.paso_id
         LEFT JOIN documento d ON d.tarea_cliente_id = t.id
         WHERE a.cliente_id = %s AND a.fecha_fin IS NULL
         GROUP BY a.id, p.nombre

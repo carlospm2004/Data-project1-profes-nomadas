@@ -20,6 +20,7 @@ import IconoTipo from '../componentes/IconoTipo.tsx'
 import { Cargando, MensajeError } from '../componentes/Mensajes.tsx'
 import UsosContenido from '../componentes/UsosContenido.tsx'
 import VerFichero from '../componentes/VerFichero.tsx'
+import { olvidarFiltros } from '../filtros.ts'
 
 /** Alta (/contenidos/nuevo) y edición (/contenidos/:id) de un contenido. */
 function ContenidoFormulario() {
@@ -65,6 +66,7 @@ function ContenidoFormulario() {
     try {
       if (esNuevo) await crearContenido(datos)
       else await editarContenido(Number(id), datos)
+      if (esNuevo) olvidarFiltros('contenidos')
       navegar('/contenidos')
     } catch (e) {
       setError(mensajeError(e, 'No se ha podido guardar.'))

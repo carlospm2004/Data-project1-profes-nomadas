@@ -12,7 +12,10 @@ export type Opcion = [string, string]
 // No van en la dirección: el nombre de una clienta acabaría en el historial y en los registros.
 const recordados = new Map<string, Valores>()
 
-export const olvidarFiltros = () => recordados.clear()
+/** Al crear algo, para que se vea al volver a su tabla. */
+export const olvidarFiltros = (tabla: string) => recordados.delete(tabla)
+
+export const olvidarTodosLosFiltros = () => recordados.clear()
 
 export function useFiltros<F extends Valores>(tabla: string, vacios: F) {
   const [filtros, setFiltros] = useState(() => (recordados.get(tabla) as F | undefined) ?? vacios)

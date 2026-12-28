@@ -215,14 +215,15 @@ test('al volver de una ficha, los filtros siguen puestos', async () => {
 
 test('un filtro recordado que ya no tiene ninguna clienta se sigue viendo', async () => {
   const { unmount } = await abrirVarias()
-  await elegir('Destino', 'Noruega')
+  await elegir('Programa', 'Primaria')
   unmount()
 
   simularApi({ 'GET /api/clientas': { datos: [OTRAS[0]] } })
   abrir()
 
   expect(await screen.findByText('0 de 1 clienta')).toBeTruthy()
-  expect(screen.getByRole<HTMLSelectElement>('combobox', { name: 'Destino' }).value).toBe('Noruega')
+  const programa = screen.getByRole<HTMLSelectElement>('combobox', { name: 'Programa' })
+  expect(programa.selectedOptions[0].text).toBe('Primaria')
 })
 
 test('debajo del nombre sale su responsable', async () => {

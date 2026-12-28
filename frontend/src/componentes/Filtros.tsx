@@ -1,5 +1,6 @@
 import { type ReactNode } from 'react'
 import { type Opcion, type Valores } from '../filtros.ts'
+import { conMayuscula } from '../formato.ts'
 import Icono from './Icono.tsx'
 
 type Props<F extends Valores> = {
@@ -65,7 +66,7 @@ function Filtros<F extends Valores>({
 /** Si lo elegido ya no está en los datos, sigue en la lista: si no, parecería «Todos». */
 function conLaElegida(opciones: Opcion[], elegida: string): Opcion[] {
   if (!elegida || opciones.some(([valor]) => valor === elegida)) return opciones
-  return [...opciones, [elegida, elegida]]
+  return [...opciones, [elegida, conMayuscula(elegida)]]
 }
 
 export default Filtros

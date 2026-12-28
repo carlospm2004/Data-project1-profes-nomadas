@@ -27,6 +27,7 @@ import Icono, { type NombreIcono } from '../componentes/Icono.tsx'
 import { Aviso, Cargando, MensajeError, SinActualizar } from '../componentes/Mensajes.tsx'
 import { ICONO_TIPO } from '../componentes/iconosTipo.ts'
 import PasoFormulario from '../componentes/PasoFormulario.tsx'
+import { olvidarFiltros } from '../filtros.ts'
 import { contarDias } from '../formato.ts'
 
 const ICONO_PASO: Record<TipoPaso, NombreIcono> = { ver: 'video', subir: 'subir', marcar: 'marcar' }
@@ -86,6 +87,7 @@ function FaseFormulario() {
       if (esNueva) {
         // Al crearla se abre su edición para añadirle los pasos.
         const nueva = await crearFase(datos)
+        olvidarFiltros('fases')
         setEditandoDatos(false)
         navegar(`/fases/${nueva.id}`, { replace: true })
       } else {

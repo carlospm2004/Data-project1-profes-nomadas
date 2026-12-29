@@ -1,4 +1,4 @@
-// Llamadas a la API de la ficha y del estado de una clienta (backend/app/fichas.py y estados.py).
+// Llamadas a la API de la ficha y del estado de una clienta (backend/app/fichas.py, estados.py y asignaciones.py).
 
 import { type EstadoClienta } from './paises.ts'
 import { json, pedir } from './peticiones.ts'
@@ -56,6 +56,28 @@ export const cambiarEstado = (id: number, estado: EstadoClienta, fecha?: string)
 /** Quita el último cambio de estado. Se envía cuál, para no deshacer dos con un doble clic. */
 export const deshacerEstado = (id: number, estado: EstadoClienta) =>
   pedir<Ficha>(`/api/clientas/${id}/estado/deshacer`, json('POST', { estado }))
+
+/** El perfil que tiene asignado y lo que ha hecho con él. */
+export type PerfilActivo = {
+  asignacion_id: number
+  perfil: string
+  pasos_hechos: number
+  pasos_omitidos: number
+  documentos: number
+  documentos_pendientes: number // de revisar
+}
+
+export const verPerfilActivo = (id: number) => pedir<PerfilActivo>(`/api/clientas/${id}/perfil`)
+
+/** Se envía lo que se ha visto: si ha cambiado mientras tanto, la API no lo quita. */
+export const quitarPerfil = (
+  id: number,
+  { asignacion_id, pasos_hechos, pasos_omitidos, documentos }: PerfilActivo,
+) =>
+  pedir<Ficha>(
+    `/api/clientas/${id}/perfil/quitar`,
+    json('POST', { asignacion_id, pasos_hechos, pasos_omitidos, documentos }),
+  )
 
 /** Borra sus datos personales y sus documentos. No se puede deshacer. */
 export const darDeBaja = (id: number, fecha?: string) =>

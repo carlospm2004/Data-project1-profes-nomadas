@@ -85,7 +85,7 @@
   margin-right: auto;
 }
 
-/* Selector del tipo de contenido con tres opciones grandes */
+/* Elegir entre pocas opciones, grandes: el tipo de contenido, cómo se asigna un perfil… */
 .selector-tipo {
   display: grid;
   gap: 12px;
@@ -93,6 +93,10 @@
   margin: 0;
   padding: 0;
   border: none;
+}
+
+.selector-tipo.en-lista {
+  grid-template-columns: 1fr;
 }
 
 .selector-tipo legend {
@@ -116,6 +120,10 @@
 .selector-tipo label:has(input:checked) {
   border-color: var(--pn-texto);
   background: var(--pn-crema);
+}
+
+.selector-tipo small {
+  display: block;
 }
 
 .selector-tipo input {

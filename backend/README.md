@@ -33,8 +33,10 @@ Si el contenedor `api` de Docker está encendido, ocupa el puerto 8000: apágalo
 | `POST /api/clientas/{cliente_id}/estado/deshacer` | Quitar su último cambio de estado, si fue un error. Recibe el estado que se quita, `{"estado": "colocada"}`, y devuelve su ficha. `409` si no está en ese estado, si no hay ningún cambio que deshacer, si está de baja o si se le asignó un perfil después de colocarla |
 | `POST /api/clientas/{cliente_id}/baja` | Darla de baja y borrar sus datos personales y sus ficheros. **No se puede deshacer.** Admite `{"fecha": "2026-12-20"}`; sin ella, hoy. `409` si ya está de baja; `422` si la fecha no es válida; `500` si no se puede borrar algún fichero: la baja no se hace y se puede repetir |
 | `GET /api/equipo` | Las personas del equipo que pueden ser responsables: `id` y `nombre` |
-| `GET /api/clientas/{cliente_id}/perfiles` | Perfiles compatibles activos con su número de pasos. Solo incluye perfiles con pasos. |
-| `POST /api/clientas/{cliente_id}/asignaciones` | Recibe `{"perfil_id": 3}` y devuelve `asignacion_id` y `tareas_generadas` (201). El primer paso queda en curso. Requiere un perfil activo con pasos del mismo programa, origen y destino. Si ya hay una asignación activa, o la clienta está colocada o de baja, devuelve 409. |
+| `GET /api/clientas/{cliente_id}/perfiles` | Perfiles compatibles activos con su número de pasos. Solo incluye perfiles con pasos. `anteriores` lleva los recorridos que ya cerró con ese perfil, del último al primero: `asignacion_id`, `fecha_fin`, `pasos_hechos`, `pasos_omitidos` y `documentos` |
+| `POST /api/clientas/{cliente_id}/asignaciones` | Recibe `{"perfil_id": 3}` y devuelve `asignacion_id` y `tareas_generadas` (201). El primer paso queda en curso. Para que siga donde lo dejó en un recorrido cerrado con ese perfil, se añade `seguir_asignacion_id` (uno de los de `anteriores`): se reabre con sus pasos y documentos, sin generar tareas; `409` si no es suyo o no está cerrado. Requiere un perfil activo con pasos del mismo programa, origen y destino. Si ya hay una asignación activa, o la clienta está colocada o de baja, devuelve 409. |
+| `GET /api/clientas/{cliente_id}/perfil` | El perfil que tiene asignado y lo que ha hecho con él: `asignacion_id`, `perfil`, `pasos_hechos`, `pasos_omitidos`, `documentos` y `documentos_pendientes` de revisar. `404` si no tiene ninguno |
+| `POST /api/clientas/{cliente_id}/perfil/quitar` | Quitarle el perfil, si se asignó por error. Recibe `asignacion_id`, `pasos_hechos`, `pasos_omitidos` y `documentos` tal como los da el `GET` y devuelve su ficha. Sin pasos hechos ni omitidos ni documentos, el recorrido se borra; con algo de eso, se cierra y se conserva, y los documentos sin revisar no se pueden revisar mientras esté cerrado. `409` si no tiene perfil, si está de baja o si su recorrido ha cambiado desde que se consultó |
 | `GET /api/clientas/{cliente_id}/recorrido` | Programa, origen y destino de la clienta, y sus tareas por fase: las de la asignación activa o la última cerrada. Cada tarea lleva su estado, sus fechas, el tipo de paso, de quién depende, si es bloqueante, su `material`, sus `preguntas` activas y `bloqueada_por`: el paso que hay que completar antes, o nulo. `documento` es el estado del último que entregó (`pendiente`, `aceptado` o `rechazado`), o nulo. Cada fase lleva su `orden` (las paralelas lo comparten; nulo si el perfil ya no la lleva). Sin asignaciones devuelve perfil nulo y fases vacías. |
 | `GET /api/clientas/{cliente_id}/progreso` | Lo mismo que `avance` en el listado, más la fase actual y los avisos. `404` si la clienta no existe |
 | `PATCH /api/tareas/{id}` | Completar, omitir o deshacer una tarea, o corregir la fecha de una ya hecha. Recibe `{"estado": "hecha", "fecha": "2026-12-20"}` (`hecha`, `omitida` o `pendiente` para deshacer; la fecha es opcional al completar y al omitir el paso en curso: sin ella, hoy) y devuelve la tarea como queda, con sus fechas y `posteriores_afectadas`. `404` si no existe; `409` si el cambio no está permitido, la frena un paso bloqueante o el recorrido está cerrado; `422` si el estado o la fecha no son válidos |
@@ -118,7 +120,7 @@ El admin elige qué clientas reciben el cambio en `clientas` (una lista de ids).
 |---|---|---|
 | `activa` | `pausada` o `colocada` | En pausa sigue abierto; al colocarla se cierra ese día |
 | `pausada` | `activa` o `colocada` | Lo mismo |
-| `colocada` | `activa` | Se reabre donde estaba |
+| `colocada` | `activa` | Se reabre donde estaba, si su perfil coincide con el programa y los países de la clienta |
 | Cualquiera menos `baja` | `baja`, con su propia ruta | Se cierra, si no lo estaba |
 
 - **Fechas:** ninguna puede ser futura ni anterior al cambio de estado anterior. La de colocarla, tampoco anterior al inicio de su recorrido.
@@ -469,7 +471,8 @@ app/
 ├── documentos.py       Entrega, revisión, listado, historial y descarga
 ├── ficheros.py         Validación y subida compartida de ficheros
 ├── usuarios.py         Dependencia del administrador provisional
-├── clientas.py         Listado de clientas y perfil activo
+├── clientas.py         Listado de clientas y asignación de un perfil
+├── asignaciones.py     Quitar el perfil de una clienta
 ├── fichas.py           Alta, consulta y edición de una clienta, y lista del equipo
 ├── estados.py          Cambios de estado de una clienta, su historial y la baja
 ├── pausas.py           Días en que una clienta ha estado activa

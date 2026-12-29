@@ -56,11 +56,35 @@ def listar_clientas(conexion: Conexion) -> list[Clienta]:
 
 class AsignacionNueva(BaseModel):
     perfil_id: int = Field(gt=0)
+    # El recorrido cerrado con ese perfil en el que sigue. Sin él, empieza de cero.
+    seguir_asignacion_id: int | None = Field(default=None, gt=0)
 
 
 class AsignacionCreada(BaseModel):
     asignacion_id: int
-    tareas_generadas: int
+    tareas_generadas: int  # 0 si sigue en uno que ya tenía
+
+
+def retomar_recorrido(
+    conexion: psycopg.Connection, cliente_id: int, datos: AsignacionNueva
+) -> None:
+    """Reabre un recorrido que se cerró al quitarle el perfil. Conserva lo hecho."""
+    try:
+        abierto = conexion.execute(
+            """
+            UPDATE asignacion SET fecha_fin = NULL
+            WHERE id = %s AND cliente_id = %s AND perfil_id = %s
+              AND fecha_fin IS NOT NULL
+            RETURNING id
+            """,
+            (datos.seguir_asignacion_id, cliente_id, datos.perfil_id),
+        ).fetchone()
+    except psycopg.errors.UniqueViolation:
+        raise HTTPException(409, "La clienta ya tiene un perfil activo.") from None
+    if not abierto:
+        raise HTTPException(409, "No tiene un recorrido cerrado con ese perfil.")
+    # Las fases del perfil pueden haber cambiado mientras estaba cerrado.
+    recolocar_recorrido(conexion, abierto["id"])
 
 
 @router.post(
@@ -94,6 +118,12 @@ def asignar_perfil(
                 409, "El programa, el origen o el destino no coinciden."
             )
 
+        if datos.seguir_asignacion_id is not None:
+            retomar_recorrido(conexion, cliente_id, datos)
+            return AsignacionCreada(
+                asignacion_id=datos.seguir_asignacion_id, tareas_generadas=0
+            )
+
         # El índice único evita duplicados incluso con dos peticiones simultáneas.
         asignacion = conexion.execute(
             """
@@ -122,23 +152,47 @@ def asignar_perfil(
         return AsignacionCreada(asignacion_id=asignacion["id"], tareas_generadas=tareas)
 
 
+class RecorridoAnterior(BaseModel):
+    asignacion_id: int
+    fecha_fin: date
+    pasos_hechos: int
+    pasos_omitidos: int
+    documentos: int
+
+
 class PerfilDisponible(BaseModel):
     id: int
     nombre: str
     pasos: int
+    # Los que cerró con ese perfil, por si sigue en uno. El último, primero.
+    anteriores: list[RecorridoAnterior]
 
 
 @router.get("/api/clientas/{cliente_id}/perfiles")
 def perfiles_disponibles(cliente_id: int, conexion: Conexion) -> list[PerfilDisponible]:
     return conexion.execute(
         """
-        SELECT p.id, p.nombre, count(*) AS pasos
+        SELECT p.id, p.nombre, count(*) AS pasos,
+               (SELECT coalesce(json_agg(json_build_object(
+                    'asignacion_id', a.id, 'fecha_fin', a.fecha_fin,
+                    'pasos_hechos', (SELECT count(*) FROM tarea_cliente t
+                                     WHERE t.asignacion_id = a.id AND t.estado = 'hecha'),
+                    'pasos_omitidos', (SELECT count(*) FROM tarea_cliente t
+                                       WHERE t.asignacion_id = a.id
+                                         AND t.estado = 'omitida'),
+                    'documentos', (SELECT count(*) FROM documento d
+                                   JOIN tarea_cliente t ON t.id = d.tarea_cliente_id
+                                   WHERE t.asignacion_id = a.id))
+                    ORDER BY a.fecha_fin DESC, a.id DESC), '[]')
+                FROM asignacion a
+                WHERE a.cliente_id = c.id AND a.perfil_id = p.id
+                  AND a.fecha_fin IS NOT NULL) AS anteriores
         FROM cliente c
         JOIN perfil p USING (programa_id, pais_origen_id, pais_destino_id)
         JOIN perfil_fase pf ON pf.perfil_id = p.id
         JOIN paso ON paso.fase_id = pf.fase_id AND paso.retirado_en IS NULL
         WHERE c.id = %s AND p.activo
-        GROUP BY p.id
+        GROUP BY p.id, c.id
         ORDER BY p.nombre
         """,
         (cliente_id,),

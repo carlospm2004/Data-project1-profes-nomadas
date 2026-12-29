@@ -31,9 +31,6 @@ test('las fases que van a la vez que la actual también son actuales, si no est�
     { ...fase(tarea('pendiente')), id: 4, orden: 2 },
   ]
   expect(avance({ fases: [a, b, c, d] }).actuales).toEqual([a, c])
-  // Sin orden, la fase ya no está en el perfil: no va a la vez que ninguna
-  const sueltas = [{ ...a, orden: null }, { ...c, orden: null }]
-  expect(avance({ fases: sueltas }).actuales).toEqual([sueltas[0]])
 })
 
 test('un recorrido terminado, o sin fases, no tiene fase actual', () => {

@@ -1,6 +1,5 @@
 import { type ReactNode, useState } from 'react'
 import { type Clienta } from '../api/clientas.ts'
-import { type ClientaAfectada } from '../api/fases.ts'
 import { ErrorApi, mensajeError } from '../api/peticiones.ts'
 import { conMayuscula } from '../formato.ts'
 import './ElegirClientas.css'
@@ -8,11 +7,14 @@ import Etiqueta from './Etiqueta.tsx'
 import { Aviso } from './Mensajes.tsx'
 import Ventana from './Ventana.tsx'
 
-type Props = {
+type Elegible = { id: number; nombre: string }
+
+type Props<C extends Elegible> = {
   titulo: string
-  clientas: ClientaAfectada[]
+  clientas: C[]
   listado: Clienta[] // para decir su programa y por dónde va
-  porQueNo?: (clienta: ClientaAfectada) => string | false // por qué no se puede marcar
+  porQueNo?: (clienta: C) => string | false // por qué no se puede marcar
+  detalle?: (clienta: C) => string | false // qué tiene de particular
   accion: (marcadas: number) => string // lo que hace el botón
   siNinguna: string // qué pasa si no se marca a nadie
   queFallo: string
@@ -24,8 +26,8 @@ type Props = {
 const VER_AL_DIA = 'Cancela y vuelve a intentarlo para ver la lista al día.'
 
 /** Pregunta qué clientas reciben un cambio. Empieza sin ninguna marcada. */
-function ElegirClientas(props: Props) {
-  const { titulo, clientas, listado, porQueNo, accion, siNinguna, queFallo } = props
+function ElegirClientas<C extends Elegible>(props: Props<C>) {
+  const { titulo, clientas, listado, porQueNo, detalle, accion, siNinguna, queFallo } = props
   const { enviar, cerrar, children } = props
   const [marcadas, setMarcadas] = useState<number[]>([])
   const [enviando, setEnviando] = useState(false)
@@ -99,7 +101,7 @@ function ElegirClientas(props: Props) {
                     <span className="texto">
                       <strong>{clienta.nombre}</strong>
                       <Detalle>{porDondeVa(listado.find((c) => c.id === clienta.id))}</Detalle>
-                      <Detalle>{clienta.version_anterior && 'Sigue con una versión anterior del paso'}</Detalle>
+                      <Detalle>{detalle?.(clienta)}</Detalle>
                       <Detalle>{motivo}</Detalle>
                     </span>
                     {programa && <Etiqueta color="lila">{conMayuscula(programa)}</Etiqueta>}

@@ -137,6 +137,11 @@ JOIN fase AS f ON f.nombre = s.fase
 LEFT JOIN contenido AS c ON c.titulo = s.contenido
 LEFT JOIN hito AS h ON h.nombre = s.hito;
 
+-- La profe solo ve los tiempos si el admin lo elige en el paso. Aquí, en los que dependen
+-- de alguien externo y en el CV, para que el portal de prueba los enseñe.
+UPDATE paso SET tiempos_visibles = true
+WHERE depende_de = 'externo' OR nombre = 'Subir tu CV';
+
 -- -----------------------------------------------------------------------------
 -- Preguntas frecuentes
 -- -----------------------------------------------------------------------------

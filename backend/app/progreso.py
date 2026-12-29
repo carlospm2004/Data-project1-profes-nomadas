@@ -5,6 +5,9 @@ Son dos comparaciones distintas:
 - Ritmo: los días desde el último hito, frente a lo que tardaron otras profes.
 
 En las dos se cuentan solo los días en que ha estado activa (ver pausas.py).
+
+El admin lo ve siempre todo. La profe (vista=profe), solo los tiempos de los pasos en los
+que el admin lo ha elegido (paso.tiempos_visibles).
 """
 
 from typing import Annotated, Literal
@@ -18,6 +21,8 @@ from app.pausas import contar_dias_activa, leer_paradas
 
 router = APIRouter(tags=["progreso"])
 Conexion = Annotated[psycopg.Connection, Depends(obtener_conexion)]
+# Para quién es la respuesta. La pide el portal; cuando haya login, saldrá del usuario.
+Vista = Literal["admin", "profe"]
 
 # Con menos profes en un tramo, el ritmo no se calcula.
 MINIMO_PROFES = 5
@@ -120,7 +125,7 @@ def leer_tareas(
                a.cliente_id, current_date AS hoy,
                -- Las versiones de un paso (#39) se agrupan con su original.
                coalesce(p.version_de, p.id) AS paso_original_id,
-               p.nombre, p.depende_de, p.dias_esperados,
+               p.nombre, p.depende_de, p.dias_esperados, p.tiempos_visibles,
                f.id AS fase_id, f.nombre AS fase,
                h.id AS hito_id, h.nombre AS hito, h.orden AS orden_hito,
                doc.estado AS documento, doc.comentario_revision
@@ -310,8 +315,24 @@ def buscar_avisos(tareas: list[dict], pasos: list[PasoEnCurso]) -> list[Aviso]:
     return [*rechazados.values(), *retrasos, *disponibles]
 
 
+def ocultar_tiempos(avance: Avance, tareas: list[dict]) -> None:
+    """Quita lo que la profe no tiene que ver de los pasos sin tiempos visibles.
+
+    El ritmo es de todo el recorrido: con varios pasos a la vez, basta uno que los
+    oculte para no enseñarlo.
+    """
+    visibles = {t["id"] for t in tareas if t["tiempos_visibles"]}
+    ocultos = [p for p in avance.pasos_en_curso if p.tarea_id not in visibles]
+    for paso in ocultos:
+        paso.dias = paso.dias_esperados = paso.dias_retraso = None
+    if ocultos or not avance.pasos_en_curso:
+        avance.ritmo = None
+
+
 @router.get("/api/clientas/{cliente_id}/progreso")
-def ver_progreso(cliente_id: int, conexion: Conexion) -> Progreso:
+def ver_progreso(
+    cliente_id: int, conexion: Conexion, vista: Vista = "admin"
+) -> Progreso:
     clientas = leer_clientas(conexion, cliente_id)
     if not clientas:
         raise HTTPException(404, "No se encontró la clienta.")
@@ -323,7 +344,10 @@ def ver_progreso(cliente_id: int, conexion: Conexion) -> Progreso:
     avance = calcular_avance(clienta, tareas, leer_plazos(conexion))
     fase_actual, fases_total = buscar_fase_actual(tareas)
     # Sin ritmo no está activa: en pausa o terminada no se avisa de nada.
-    avisos = buscar_avisos(tareas, avance.pasos_en_curso) if avance.ritmo else []
+    activa = avance.ritmo is not None
+    if vista == "profe":
+        ocultar_tiempos(avance, tareas)
+    avisos = buscar_avisos(tareas, avance.pasos_en_curso) if activa else []
     return Progreso(
         **avance.model_dump(),
         estado=clienta["estado"],

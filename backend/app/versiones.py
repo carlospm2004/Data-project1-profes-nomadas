@@ -24,7 +24,7 @@ APARTAR = 10000
 # Columnas que se copian al guardar la versión anterior de un paso.
 COLUMNAS_COPIA = (
     "fase_id, orden, nombre, tipo, contenido_id, hito_id, depende_de, bloqueante,"
-    " dias_esperados"
+    " dias_esperados, tiempos_visibles"
 )
 
 

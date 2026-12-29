@@ -9,9 +9,11 @@ FRENA_A2 = {"nombre": PREFIJO + "A2", "fase": PREFIJO + "A"}
 A2_EN_CURSO = {"A1": ("hecha", -30, -20), "A2": ("en_curso", -20, None)}
 
 
-def ver(recorrido):  # noqa: F811
+def ver(recorrido, vista=""):  # noqa: F811
     """Las tareas del recorrido, por el nombre de su paso."""
-    respuesta = recorrido.api.get(f"/api/clientas/{recorrido.cliente_id}/recorrido")
+    respuesta = recorrido.api.get(
+        f"/api/clientas/{recorrido.cliente_id}/recorrido{vista}"
+    )
     assert respuesta.status_code == 200
     return {
         tarea["nombre"].removeprefix(PREFIJO): tarea
@@ -142,3 +144,43 @@ def test_estado_del_ultimo_documento(recorrido):  # noqa: F811
     tareas = ver(recorrido)
     assert tareas["A1"]["documento"] == "pendiente"
     assert tareas["A2"]["documento"] is None
+
+
+# --- Qué tiempos ve la profe (#66) ---
+
+TIEMPOS = ("fecha_inicio", "fecha_fin", "dias_en_curso", "dias_esperados")
+
+
+def ver_como_profe(recorrido):  # noqa: F811
+    return ver(recorrido, "?vista=profe")
+
+
+def test_la_profe_solo_recibe_los_tiempos_visibles(recorrido):  # noqa: F811
+    poner(recorrido, A2_EN_CURSO)
+    with conectar() as db:
+        db.execute(
+            "UPDATE paso SET dias_esperados = 7, tiempos_visibles = nombre = %s"
+            " WHERE nombre = ANY(%s)",
+            (PREFIJO + "A2", [PREFIJO + "A1", PREFIJO + "A2", PREFIJO + "B1"]),
+        )
+    admin, profe = ver(recorrido), ver_como_profe(recorrido)
+    # Lo que el admin enseña llega igual; de los demás, ningún tiempo.
+    assert profe["A2"] == admin["A2"]
+    assert (admin["A2"]["dias_en_curso"], admin["A2"]["dias_esperados"]) == (20, 7)
+    for paso in ("A1", "B1"):
+        assert admin[paso]["dias_esperados"] == 7
+        assert [profe[paso][campo] for campo in TIEMPOS] == [None] * 4
+        # Todo lo demás no cambia.
+        assert {**admin[paso], **dict.fromkeys(TIEMPOS)} == profe[paso]
+
+
+def test_la_vista_tiene_que_existir(recorrido):  # noqa: F811
+    for ruta in ("recorrido", "progreso"):
+        r = recorrido.api.get(f"/api/clientas/{recorrido.cliente_id}/{ruta}?vista=otra")
+        assert r.status_code == 422
+
+
+def test_vista_de_la_profe_de_una_clienta_inexistente(cliente):
+    for ruta in ("recorrido", "progreso"):
+        r = cliente.get(f"/api/clientas/999999/{ruta}?vista=profe")
+        assert r.status_code == 404

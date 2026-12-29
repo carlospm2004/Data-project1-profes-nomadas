@@ -1,7 +1,7 @@
 import { render, screen, within } from '@testing-library/react'
 import { MemoryRouter } from 'react-router'
 import { expect, test } from 'vitest'
-import { type Recorrido } from '../../api/clientas.ts'
+import { type Recorrido, type Tarea } from '../../api/clientas.ts'
 import App from '../../App.tsx'
 import { simularApi } from '../../pruebas/api.ts'
 import { RECORRIDO, tarea } from '../../pruebas/datos.ts'
@@ -49,6 +49,23 @@ test('cada paso dice de quién depende y qué hay que completar antes', async ()
   expect((await paso('Tarea 3')).getByText('Depende de un tercero')).toBeTruthy()
   expect((await paso('Tarea 3')).getByText('Antes hay que completar «Tarea 2»')).toBeTruthy()
   expect(screen.getAllByText('Imprescindible')).toHaveLength(1)
+})
+
+test('un documento entregado sale pendiente de revisar hasta que se acepta o se rechaza', async () => {
+  const entregado = (id: number, documento: Tarea['documento'], estado: Tarea['estado']) => ({
+    ...tarea(estado, id),
+    documento,
+  })
+  const tareas = [
+    entregado(1, 'pendiente', 'en_curso'),
+    entregado(2, 'rechazado', 'pendiente'),
+    entregado(3, 'aceptado', 'hecha'),
+  ]
+  abrir([{ id: 1, nombre: 'CV y carta', orden: 1, tareas }])
+
+  expect((await paso('Tarea 1')).getByText('Pendiente de revisar')).toBeTruthy()
+  expect((await paso('Tarea 2')).getByText('Te toca a ti')).toBeTruthy()
+  expect((await paso('Tarea 3')).getByText('Hecho')).toBeTruthy()
 })
 
 test('un paso hecho ya no es imprescindible y uno omitido no cuenta', async () => {

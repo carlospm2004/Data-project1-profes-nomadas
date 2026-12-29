@@ -27,7 +27,7 @@ src/
 ├── estilos/       Estilos comunes: componentes.css (tarjetas, botones, tablas…), formularios.css y recorridos.css (fases, pasos y perfiles)
 ├── formato.ts     Cómo se escriben las fechas, los días y los programas
 ├── recursos/      Dibujos del mockup: sellos de los países, trayecto y saludo
-├── api/           Llamadas a la API, por tema (clientas.ts, contenidos.ts, fases.ts, perfiles.ts, paises.ts, preguntas.ts, contacto.ts…) y peticiones.ts, común a todas
+├── api/           Llamadas a la API, por tema (clientas.ts, contenidos.ts, fases.ts, perfiles.ts, paises.ts, preguntas.ts, documentos.ts, contacto.ts…) y peticiones.ts, común a todas
 ├── componentes/   Piezas que usan varias pantallas (ver «Componentes comunes»)
 ├── zonas/         Las dos zonas de la webapp
 │   ├── Panel.tsx      Panel del admin: barra de arriba y menú lateral (con Panel.css)
@@ -80,12 +80,12 @@ Mientras no hay login, un botón cambia de una zona a otra y cada una usa un usu
 | `CabeceraViaje` | Cabecera azul con el programa, el trayecto y el sello del país |
 | `Icono`, `IconoTipo` | Iconos de línea; `IconoTipo` es el de un vídeo, documento o enlace |
 
-En el portal, cada pantalla recibe el recorrido de la profe con `usePortal()` (`zonas/usePortal.ts`), sin volver a pedirlo. Después de cambiar algo, llama a `recargar()`: si falla, `Portal` avisa y deja volver a intentarlo, y `desactualizado` dice que lo que se ve es lo de antes.
+En el portal, cada pantalla recibe el recorrido de la profe con `usePortal()` (`zonas/usePortal.ts`), sin volver a pedirlo. `Portal` lo pide al abrirse y cada vez que se cambia de pantalla, por si el equipo ha cambiado algo. Después de cambiar algo, llama a `recargar()`: si falla, `Portal` avisa y deja volver a intentarlo, y `desactualizado` dice que lo que se ve es lo de antes.
 
 ## Añadir una pantalla
 
 1. Crea su archivo en `src/paginas/`, por ejemplo `Clientas.tsx`. Las del portal van en `src/paginas/profe/`.
-2. Añade su ruta en `App.tsx`, dentro de su zona: `<Route path="/clientas" element={<Clientas />} />`. Las del portal ya tienen ruta: cambia `EnPreparacion` por tu pantalla.
+2. Añade su ruta en `App.tsx`, dentro de su zona: `<Route path="/clientas" element={<Clientas />} />`.
 3. Si es del panel, añade el enlace en el menú de `zonas/Panel.tsx`: `<NavLink to="/clientas"><Icono nombre="clientas" /> Clientas</NavLink>`. Si te falta un icono, añádelo en `componentes/Icono.tsx`.
 4. Sigue el [`DESIGN.md`](../DESIGN.md): cabecera de página, contenido en tarjetas y colores con `var(--pn-...)`. Compárala con su captura del [mockup](../docs/mockup/README.md).
 

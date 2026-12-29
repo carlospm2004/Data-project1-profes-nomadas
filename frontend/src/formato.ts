@@ -5,6 +5,15 @@ export function fecha(valor: string): string {
   return valor.split('-').reverse().join('/')
 }
 
+/** El día, aquí, de una fecha con hora de la API: "2026-12-20T23:30:00Z" → "21/12/2026". */
+export function diaDe(momento: string): string {
+  return new Date(momento).toLocaleDateString('es', {
+    day: '2-digit',
+    month: '2-digit',
+    year: 'numeric',
+  })
+}
+
 /** Los programas se guardan en minúscula: "crèche" → "Crèche". */
 export function conMayuscula(texto: string): string {
   return texto.charAt(0).toUpperCase() + texto.slice(1)

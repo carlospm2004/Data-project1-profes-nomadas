@@ -8,6 +8,7 @@ import Icono from '../../componentes/Icono.tsx'
 import { Aviso, SinDatos } from '../../componentes/Mensajes.tsx'
 import { usePortal } from '../../zonas/usePortal.ts'
 import './DetallePaso.css'
+import Entregas from './Entregas.tsx'
 import FilaMaterial from './FilaMaterial.tsx'
 import ListaPreguntas from './ListaPreguntas.tsx'
 import { QUIEN } from './quien.ts'
@@ -25,7 +26,11 @@ function DetallePaso() {
       </Link>
       {tarea ? (
         <>
-          <QueHacer key={tarea.id} tarea={tarea} recorrido={recorrido} />
+          {tarea.tipo === 'subir' && tarea.estado !== 'omitida' ? (
+            <Entregas key={tarea.id} papeles={[{ tarea }]} cerrado={recorrido.fecha_fin !== null} />
+          ) : (
+            <QueHacer key={tarea.id} tarea={tarea} recorrido={recorrido} />
+          )}
           {tarea.material && (
             <section className="tarjeta">
               <h2>Material</h2>
@@ -140,10 +145,6 @@ function Situacion({ tarea, cerrado, children }: PropsSituacion) {
   }
   if (tarea.depende_de === 'equipo') {
     return <p className="nota">Lo marcaremos nosotras cuando esté hecho.</p>
-  }
-  // La subida llega con la pantalla de papeles (#51)
-  if (tarea.tipo === 'subir') {
-    return <p className="nota">Pronto podrás subir aquí tu documento.</p>
   }
   return children
 }

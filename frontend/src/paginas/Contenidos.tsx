@@ -20,6 +20,7 @@ import Tabla from '../componentes/Tabla.tsx'
 import UsosContenido from '../componentes/UsosContenido.tsx'
 import VerFichero from '../componentes/VerFichero.tsx'
 import { coincide, contarFiltradas, contiene, useFiltros } from '../filtros.ts'
+import './Contenidos.css'
 
 const SIN_FILTROS = { buscar: '', tipo: '', uso: '' }
 
@@ -63,7 +64,7 @@ function Contenidos() {
   const sinUsar = vistos.filter((c) => c.pasos === 0).length
 
   return (
-    <div className="pagina">
+    <div className="pagina pagina-contenidos">
       <header className="cabecera-pagina">
         <div>
           <h1>Contenidos</h1>
@@ -130,7 +131,12 @@ function Contenidos() {
                     <IconoTipo tipo={contenido.tipo} />
                     <div>
                       <strong>{contenido.titulo}</strong>
-                      <p className="nota">{NOMBRE_TIPO[contenido.tipo]}</p>
+                      <p className="nota">
+                        {NOMBRE_TIPO[contenido.tipo]}
+                        {detalle(contenido) && (
+                          <span className="detalle-corto"> · {detalle(contenido)}</span>
+                        )}
+                      </p>
                     </div>
                   </div>
                 </td>

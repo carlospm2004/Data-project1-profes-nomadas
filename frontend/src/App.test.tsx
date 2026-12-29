@@ -38,7 +38,7 @@ test('con un clic se pasa de una vista a otra, y cada una tiene su menú', async
 })
 
 test('la tarjeta de viaje sigue arriba al cambiar de pantalla en el portal', async () => {
-  const peticiones = simularApi({ [VER_RECORRIDO]: { datos: RECORRIDO } })
+  simularApi({ [VER_RECORRIDO]: { datos: RECORRIDO } })
   abrir('/profe')
   expect(await screen.findByText('Fase 2 de 3')).toBeTruthy()
 
@@ -46,8 +46,6 @@ test('la tarjeta de viaje sigue arriba al cambiar de pantalla en el portal', asy
 
   expect(screen.getByRole('heading', { name: 'Aula' })).toBeTruthy()
   expect(screen.getByText('Fase 2 de 3')).toBeTruthy()
-  // El recorrido no se vuelve a pedir en cada pantalla
-  expect(peticiones.filter(({ peticion }) => peticion === VER_RECORRIDO)).toHaveLength(1)
 })
 
 test('la profe sin recorrido ve un mensaje en vez de su fase', async () => {

@@ -2,6 +2,11 @@ import { vi } from 'vitest'
 
 type Respuesta = { estado?: number; datos?: unknown; cabeceras?: Record<string, string>; espera?: Promise<void> }
 
+function leerCuerpo(cuerpo: RequestInit['body']): unknown {
+  if (typeof cuerpo === 'string') return JSON.parse(cuerpo)
+  return cuerpo instanceof FormData ? Object.fromEntries(cuerpo) : undefined
+}
+
 /**
  * Sustituye la API en un test. Cada clave es "MÉTODO dirección" y su valor, la respuesta:
  *
@@ -13,8 +18,7 @@ export function simularApi(respuestas: Record<string, Respuesta>) {
   const peticiones: { peticion: string; datos?: unknown }[] = []
   vi.stubGlobal('fetch', async (url: string, opciones: RequestInit = {}) => {
     const peticion = `${opciones.method ?? 'GET'} ${url}`
-    const datosEnviados = typeof opciones.body === 'string' ? JSON.parse(opciones.body) : undefined
-    peticiones.push({ peticion, datos: datosEnviados })
+    peticiones.push({ peticion, datos: leerCuerpo(opciones.body) })
     const { estado = 200, datos, cabeceras, espera }: Respuesta = respuestas[peticion] ?? {
       estado: 500,
       datos: { detail: `Falta en simularApi: ${peticion}` },

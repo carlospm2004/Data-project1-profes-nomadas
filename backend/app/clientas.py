@@ -234,6 +234,8 @@ class Tarea(BaseModel):
     dias_en_curso: int | None  # sin los que ha estado parada
     # El paso que hay que completar antes. Vacío si nada la frena o ya está terminada.
     bloqueada_por: PasoBloqueante | None
+    # Cómo está el último que entregó. Vacío si no ha entregado ninguno.
+    documento: Literal["pendiente", "aceptado", "rechazado"] | None
     material: Material | None
     preguntas: list[Pregunta]  # solo las activas de este paso
 
@@ -294,6 +296,10 @@ def ver_recorrido(cliente_id: int, conexion: Conexion) -> Recorrido:
                    'duracion_seg', c.duracion_seg,
                    'tiene_fichero', c.ruta_bucket IS NOT NULL
                ) END AS material,
+               (SELECT d.estado FROM documento d
+                WHERE d.tarea_cliente_id = t.id
+                ORDER BY d.subido_en DESC, d.id DESC
+                LIMIT 1) AS documento,
                (SELECT coalesce(json_agg(json_build_object(
                            'id', q.id, 'pregunta', q.pregunta, 'respuesta', q.respuesta
                        ) ORDER BY q.orden, q.id), '[]')

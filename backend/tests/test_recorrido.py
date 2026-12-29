@@ -111,3 +111,34 @@ def test_paso_con_material_y_preguntas(recorrido):  # noqa: F811
     }
     assert [p["pregunta"] for p in tarea["preguntas"]] == ["Primera", "Segunda"]
     assert tareas["A2"]["material"] is None and tareas["A2"]["preguntas"] == []
+
+
+def test_estado_del_ultimo_documento(recorrido):  # noqa: F811
+    """Cuenta el último que entregó, aunque se haya guardado antes que otro."""
+    assert ver(recorrido)["A1"]["documento"] is None
+    with conectar() as db:
+        for estado, hace_dias in [("pendiente", 1), ("rechazado", 3)]:
+            db.execute(
+                "INSERT INTO documento (cliente_id, tarea_cliente_id, ruta_bucket,"
+                " nombre_original, tipo_mime, tamano_bytes, subido_en, estado,"
+                " comentario_revision, revisado_por, revisado_en)"
+                " SELECT a.cliente_id, t.id, 'x', 'x.pdf', 'application/pdf', 1,"
+                " now() - make_interval(days => %(dias)s), %(estado)s,"
+                " CASE WHEN %(revisado)s THEN 'Falta la firma' END,"
+                " CASE WHEN %(revisado)s THEN"
+                "  (SELECT min(id) FROM usuario WHERE rol = 'admin') END,"
+                " CASE WHEN %(revisado)s THEN now() END"
+                " FROM tarea_cliente t JOIN asignacion a ON a.id = t.asignacion_id"
+                " JOIN paso p ON p.id = t.paso_id"
+                " WHERE a.cliente_id = %(cliente)s AND p.nombre = %(paso)s",
+                {
+                    "dias": hace_dias,
+                    "estado": estado,
+                    "revisado": estado != "pendiente",
+                    "cliente": recorrido.cliente_id,
+                    "paso": PREFIJO + "A1",
+                },
+            )
+    tareas = ver(recorrido)
+    assert tareas["A1"]["documento"] == "pendiente"
+    assert tareas["A2"]["documento"] is None

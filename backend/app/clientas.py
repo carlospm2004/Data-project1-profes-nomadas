@@ -8,6 +8,7 @@ from fastapi import APIRouter, Depends, HTTPException, status
 from pydantic import BaseModel, Field
 
 from app.db import obtener_conexion
+from app.fases_asignadas import copiar_fases_del_perfil
 from app.pausas import contar_dias_activa, leer_paradas
 from app.progreso import Avance, calcular_avances
 from app.tareas import (
@@ -83,7 +84,8 @@ def retomar_recorrido(
         raise HTTPException(409, "La clienta ya tiene un perfil activo.") from None
     if not abierto:
         raise HTTPException(409, "No tiene un recorrido cerrado con ese perfil.")
-    # Las fases del perfil pueden haber cambiado mientras estaba cerrado.
+    # Sigue con las fases que tenía al cerrarse, aunque las del perfil hayan cambiado.
+    # Los pasos sí han podido cambiar de orden.
     recolocar_recorrido(conexion, abierto["id"])
 
 
@@ -136,14 +138,15 @@ def asignar_perfil(
         if not asignacion:
             raise HTTPException(409, "La clienta ya tiene un perfil activo.")
 
+        copiar_fases_del_perfil(conexion, asignacion["id"])
         tareas = conexion.execute(
             """
             INSERT INTO tarea_cliente (asignacion_id, paso_id)
-            SELECT %s, p.id FROM perfil_fase pf
-            JOIN paso p ON p.fase_id = pf.fase_id AND p.retirado_en IS NULL
-            WHERE pf.perfil_id = %s
+            SELECT af.asignacion_id, p.id FROM asignacion_fase af
+            JOIN paso p ON p.fase_id = af.fase_id AND p.retirado_en IS NULL
+            WHERE af.asignacion_id = %s
             """,
-            (asignacion["id"], datos.perfil_id),
+            (asignacion["id"],),
         ).rowcount
         if not tareas:
             raise HTTPException(409, "El perfil todavía no tiene pasos.")
@@ -243,8 +246,7 @@ class Tarea(BaseModel):
 class FaseRecorrido(BaseModel):
     id: int
     nombre: str
-    # Las fases paralelas comparten número. Vacío si el perfil ya no la lleva.
-    orden: int | None
+    orden: int  # las fases paralelas comparten número
     tareas: list[Tarea]
 
 
@@ -267,7 +269,7 @@ def ver_recorrido(cliente_id: int, conexion: Conexion) -> Recorrido:
         SELECT cc.nombre, cc.apellidos, pr.nombre AS programa,
                po.nombre AS origen, pd.nombre AS destino,
                pf.nombre AS perfil, a.fecha_inicio,
-               a.fecha_fin, a.id AS asignacion_id, a.perfil_id
+               a.fecha_fin, a.id AS asignacion_id
         FROM cliente c
         JOIN programa pr ON pr.id = c.programa_id
         JOIN pais po ON po.id = c.pais_origen_id
@@ -284,10 +286,9 @@ def ver_recorrido(cliente_id: int, conexion: Conexion) -> Recorrido:
     if not ficha:
         raise HTTPException(404, "No se encontró la clienta.")
 
-    # Las tareas asignadas se conservan aunque el perfil cambie de fases.
     filas = conexion.execute(
         """
-        SELECT f.id AS fase_id, f.nombre AS fase, pf.orden, t.id, p.nombre, p.tipo,
+        SELECT f.id AS fase_id, f.nombre AS fase, af.orden, t.id, p.nombre, p.tipo,
                p.depende_de, p.bloqueante, t.estado, t.fecha_inicio, t.fecha_fin,
                coalesce(%s::date, current_date) AS hasta,
                CASE WHEN c.id IS NOT NULL THEN json_build_object(
@@ -310,11 +311,12 @@ def ver_recorrido(cliente_id: int, conexion: Conexion) -> Recorrido:
         JOIN paso p ON p.id = t.paso_id
         JOIN fase f ON f.id = p.fase_id
         LEFT JOIN contenido c ON c.id = p.contenido_id
-        LEFT JOIN perfil_fase pf ON pf.fase_id = f.id AND pf.perfil_id = %s
+        JOIN asignacion_fase af
+            ON af.asignacion_id = t.asignacion_id AND af.fase_id = f.id
         WHERE t.asignacion_id = %s
-        ORDER BY pf.orden, f.id, p.orden
+        ORDER BY af.orden, f.id, p.orden
         """,
-        (ficha["fecha_fin"], ficha["perfil_id"], ficha["asignacion_id"]),
+        (ficha["fecha_fin"], ficha["asignacion_id"]),
     ).fetchall()
     recorrido = leer_recorrido(conexion, ficha["asignacion_id"])
     paradas = leer_paradas(conexion, [cliente_id])[cliente_id]

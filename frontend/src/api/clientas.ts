@@ -107,7 +107,7 @@ export type Tarea = {
 export type FaseRecorrido = {
   id: number
   nombre: string
-  orden: number | null // las fases paralelas comparten número
+  orden: number // las fases paralelas comparten número
   tareas: Tarea[]
 }
 
@@ -175,9 +175,7 @@ export function avance({ fases }: Pick<Recorrido, 'fases'>) {
     /** La primera fase sin terminar y su posición (desde 1); vacía si está todo terminado. */
     faseActual: primera ? { fase: primera, posicion: fases.indexOf(primera) + 1 } : null,
     /** La fase actual y las que van a la vez que ella, si no están terminadas. */
-    actuales: sinTerminar.filter(
-      (fase) => fase === primera || (fase.orden !== null && fase.orden === primera.orden),
-    ),
+    actuales: sinTerminar.filter((fase) => fase.orden === primera.orden),
     /** Parte terminada de cada fase, de 0 a 1. */
     partes: fases.map((f) => f.tareas.filter(terminada).length / f.tareas.length),
   }

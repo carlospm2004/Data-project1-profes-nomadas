@@ -80,7 +80,7 @@ def clientas_de_la_fase(conexion: psycopg.Connection, fase_id: int) -> list[dict
                               'Clienta ' || c.id) AS nombre,
                NULL AS estado_tarea, false AS version_anterior, a.id AS asignacion_id
         FROM asignacion a
-        JOIN perfil_fase pf ON pf.perfil_id = a.perfil_id AND pf.fase_id = %s
+        JOIN asignacion_fase af ON af.asignacion_id = a.id AND af.fase_id = %s
         JOIN cliente c ON c.id = a.cliente_id
         LEFT JOIN cliente_contacto cc ON cc.cliente_id = c.id
         WHERE a.fecha_fin IS NULL

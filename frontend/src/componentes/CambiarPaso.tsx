@@ -35,7 +35,12 @@ function marcadasQueLoConservan(clientas: ClientaAfectada[], ids: number[], cons
 
 /** Pregunta quién recibe el cambio de un paso y lo guarda. */
 function CambiarPaso({ cambio, clientas, listado, guardado, cerrar }: Props) {
-  const comun = { clientas, listado, cerrar }
+  const comun = {
+    clientas,
+    listado,
+    cerrar,
+    detalle: (c: ClientaAfectada) => c.version_anterior && 'Sigue con una versión anterior del paso',
+  }
 
   if (cambio.accion === 'quitar') {
     const { paso } = cambio

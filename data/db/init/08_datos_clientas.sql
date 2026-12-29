@@ -140,6 +140,12 @@ FROM demo_clienta AS d
 JOIN cliente AS c ON c.crm_id = d.crm_id
 JOIN perfil AS pf ON pf.nombre = d.perfil;
 
+-- Las fases de cada recorrido: las de su perfil.
+INSERT INTO asignacion_fase (asignacion_id, fase_id, orden)
+SELECT a.id, pfa.fase_id, pfa.orden
+FROM asignacion AS a
+JOIN perfil_fase AS pfa ON pfa.perfil_id = a.perfil_id;
+
 -- -----------------------------------------------------------------------------
 -- Tareas: todos los pasos del perfil, numerados en el orden del recorrido.
 -- Los primeros pasos_hechos quedan hechos, con fechas repartidas desde el alta;

@@ -19,10 +19,8 @@ function FasesRecorrido({ fases, children }: Props) {
         <Fase
           key={fase.id}
           fase={fase}
-          numero={fase.orden ?? posicion + 1}
-          paralelas={fases.filter(
-            (f) => f.id !== fase.id && f.orden !== null && f.orden === fase.orden,
-          )}
+          numero={fase.orden}
+          paralelas={fases.filter((f) => f.id !== fase.id && f.orden === fase.orden)}
           terminada={partes[posicion] === 1}
           actual={actuales.includes(fase)}
         >

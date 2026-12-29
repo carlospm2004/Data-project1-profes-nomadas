@@ -350,19 +350,14 @@ def test_un_bloqueante_no_frena_la_fase_paralela(recorrido):
     assert cambiar(recorrido, "B3", "hecha").status_code == 200
 
 
-def test_una_fase_quitada_del_perfil_no_frena(recorrido):
+def test_una_fase_quitada_del_perfil_frena_a_quien_la_conserva(recorrido):
     with conectar() as db:
         db.execute(
             "DELETE FROM perfil_fase WHERE fase_id = %s", (recorrido.fases["A"],)
         )
-    # No hay nada en curso en el resto del perfil: cuenta el inicio del recorrido.
-    assert cambiar(recorrido, "B1", "hecha", -8).status_code == 200
-    assert leer(recorrido) == {
-        **AL_EMPEZAR,
-        "B1": ("hecha", -30, -8),
-        "B2": ("en_curso", -8, None),
-        "C1": ("en_curso", -30, None),
-    }
+    mensaje = "Antes hay que completar «[test] A2» (fase «[test] A»)."
+    respuesta = cambiar(recorrido, "B1", "hecha", -8)
+    comprobar_error(recorrido, respuesta, 409, mensaje, AL_EMPEZAR)
 
 
 @pytest.mark.parametrize("estado", ["hecha", "omitida"])
@@ -557,7 +552,13 @@ def test_corregir_en_una_fase_quitada_del_perfil(recorrido):
             "DELETE FROM perfil_fase WHERE fase_id = %s", (recorrido.fases["A"],)
         )
     assert cambiar(recorrido, "A3", "hecha", -12).status_code == 200
-    assert leer(recorrido) == {**B2_Y_C, "A3": ("hecha", -20, -12)}
+    # Como en cualquier otra: lo que empezó cuando acabó se mueve con ella.
+    assert leer(recorrido) == {
+        **B2_Y_C,
+        "A3": ("hecha", -20, -12),
+        "B1": ("hecha", -12, -6),
+        "C1": ("en_curso", -12, None),
+    }
 
 
 @pytest.mark.parametrize("estado", ["en_curso", "inventado"])

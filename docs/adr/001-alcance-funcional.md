@@ -87,7 +87,7 @@ Se priorizan las funcionalidades relacionadas con la gestión y el seguimiento d
 
 Al editar, añadir o quitar un paso que ya tienen clientas, el admin elige cuáles reciben el cambio; las demás siguen con lo que tenían. Las tareas hechas y los recorridos cerrados no cambian nunca, y las asignaciones nuevas reciben siempre la última versión. Para guardar la versión anterior se copia el paso antiguo en la misma tabla `paso` (columnas `version_de` y `retirado_en`), en vez de usar una tabla de versiones. Las preguntas frecuentes no se copian: todas las versiones usan las del paso original, para que ocultar o corregir una les llegue a todas (issue #46). Decidido en la [Discussion #71](https://github.com/carlospm2004/Data-project1-profes-nomadas/discussions/71) e implementado en la issue #39.
 
-Añadir o quitar una fase de un perfil no pregunta a quién llega: queda para otra issue.
+Al añadir o quitar una fase de un perfil también se elige a quién le llega (issue #81). Cada recorrido guarda su propia lista de fases en la tabla `asignacion_fase`, en vez de marcar las fases como retiradas en el perfil: así una clienta puede conservar una fase que el perfil ya no lleva, y los recorridos cerrados no cambian. De una fase quitada se conserva lo hecho, lo que está en curso y lo que tiene documentos. Una fase añadida antes de la actual empieza el día en que se añade. El orden de las fases no se pregunta: cambia para todas.
 
 ## Cuestiones pendientes
 

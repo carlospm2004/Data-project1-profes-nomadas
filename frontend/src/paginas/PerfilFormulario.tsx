@@ -1,10 +1,14 @@
 import { type FormEvent, useEffect, useState } from 'react'
 import { Link, useNavigate, useParams } from 'react-router'
+import { type Clienta, listarClientas } from '../api/clientas.ts'
 import { contarPasos } from '../api/contenidos.ts'
 import { type FaseResumen, listarFases } from '../api/fases.ts'
 import { contarClientas, listarPaises, type Pais } from '../api/paises.ts'
 import {
+  clientasDelCambio,
   crearPerfil,
+  type DatosPerfil,
+  type DestinatariasDeFase,
   editarPerfil,
   listarProgramas,
   type Perfil,
@@ -13,6 +17,7 @@ import {
 } from '../api/perfiles.ts'
 import { mensajeCarga, mensajeError } from '../api/peticiones.ts'
 import CabeceraViaje from '../componentes/CabeceraViaje.tsx'
+import CambiarFase, { type CambioDeFase } from '../componentes/CambiarFase.tsx'
 import Etiqueta from '../componentes/Etiqueta.tsx'
 import Icono from '../componentes/Icono.tsx'
 import { Aviso, Cargando, MensajeError } from '../componentes/Mensajes.tsx'
@@ -20,6 +25,14 @@ import { olvidarFiltros } from '../filtros.ts'
 import { conMayuscula } from '../formato.ts'
 
 type Elegida = { fase: FaseResumen; orden: number }
+
+/** El perfil a la espera de elegir a quién le llega cada fase añadida o quitada. */
+type Pregunta = {
+  datos: DatosPerfil
+  cambios: CambioDeFase[]
+  elecciones: DestinatariasDeFase[] // las que ya ha elegido, en el mismo orden
+  listado: Clienta[]
+}
 
 /** Alta (/perfiles/nuevo) y edición (/perfiles/:id) de un perfil con sus fases. */
 function PerfilFormulario() {
@@ -44,6 +57,7 @@ function PerfilFormulario() {
   const [cargado, setCargado] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const [guardando, setGuardando] = useState(false)
+  const [pregunta, setPregunta] = useState<Pregunta | null>(null)
 
   useEffect(() => {
     Promise.all([
@@ -104,6 +118,33 @@ function PerfilFormulario() {
     setElegidas(elegidas.map((e) => (e.fase.id === faseId ? { ...e, orden } : e)))
   }
 
+  /** Las fases añadidas y quitadas que afectan a alguna clienta. */
+  async function buscarCambios(actual: Perfil): Promise<CambioDeFase[]> {
+    const anadidas = elegidas.map((e) => e.fase).filter((f) => !actual.fases.some((a) => a.id === f.id))
+    const quitadas = actual.fases.filter((a) => !elegidas.some((e) => e.fase.id === a.id))
+    const buscar = async (accion: CambioDeFase['accion'], fase: { id: number; nombre: string }) => ({
+      accion,
+      faseId: fase.id,
+      nombre: fase.nombre,
+      clientas: await clientasDelCambio(actual.id, fase.id),
+    })
+    const cambios = await Promise.all([
+      ...quitadas.map((fase) => buscar('quitar', fase)),
+      ...anadidas.map((fase) => buscar('anadir', fase)),
+    ])
+    return cambios.filter((cambio) => cambio.clientas.length > 0)
+  }
+
+  /** Guarda lo elegido para una fase y pasa a la siguiente; con la última, guarda el perfil. */
+  async function elegir({ datos, cambios, elecciones, listado }: Pregunta, ids: number[]) {
+    const todas = [...elecciones, { fase_id: cambios[elecciones.length].faseId, clientas: ids }]
+    if (todas.length < cambios.length) {
+      return setPregunta({ datos, cambios, listado, elecciones: todas })
+    }
+    await editarPerfil(Number(id), { ...datos, activo, clientas_por_fase: todas })
+    navegar('/perfiles')
+  }
+
   async function guardar(evento: FormEvent) {
     evento.preventDefault()
     setError(null)
@@ -117,8 +158,15 @@ function PerfilFormulario() {
       fases: elegidas.map((e) => ({ fase_id: e.fase.id, orden: e.orden })),
     }
     try {
-      if (esNuevo) await crearPerfil(datos)
-      else await editarPerfil(Number(id), { ...datos, activo })
+      if (perfil) {
+        const cambios = await buscarCambios(perfil)
+        if (cambios.length > 0) {
+          // Su programa y por dónde van ayudan a elegir, pero sin ellos también se puede.
+          const listado = await listarClientas().catch(() => [])
+          return setPregunta({ datos, cambios, elecciones: [], listado })
+        }
+        await editarPerfil(perfil.id, { ...datos, activo })
+      } else await crearPerfil(datos)
       if (esNuevo) olvidarFiltros('perfiles')
       navegar('/perfiles')
     } catch (e) {
@@ -169,7 +217,7 @@ function PerfilFormulario() {
       {perfil && perfil.clientas_activas > 0 && (
         <Aviso>
           <strong>Ahora lo tiene{perfil.clientas_activas === 1 ? '' : 'n'} {contarClientas(perfil.clientas_activas)}.</strong>{' '}
-          Si cambias sus fases, cambia su recorrido a partir de ahora.
+          Si añades o quitas una fase, eliges a quién le llega. El orden cambia para todas.
         </Aviso>
       )}
 
@@ -341,6 +389,22 @@ function PerfilFormulario() {
           </button>
         </div>
       </form>
+
+      {pregunta && (
+        <CambiarFase
+          key={pregunta.elecciones.length}
+          cambio={pregunta.cambios[pregunta.elecciones.length]}
+          posicion={
+            pregunta.cambios.length > 1
+              ? `${pregunta.elecciones.length + 1} de ${pregunta.cambios.length}`
+              : ''
+          }
+          ultima={pregunta.elecciones.length + 1 === pregunta.cambios.length}
+          listado={pregunta.listado}
+          enviar={(ids) => elegir(pregunta, ids)}
+          cerrar={() => setPregunta(null)}
+        />
+      )}
     </div>
   )
 }

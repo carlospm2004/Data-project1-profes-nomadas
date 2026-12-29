@@ -45,6 +45,11 @@ def entrega(cliente):
             " VALUES (%s, %s, current_date - 10) RETURNING id",
             (cliente_id, perfil_id),
         ).fetchone()[0]
+        db.execute(
+            "INSERT INTO asignacion_fase (asignacion_id, fase_id, orden)"
+            " VALUES (%s, %s, 1)",
+            (asignacion_id, fase_id),
+        )
         tareas = []
         pasos = []
         for orden, tipo in enumerate(("subir", "marcar"), start=1):

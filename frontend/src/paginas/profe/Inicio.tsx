@@ -15,13 +15,16 @@ import { usePortal } from '../../zonas/usePortal.ts'
 import { PROFE_ID } from '../../zonas/usuarios.ts'
 import './Inicio.css'
 import { aQuienLeToca, EN_REVISION, enRevision, QUIEN } from './quien.ts'
+import TiempoPaso from './TiempoPaso.tsx'
+import VoyBien from './VoyBien.tsx'
 
 const CUANTOS_DESPUES = 2
 const CORREGIR = 'Hay que corregir tu documento'
+const CON_RETRASO = 'Está tardando más de lo previsto'
 
 /**
- * Qué tiene que hacer ahora la profe y qué viene después. No enseña ningún tiempo, ni el
- * «¿Voy bien?»: hasta la #66 no se puede saber en qué pasos quiere el admin que los vea.
+ * Qué tiene que hacer ahora la profe, si va bien y qué viene después. Los tiempos solo salen
+ * en los pasos en los que el admin lo ha elegido: de los demás, la API no los manda.
  */
 function Inicio() {
   const { recorrido } = usePortal()
@@ -29,7 +32,7 @@ function Inicio() {
   const [error, setError] = useState(false)
 
   useEffect(() => {
-    verProgreso(PROFE_ID)
+    verProgreso(PROFE_ID, 'profe')
       .then(setProgreso)
       .catch(() => setError(true))
   }, [])
@@ -63,6 +66,7 @@ function Inicio() {
           <p>Cuando quieras retomarlo, escríbenos.</p>
         </Aviso>
       )}
+      <VoyBien ritmo={progreso.ritmo} />
       {ahora.length > 0 && <ListaPasos titulo="También ahora" tareas={ahora} progreso={progreso} />}
       {despues.length > 0 && (
         <ListaPasos titulo="Después" tareas={despues} progreso={progreso}>
@@ -95,6 +99,9 @@ function mensajeFinal(recorrido: Recorrido, progreso: Progreso | null) {
 const rechazo = ({ avisos }: Progreso, tarea: Tarea) =>
   avisos.find((aviso) => aviso.tarea_id === tarea.id && aviso.tipo === 'documento_rechazado')
 
+const conRetraso = ({ avisos }: Progreso, tarea: Tarea) =>
+  avisos.some((aviso) => aviso.tarea_id === tarea.id && aviso.tipo === 'paso_con_retraso')
+
 /**
  * El próximo paso es uno solo: primero un documento que corregir, luego lo que le toca a ella y,
  * si no, lo que esté en marcha, como un documento que falta revisar. Con fases a la vez puede
@@ -120,6 +127,12 @@ const NOTA: Record<Tarea['depende_de'], string> = {
   externo: 'Cuando esté, márcalo como hecho.',
 }
 
+const AYUDA: Record<Tarea['depende_de'], string> = {
+  profe: 'Si necesitas ayuda, escríbenos.',
+  equipo: 'Estamos en ello. Si tienes dudas, escríbenos.',
+  externo: 'Si no tienes noticias, escríbenos.',
+}
+
 /** Un documento no se marca: el paso se completa al aceptarlo el equipo. */
 const nota = ({ tipo, depende_de }: Tarea) =>
   tipo === 'subir' && depende_de === 'externo' ? 'Cuando lo tengas, súbelo.' : NOTA[depende_de]
@@ -128,6 +141,7 @@ function ProximoPaso({ tarea, progreso }: { tarea: Tarea; progreso: Progreso }) 
   const rechazado = rechazo(progreso, tarea)
   // El rechazo es más reciente: el recorrido puede haberse cargado antes de que lo revisaran
   const revisando = !rechazado && enRevision(tarea)
+  const retrasado = !rechazado && !revisando && conRetraso(progreso, tarea)
   // En pausa no se le pide que haga nada. Si le toca a ella, la API avisa cuando ya puede hacerlo.
   const conNota =
     progreso.estado === 'activa' &&
@@ -143,14 +157,20 @@ function ProximoPaso({ tarea, progreso }: { tarea: Tarea; progreso: Progreso }) 
           {revisando ? EN_REVISION : QUIEN[tarea.depende_de]}
         </Etiqueta>
       </div>
-      {rechazado ? (
+      <TiempoPaso tarea={tarea} />
+      {rechazado && (
         <Aviso>
           <strong>{CORREGIR}</strong>
           <p>{rechazado.comentario || 'Escríbenos y te contamos qué falta.'}</p>
         </Aviso>
-      ) : (
-        conNota && <p>{revisando ? NOTA.equipo : nota(tarea)}</p>
       )}
+      {retrasado && (
+        <Aviso>
+          <strong>{CON_RETRASO}</strong>
+          <p>{AYUDA[tarea.depende_de]}</p>
+        </Aviso>
+      )}
+      {!rechazado && !retrasado && conNota && <p>{revisando ? NOTA.equipo : nota(tarea)}</p>}
       <Link className="boton" to={`/profe/proceso/${tarea.id}`}>
         Ver el paso
       </Link>
@@ -181,7 +201,11 @@ function ListaPasos({ titulo, tareas, progreso, children }: PropsLista) {
                 {tarea.nombre}
               </Link>
               <p className="nota">
-                {rechazo(progreso, tarea) ? CORREGIR : aQuienLeToca(tarea)}
+                {rechazo(progreso, tarea)
+                  ? CORREGIR
+                  : [aQuienLeToca(tarea), conRetraso(progreso, tarea) && CON_RETRASO]
+                      .filter(Boolean)
+                      .join(' · ')}
               </p>
             </div>
             <Icono nombre="siguiente" />

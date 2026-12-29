@@ -376,3 +376,80 @@ def test_andrea_solo_lleva_los_dias_que_estuvo_activa(cliente):
         ).fetchone()[0]
     progreso = cliente.get(f"/api/clientas/{andrea}/progreso").json()
     assert progreso["pasos_en_curso"][0]["dias"] == 5
+
+
+# --- Qué tiempos ve la profe (#66) ---
+
+
+def ver_como_profe(plan):
+    r = plan.api.get(f"/api/clientas/{plan.cliente_id}/progreso?vista=profe")
+    assert r.status_code == 200
+    return r.json()
+
+
+def ensenar_tiempos(*pasos):
+    with conectar() as db:
+        db.execute(
+            "UPDATE paso SET tiempos_visibles = true WHERE nombre = ANY(%s)",
+            ([PREFIJO + p for p in pasos],),
+        )
+
+
+def test_con_los_tiempos_visibles_ve_lo_mismo_que_el_admin(plan):
+    poner(plan, A2_EN_CURSO)
+    ensenar_tiempos("A2")
+    progreso = ver_como_profe(plan)
+    assert progreso == ver(plan)
+    assert progreso["ritmo"]["tramo"]["normal"]
+    assert avisos(progreso) == [("paso_con_retraso", "A2")]
+
+
+def test_sin_los_tiempos_visibles_no_recibe_ninguno(plan):
+    poner(plan, A2_EN_CURSO)
+    progreso, admin = ver_como_profe(plan), ver(plan)
+    paso = progreso["pasos_en_curso"][0]
+    assert paso["nombre"] == PREFIJO + "A2"
+    assert paso["dias"] is paso["dias_esperados"] is paso["dias_retraso"] is None
+    assert progreso["ritmo"] is None
+    # En lugar del retraso, que ya puede hacerlo, como si fuera a tiempo.
+    assert avisos(progreso) == [("paso_disponible", "A2")]
+    # Lo demás no cambia, y el admin lo sigue viendo todo.
+    for campo in ("estado", "pasos_hechos", "pasos_total", "fase_actual"):
+        assert progreso[campo] == admin[campo]
+    assert admin["ritmo"]["resultado"] != "sin-datos"
+    assert avisos(admin) == [("paso_con_retraso", "A2")]
+
+
+@pytest.mark.parametrize(
+    ("visibles", "dias_visibles", "hay_ritmo"),
+    [(["B2", "C1"], [True, True], True), (["B2"], [True, False], False)],
+    ids=["los dos", "solo uno"],
+)
+def test_con_dos_pasos_a_la_vez_basta_uno_para_ocultar_el_ritmo(
+    plan, visibles, dias_visibles, hay_ritmo
+):
+    poner(plan, B2_Y_C)
+    ensenar_tiempos(*visibles)
+    progreso = ver_como_profe(plan)
+    assert [p["dias"] is not None for p in progreso["pasos_en_curso"]] == dias_visibles
+    assert (progreso["ritmo"] is not None) == hay_ritmo
+
+
+def test_un_rechazo_se_avisa_aunque_no_vea_los_tiempos(plan):
+    poner(plan, A2_EN_CURSO)
+    subir_documento(plan, "A2", "rechazado", 1)
+    assert avisos(ver_como_profe(plan)) == [("documento_rechazado", "A2")]
+
+
+def test_en_pausa_la_profe_no_recibe_ritmo_ni_avisos(plan):
+    poner(plan, A2_EN_CURSO)
+    ensenar_tiempos("A2")
+    cambiar_clienta(plan, "pausada")
+    progreso = ver_como_profe(plan)
+    assert progreso["ritmo"] is None and progreso["avisos"] == []
+
+
+def test_sin_pasos_en_curso_no_hay_ritmo_para_la_profe(plan):
+    with conectar() as db:
+        db.execute("DELETE FROM asignacion WHERE id = %s", (plan.asignacion_id,))
+    assert ver_como_profe(plan)["ritmo"] is None

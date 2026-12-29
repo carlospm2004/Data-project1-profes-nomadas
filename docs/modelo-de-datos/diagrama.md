@@ -142,6 +142,7 @@ erDiagram
         text depende_de
         boolean bloqueante
         smallint dias_esperados
+        boolean tiempos_visibles
         integer version_de FK
         timestamp_with_time_zone retirado_en
     }
@@ -357,6 +358,7 @@ erDiagram
         text depende_de
         boolean bloqueante
         smallint dias_esperados
+        boolean tiempos_visibles
         integer version_de FK
         timestamp_with_time_zone retirado_en
     }

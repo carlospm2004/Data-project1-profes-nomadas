@@ -78,9 +78,12 @@ Mientras no hay login, un botón cambia de una zona a otra y cada una usa un usu
 | `FasesRecorrido` | Las fases de un recorrido, desplegables. Las actuales salen abiertas; cada zona pinta sus pasos |
 | `VerFichero` | Botón que abre un fichero (un Word lo descarga) y, si no está, lo explica en una ventana |
 | `CabeceraViaje` | Cabecera azul con el programa, el trayecto y el sello del país |
+| `Franja` | Barra con lo habitual en otras profes y los días que lleva la clienta |
 | `Icono`, `IconoTipo` | Iconos de línea; `IconoTipo` es el de un vídeo, documento o enlace |
 
 En el portal, cada pantalla recibe el recorrido de la profe con `usePortal()` (`zonas/usePortal.ts`), sin volver a pedirlo. `Portal` lo pide al abrirse y cada vez que se cambia de pantalla, por si el equipo ha cambiado algo. Después de cambiar algo, llama a `recargar()`: si falla, `Portal` avisa y deja volver a intentarlo, y `desactualizado` dice que lo que se ve es lo de antes.
+
+El portal pide sus datos con `?vista=profe`: la API no manda los tiempos de los pasos en los que el admin no los enseña, así que las pantallas solo pintan lo que llega (`paginas/profe/TiempoPaso.tsx` y `VoyBien.tsx`).
 
 ## Añadir una pantalla
 

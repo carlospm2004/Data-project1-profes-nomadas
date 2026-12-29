@@ -27,7 +27,7 @@ function Portal() {
   // reciente no cuenta: taparía un cambio que ya se ve.
   const pedir = useCallback((alFallar: (numero: number) => void) => {
     const numero = ++pedidas.current
-    return verRecorrido(PROFE_ID).then(
+    return verRecorrido(PROFE_ID, 'profe').then(
       (datos) => {
         if (numero < ultimaVista.current) return
         ultimaVista.current = numero

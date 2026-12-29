@@ -4,6 +4,8 @@ Lo que crean lleva el prefijo [test] y se borra al acabar (conftest.py).
 Para los casos de "ya lo usan las clientas" tiran de los datos de prueba.
 """
 
+import pytest
+
 from tests.conftest import PREFIJO, conectar
 
 PASO = {"nombre": PREFIJO + "Paso", "tipo": "marcar", "depende_de": "profe"}
@@ -281,3 +283,39 @@ def test_una_fase_de_un_perfil_si_puede_pasar_a_comun(cliente):
         cliente.get(f"/api/perfiles/{perfil['id']}").json()["fases"][0]["pais"]
         == "Irlanda"
     )
+
+
+# --- Si la profe ve los tiempos de un paso (#66) ---
+
+
+def test_un_paso_nuevo_oculta_los_tiempos_a_la_profe(cliente):
+    paso = crear_pasos(cliente, crear_fase(cliente)["id"], [PREFIJO + "Uno"])[0]
+    assert paso["tiempos_visibles"] is False
+
+
+def test_elegir_si_la_profe_ve_los_tiempos(cliente):
+    fase = crear_fase(cliente)
+    paso = cliente.post(
+        f"/api/fases/{fase['id']}/pasos", json={**PASO, "tiempos_visibles": True}
+    ).json()
+    assert paso["tiempos_visibles"] is True
+    url = f"/api/pasos/{paso['id']}"
+    # Editar otra cosa no lo cambia.
+    r = cliente.patch(url, json={"dias_esperados": 5})
+    assert r.json()["tiempos_visibles"] is True
+    assert (
+        cliente.patch(url, json={"tiempos_visibles": False}).json()["tiempos_visibles"]
+        is False
+    )
+    pasos = cliente.get(f"/api/fases/{fase['id']}").json()["pasos"]
+    assert [p["tiempos_visibles"] for p in pasos] == [False]
+
+
+@pytest.mark.parametrize("valor", [None, "quizá", 2])
+def test_tiempos_visibles_no_valido(cliente, valor):
+    fase = crear_fase(cliente)
+    paso = crear_pasos(cliente, fase["id"], [PREFIJO + "Uno"])[0]
+    datos = {"tiempos_visibles": valor}
+    assert cliente.patch(f"/api/pasos/{paso['id']}", json=datos).status_code == 422
+    r = cliente.post(f"/api/fases/{fase['id']}/pasos", json={**PASO, **datos})
+    assert r.status_code == 422

@@ -7,7 +7,7 @@ import { simularApi } from './pruebas/api.ts'
 import { RECORRIDO } from './pruebas/datos.ts'
 import { ADMIN, PROFE_ID } from './zonas/usuarios.ts'
 
-const VER_RECORRIDO = `GET /api/clientas/${PROFE_ID}/recorrido`
+const VER_RECORRIDO = `GET /api/clientas/${PROFE_ID}/recorrido?vista=profe`
 
 function abrir(ruta: string) {
   render(

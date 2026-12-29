@@ -387,6 +387,7 @@ function FaseFormulario() {
                         NOMBRE_DEPENDE_DE[paso.depende_de],
                         paso.dias_esperados && contarDias(paso.dias_esperados),
                         paso.hito && `Hito: ${paso.hito}`,
+                        paso.tiempos_visibles && 'La profe ve los tiempos',
                       ]
                         .filter(Boolean)
                         .join(' · ')}

@@ -8,7 +8,7 @@ import { simularApi } from '../../pruebas/api.ts'
 import { RECORRIDO, tarea } from '../../pruebas/datos.ts'
 import { PROFE_ID } from '../../zonas/usuarios.ts'
 
-const VER_RECORRIDO = `GET /api/clientas/${PROFE_ID}/recorrido`
+const VER_RECORRIDO = `GET /api/clientas/${PROFE_ID}/recorrido?vista=profe`
 
 afterEach(() => vi.restoreAllMocks())
 

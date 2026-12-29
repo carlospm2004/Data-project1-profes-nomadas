@@ -1,0 +1,10 @@
+.tiempo-paso {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.tiempo-paso .icono-linea {
+  width: 16px;
+  height: 16px;
+}

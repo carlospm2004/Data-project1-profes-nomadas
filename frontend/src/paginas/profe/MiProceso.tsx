@@ -7,13 +7,11 @@ import { SinDatos } from '../../componentes/Mensajes.tsx'
 import { usePortal } from '../../zonas/usePortal.ts'
 import './MiProceso.css'
 import { aQuienLeToca } from './quien.ts'
+import { tiempoDelPaso } from './tiempos.ts'
 
-/**
- * Todo el recorrido de la profe, por fases. No enseña ningún tiempo: hasta la #66 no se puede
- * saber en qué pasos quiere el admin que los vea.
- */
+/** Todo el recorrido de la profe, por fases, con los días de los pasos en los que los ve. */
 function MiProceso() {
-  const { fases } = usePortal().recorrido
+  const { fases, fecha_fin: cerrado } = usePortal().recorrido
   const { hechas, total } = contarHechas(fases.flatMap((fase) => fase.tareas))
 
   return (
@@ -29,13 +27,15 @@ function MiProceso() {
       {fases.length === 0 ? (
         <SinDatos>Cuando esté listo, aquí verás todos tus pasos.</SinDatos>
       ) : (
-        <FasesRecorrido fases={fases}>{(tarea) => <Paso tarea={tarea} />}</FasesRecorrido>
+        <FasesRecorrido fases={fases}>
+          {(tarea) => <Paso tarea={tarea} cerrado={cerrado !== null} />}
+        </FasesRecorrido>
       )}
     </>
   )
 }
 
-function Paso({ tarea }: { tarea: Tarea }) {
+function Paso({ tarea, cerrado }: { tarea: Tarea; cerrado: boolean }) {
   if (tarea.estado === 'omitida') {
     return (
       <div>
@@ -45,13 +45,17 @@ function Paso({ tarea }: { tarea: Tarea }) {
     )
   }
   const hecha = tarea.estado === 'hecha'
+  const tiempo = cerrado ? '' : tiempoDelPaso(tarea)
   return (
     <>
       <div>
         <Link className="abrir-paso" to={`/profe/proceso/${tarea.id}`}>
           {tarea.nombre}
         </Link>
-        <p className="nota">{hecha ? 'Hecho' : aQuienLeToca(tarea)}</p>
+        <p className="nota">
+          {hecha ? 'Hecho' : aQuienLeToca(tarea)}
+          {tiempo && ` · ${tiempo}`}
+        </p>
         {tarea.bloqueada_por && (
           <p className="nota">Antes hay que completar «{tarea.bloqueada_por.nombre}»</p>
         )}

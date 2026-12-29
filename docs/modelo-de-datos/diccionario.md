@@ -185,6 +185,7 @@ Tarea concreta dentro de una fase.
 | `depende_de` | text | no |  |  | De quién depende avanzar: la profe, el equipo o alguien externo. |
 | `bloqueante` | boolean | no | `false` |  | Si es true, no se puede avanzar hasta completarlo. |
 | `dias_esperados` | smallint | sí |  |  | Días que el admin espera que dure el paso; si se superan, va con retraso. Vacío: no se avisa. |
+| `tiempos_visibles` | boolean | no | `false` |  | Si la profe ve los tiempos de este paso, el «¿Voy bien?» y el aviso de retraso. El admin los ve siempre. |
 | `version_de` | integer | sí |  | FK → `paso` | En una copia, el paso original del que es copia; vacío en los originales. |
 | `retirado_en` | timestamp with time zone | sí |  |  | Cuándo salió de la plantilla; vacío si está en ella. Lo conservan las clientas que lo tenían. |
 

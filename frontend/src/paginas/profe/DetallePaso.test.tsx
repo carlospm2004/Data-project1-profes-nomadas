@@ -8,7 +8,7 @@ import { simularApi } from '../../pruebas/api.ts'
 import { RECORRIDO, tarea } from '../../pruebas/datos.ts'
 import { PROFE_ID } from '../../zonas/usuarios.ts'
 
-const VER_RECORRIDO = `GET /api/clientas/${PROFE_ID}/recorrido`
+const VER_RECORRIDO = `GET /api/clientas/${PROFE_ID}/recorrido?vista=profe`
 const COMPLETAR = 'PATCH /api/tareas/1'
 const MARCAR = { name: 'Marcar como hecho' }
 
@@ -249,4 +249,18 @@ test('un paso que no es de su recorrido', async () => {
   abrir('/profe/proceso/99')
 
   expect(await screen.findByText('Este paso no está en tu recorrido.')).toBeTruthy()
+})
+
+test.each<[string, Partial<Tarea>, Partial<Recorrido>, string | null]>([
+  ['en curso', { dias_en_curso: 5, dias_esperados: 7 }, {}, 'Llevas 5 días de 7 previstos'],
+  ['sin empezar', { estado: 'pendiente', dias_esperados: 7 }, {}, '7 días previstos'],
+  ['sin tiempos visibles', {}, {}, null],
+  ['hecho', { estado: 'hecha', dias_esperados: 7 }, {}, null],
+  ['cerrado', { dias_en_curso: 5, dias_esperados: 7 }, { fecha_fin: '2026-12-01' }, null],
+])('los días de un paso: %s', async (_, datos, recorrido, texto) => {
+  simularApi({ [VER_RECORRIDO]: { datos: con(datos, recorrido) } })
+  abrir()
+
+  await screen.findByRole('heading', { name: 'Tarea 1' })
+  expect(document.querySelector('.tiempo-paso')?.textContent ?? null).toBe(texto)
 })

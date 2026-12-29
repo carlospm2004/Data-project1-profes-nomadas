@@ -12,6 +12,7 @@ import Entregas from './Entregas.tsx'
 import FilaMaterial from './FilaMaterial.tsx'
 import ListaPreguntas from './ListaPreguntas.tsx'
 import { QUIEN } from './quien.ts'
+import TiempoPaso from './TiempoPaso.tsx'
 
 /** Un paso del recorrido: qué hay que hacer, su material y sus preguntas frecuentes. */
 function DetallePaso() {
@@ -85,6 +86,7 @@ function QueHacer({ tarea, recorrido }: { tarea: Tarea; recorrido: Recorrido }) 
           tarea.estado !== 'omitida' && <Etiqueta color="azul">{QUIEN[tarea.depende_de]}</Etiqueta>
         )}
       </div>
+      {!recorrido.fecha_fin && <TiempoPaso tarea={tarea} />}
       <Situacion tarea={tarea} cerrado={recorrido.fecha_fin !== null}>
         {/* Con el recorrido de antes, podría estar ya marcado */}
         {desactualizado ? (

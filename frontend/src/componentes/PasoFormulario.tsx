@@ -26,6 +26,7 @@ function PasoFormulario({ paso, contenidos, hitos, onGuardar, onCancelar }: Prop
   const [dependeDe, setDependeDe] = useState<DependeDe>(paso?.depende_de ?? 'profe')
   const [bloqueante, setBloqueante] = useState(paso?.bloqueante ?? false)
   const [dias, setDias] = useState(paso?.dias_esperados?.toString() ?? '')
+  const [tiemposVisibles, setTiemposVisibles] = useState(paso?.tiempos_visibles ?? false)
   const [contenidoId, setContenidoId] = useState(paso?.contenido_id?.toString() ?? '')
   const [hitoId, setHitoId] = useState(paso?.hito_id?.toString() ?? '')
   const [error, setError] = useState<string | null>(null)
@@ -42,6 +43,7 @@ function PasoFormulario({ paso, contenidos, hitos, onGuardar, onCancelar }: Prop
         depende_de: dependeDe,
         bloqueante,
         dias_esperados: dias ? Number(dias) : null,
+        tiempos_visibles: tiemposVisibles,
         contenido_id: contenidoId ? Number(contenidoId) : null,
         hito_id: hitoId ? Number(hitoId) : null,
       })
@@ -133,6 +135,14 @@ function PasoFormulario({ paso, contenidos, hitos, onGuardar, onCancelar }: Prop
           onChange={(e) => setBloqueante(e.target.checked)}
         />
         Imprescindible: no se puede seguir hasta hacerlo
+      </label>
+      <label className="casilla">
+        <input
+          type="checkbox"
+          checked={tiemposVisibles}
+          onChange={(e) => setTiemposVisibles(e.target.checked)}
+        />
+        La profe ve los tiempos de este paso, si va bien y si se retrasa
       </label>
 
       {error && (

@@ -51,7 +51,7 @@ COLUMNAS_FASE = """
 
 COLUMNAS_PASO = """
     paso.id, paso.fase_id, paso.orden, paso.nombre, paso.tipo, paso.depende_de,
-    paso.bloqueante, paso.dias_esperados,
+    paso.bloqueante, paso.dias_esperados, paso.tiempos_visibles,
     paso.contenido_id, contenido.titulo AS contenido,
     paso.hito_id, hito.nombre AS hito,
     (SELECT count(*) FROM tarea_cliente t JOIN paso v ON v.id = t.paso_id
@@ -78,6 +78,7 @@ class Paso(BaseModel):
     depende_de: DependeDe
     bloqueante: bool
     dias_esperados: int | None
+    tiempos_visibles: bool  # si la profe ve los tiempos; el admin los ve siempre
     contenido_id: int | None
     contenido: str | None  # su título
     hito_id: int | None
@@ -120,6 +121,7 @@ class PasoNuevo(Destinatarias):
     depende_de: DependeDe
     bloqueante: bool = False
     dias_esperados: Dias | None = None
+    tiempos_visibles: bool = False
     contenido_id: int | None = None
     hito_id: int | None = None
 
@@ -130,6 +132,7 @@ class PasoCambios(Destinatarias):
     depende_de: DependeDe | None = None
     bloqueante: bool | None = None
     dias_esperados: Dias | None = None
+    tiempos_visibles: bool | None = None
     contenido_id: int | None = None
     hito_id: int | None = None
 
@@ -167,7 +170,7 @@ def cambios(datos: BaseModel, columnas: list[str]) -> dict:
         valores["nombre"] = validar_nombre(valores["nombre"])
     if "descripcion" in valores:
         valores["descripcion"] = limpiar(valores["descripcion"])
-    for obligatoria in ("tipo", "depende_de", "bloqueante"):
+    for obligatoria in ("tipo", "depende_de", "bloqueante", "tiempos_visibles"):
         if obligatoria in valores and valores[obligatoria] is None:
             raise error(
                 status.HTTP_422_UNPROCESSABLE_CONTENT,
@@ -398,10 +401,11 @@ def crear_paso(fase_id: int, datos: PasoNuevo, conexion: Conexion) -> Paso:
         fila = con_error_de_referencia(
             conexion,
             """INSERT INTO paso (fase_id, orden, nombre, tipo, depende_de, bloqueante,
-                                 dias_esperados, contenido_id, hito_id)
+                                 dias_esperados, tiempos_visibles, contenido_id,
+                                 hito_id)
                SELECT %(fase_id)s, coalesce(max(orden), 0) + 1, %(nombre)s, %(tipo)s,
                       %(depende_de)s, %(bloqueante)s, %(dias_esperados)s,
-                      %(contenido_id)s, %(hito_id)s
+                      %(tiempos_visibles)s, %(contenido_id)s, %(hito_id)s
                FROM paso WHERE fase_id = %(fase_id)s AND version_de IS NULL
                RETURNING id""",
             valores,

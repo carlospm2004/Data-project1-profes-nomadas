@@ -20,3 +20,18 @@
 .portal .lista-pasos .tareas {
   padding: 0;
 }
+
+/* «¿Voy bien?»: en verde solo si va bien */
+.voy-bien .titulo-tarjeta {
+  margin-bottom: 14px;
+}
+
+.voy-bien h2 {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.voy-bien.bien h2 {
+  color: var(--pn-verde-oscuro);
+}

@@ -9,7 +9,7 @@ from pydantic import BaseModel, Field
 
 from app.db import obtener_conexion
 from app.pausas import contar_dias_activa, leer_paradas
-from app.progreso import Avance, calcular_avances
+from app.progreso import Avance, Vista, calcular_avances
 from app.tareas import (
     buscar_bloqueante,
     leer_recorrido,
@@ -232,6 +232,7 @@ class Tarea(BaseModel):
     fecha_inicio: date | None
     fecha_fin: date | None
     dias_en_curso: int | None  # sin los que ha estado parada
+    dias_esperados: int | None
     # El paso que hay que completar antes. Vacío si nada la frena o ya está terminada.
     bloqueada_por: PasoBloqueante | None
     # Cómo está el último que entregó. Vacío si no ha entregado ninguno.
@@ -261,7 +262,10 @@ class Recorrido(BaseModel):
 
 
 @router.get("/api/clientas/{cliente_id}/recorrido")
-def ver_recorrido(cliente_id: int, conexion: Conexion) -> Recorrido:
+def ver_recorrido(
+    cliente_id: int, conexion: Conexion, vista: Vista = "admin"
+) -> Recorrido:
+    """Con vista=profe, los pasos sin tiempos visibles van sin fechas ni días."""
     ficha = conexion.execute(
         """
         SELECT cc.nombre, cc.apellidos, pr.nombre AS programa,
@@ -288,7 +292,8 @@ def ver_recorrido(cliente_id: int, conexion: Conexion) -> Recorrido:
     filas = conexion.execute(
         """
         SELECT f.id AS fase_id, f.nombre AS fase, pf.orden, t.id, p.nombre, p.tipo,
-               p.depende_de, p.bloqueante, t.estado, t.fecha_inicio, t.fecha_fin,
+               p.depende_de, p.bloqueante, p.dias_esperados, p.tiempos_visibles,
+               t.estado, t.fecha_inicio, t.fecha_fin,
                coalesce(%s::date, current_date) AS hasta,
                CASE WHEN c.id IS NOT NULL THEN json_build_object(
                    'id', c.id, 'tipo', c.tipo, 'titulo', c.titulo,
@@ -332,6 +337,9 @@ def ver_recorrido(cliente_id: int, conexion: Conexion) -> Recorrido:
         dias = None
         if fila["estado"] == "en_curso" and fila["fecha_inicio"]:
             dias = contar_dias_activa(fila["fecha_inicio"], fila["hasta"], paradas)
+        if vista == "profe" and not fila["tiempos_visibles"]:
+            dias = None
+            fila |= {"fecha_inicio": None, "fecha_fin": None, "dias_esperados": None}
         frena = sin_terminar(fila) and buscar_bloqueante(recorrido, fila["id"])
         fases[-1].tareas.append(
             Tarea(**fila, dias_en_curso=dias, bloqueada_por=frena or None)

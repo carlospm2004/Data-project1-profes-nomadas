@@ -52,6 +52,7 @@ CREATE TABLE paso (
     depende_de      text     NOT NULL,
     bloqueante      boolean  NOT NULL DEFAULT false,
     dias_esperados  smallint,                       -- plazo puesto a mano
+    tiempos_visibles boolean NOT NULL DEFAULT false, -- si la profe ve los tiempos (#66)
     version_de      integer  REFERENCES paso (id),  -- en una copia, el paso original
     retirado_en     timestamptz,                    -- vacío mientras está en la plantilla
     CONSTRAINT paso_orden_positivo CHECK (orden > 0),
@@ -73,6 +74,7 @@ COMMENT ON COLUMN paso.hito_id        IS 'Hito del histórico al que corresponde
 COMMENT ON COLUMN paso.depende_de     IS 'De quién depende avanzar: la profe, el equipo o alguien externo.';
 COMMENT ON COLUMN paso.bloqueante     IS 'Si es true, no se puede avanzar hasta completarlo.';
 COMMENT ON COLUMN paso.dias_esperados IS 'Días que el admin espera que dure el paso; si se superan, va con retraso. Vacío: no se avisa.';
+COMMENT ON COLUMN paso.tiempos_visibles IS 'Si la profe ve los tiempos de este paso, el «¿Voy bien?» y el aviso de retraso. El admin los ve siempre.';
 COMMENT ON COLUMN paso.version_de     IS 'En una copia, el paso original del que es copia; vacío en los originales.';
 COMMENT ON COLUMN paso.retirado_en    IS 'Cuándo salió de la plantilla; vacío si está en ella. Lo conservan las clientas que lo tenían.';
 

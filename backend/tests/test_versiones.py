@@ -495,3 +495,19 @@ def test_quitar_un_paso_con_un_documento_entregado_lo_conserva(perfil):
             ).fetchone()[0]
             == tarea
         )
+
+
+def test_ensenar_los_tiempos_solo_llega_a_las_elegidas(perfil):
+    assert editar(perfil, "F1", ["Ana"], tiempos_visibles=True).status_code == 200
+    # Una segunda edición copia el valor que tenía el paso.
+    assert editar(perfil, "F1", [], dias_esperados=9).status_code == 200
+    vistos = {}
+    for clienta in CLIENTAS:
+        with conectar() as db:
+            vistos[clienta] = db.execute(
+                "SELECT p.tiempos_visibles FROM tarea_cliente t"
+                " JOIN paso p ON p.id = t.paso_id"
+                " WHERE t.asignacion_id = %s AND p.nombre = %s",
+                (perfil.asignaciones[clienta], PREFIJO + "F1"),
+            ).fetchone()[0]
+    assert vistos == {clienta: clienta == "Ana" for clienta in CLIENTAS}

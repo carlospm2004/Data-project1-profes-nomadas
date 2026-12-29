@@ -14,7 +14,7 @@ import psycopg
 from fastapi import HTTPException
 from pydantic import BaseModel, Field
 
-from app.versiones import recolocar_asignaciones
+from app.versiones import borrar_pasos_sin_tareas, recolocar_asignaciones
 
 
 class ClientaDeUnaFase(BaseModel):
@@ -206,6 +206,8 @@ def cambiar_fases(
             "DELETE FROM tarea_cliente WHERE id = ANY(%s::int[])",
             ([tarea for r in reciben for tarea in r["tareas"]],),
         )
+        if reciben:
+            borrar_pasos_sin_tareas(conexion, fase_id)
     # A quien no le queda ningún paso de una fase quitada, tampoco le queda la fase.
     conexion.execute(
         """

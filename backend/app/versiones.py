@@ -178,6 +178,38 @@ def borrar_copias_sin_tareas(conexion: psycopg.Connection, paso_id: int) -> None
     )
 
 
+def borrar_pasos_sin_tareas(conexion: psycopg.Connection, fase_id: int) -> None:
+    """Borra las copias y los pasos retirados de la fase que ya no tiene nadie.
+
+    Fuera de la plantilla solo están para quien los conserva. Si se retiró alguno que
+    ya no está, los de detrás suben un puesto, como al quitar un paso.
+    """
+    conexion.execute(
+        """
+        DELETE FROM paso c
+        WHERE c.fase_id = %s AND c.version_de IS NOT NULL
+          AND NOT EXISTS (SELECT 1 FROM tarea_cliente t WHERE t.paso_id = c.id)
+        """,
+        (fase_id,),
+    )
+    borrados = conexion.execute(
+        """
+        DELETE FROM paso p
+        WHERE p.fase_id = %s AND p.version_de IS NULL AND p.retirado_en IS NOT NULL
+          AND NOT EXISTS (SELECT 1 FROM tarea_cliente t WHERE t.paso_id = p.id)
+          AND NOT EXISTS (SELECT 1 FROM paso c WHERE c.version_de = p.id)
+        """,
+        (fase_id,),
+    ).rowcount
+    if borrados:
+        originales = conexion.execute(
+            "SELECT id FROM paso WHERE fase_id = %s AND version_de IS NULL"
+            " ORDER BY orden",
+            (fase_id,),
+        ).fetchall()
+        numerar(conexion, fase_id, [p["id"] for p in originales])
+
+
 def dar_paso_nuevo(
     conexion: psycopg.Connection,
     paso_id: int,

@@ -124,6 +124,7 @@ Se eligen al guardar las fases, por separado para cada una que se añade o se qu
 
 - Al quitar una fase no se pregunta por quien ya la terminó o solo tiene pasos que se conservan: no le cambia nada.
 - Una fase que alguien conserva va detrás de la que tenía delante, aunque se renumere el perfil. Si iba en paralelo con otra, sigue con ella.
+- Las copias y los pasos retirados de esa fase que ya no tiene nadie se borran, como al quitar un paso: si no, su contenido no se podría borrar.
 - Si se vuelve a añadir, quien la conservaba a medias puede recibir los pasos que le faltan.
 - Los recorridos cerrados no cambian. Si uno se reabre, sigue con las fases que tenía al cerrarse.
 

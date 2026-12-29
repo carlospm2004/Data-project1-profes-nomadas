@@ -166,6 +166,22 @@ test('si alguna ha avanzado mientras se elegía, lo dice en la ventana', async (
   expect(v.getByRole('alert').textContent).toContain(detail)
 })
 
+test.each([
+  ['ha quitado una fase', [enPerfil(CV, 1)]],
+  ['ha cambiado el orden', [enPerfil(CV, 2), enPerfil(OFERTA, 1)]],
+])('si otra persona %s, no guarda encima y pide recargar', async (_, fases) => {
+  const respuestas = { 'GET /api/perfiles/1': { datos: PERFIL } }
+  const peticiones = simular(respuestas)
+  abrir()
+  await anadir('Llegada')
+  respuestas['GET /api/perfiles/1'].datos = { ...PERFIL, fases }
+  await pulsar('Guardar cambios')
+
+  expect((await screen.findByRole('alert')).textContent).toContain('Recarga la página')
+  expect(screen.queryByRole('dialog')).toBeNull()
+  expect(guardado(peticiones)).toHaveLength(0)
+})
+
 test('mientras carga lo dice, y si falla también', async () => {
   simular({ 'GET /api/perfiles/1': { estado: 500 } })
   abrir()

@@ -347,3 +347,69 @@ def test_consultar_un_perfil_o_una_fase_que_no_existen(plan):
     assert r.status_code == 404 and r.json()["detail"] == "El perfil no existe."
     r = plan.api.get(ruta.format(plan.perfil_id, 999999))
     assert r.status_code == 404 and r.json()["detail"] == "La fase no existe."
+
+
+# --- Los pasos que ya no tiene nadie ---
+
+
+def contenido_en(plan, paso):
+    with conectar() as db:
+        contenido_id = db.execute(
+            "INSERT INTO contenido (tipo, titulo, url_externa)"
+            " VALUES ('enlace', %s, 'https://example.com') RETURNING id",
+            (PREFIJO + "Enlace",),
+        ).fetchone()[0]
+        db.execute(
+            "UPDATE paso SET contenido_id = %s WHERE id = %s",
+            (contenido_id, plan.pasos[paso]),
+        )
+    return f"/api/contenidos/{contenido_id}"
+
+
+def editar_sin_contenido(plan, paso):
+    """Todas siguen con una copia que lleva el contenido; la plantilla ya no lo usa."""
+    r = plan.api.patch(
+        f"/api/pasos/{plan.pasos[paso]}", json={"contenido_id": None, "clientas": []}
+    )
+    assert r.status_code == 200
+
+
+def retirar(plan, paso):
+    """Sale de la plantilla, pero lo conservan las tres."""
+    url = f"/api/pasos/{plan.pasos[paso]}"
+    r = plan.api.request("DELETE", url, json={"clientas": []})
+    assert r.status_code == 200 and r.json()["retirado"]
+
+
+@pytest.mark.parametrize("dejar_de_usar", [editar_sin_contenido, retirar])
+def test_al_quitar_una_fase_se_borran_los_pasos_que_ya_no_tiene_nadie(
+    plan, dejar_de_usar
+):
+    contenido = contenido_en(plan, "F2")
+    dejar_de_usar(plan, "F2")
+    assert cambiar(plan, {"G": 1}, F=CLIENTAS).status_code == 200
+    assert plan.api.delete(contenido).status_code == 204
+
+
+def test_se_borra_un_paso_retirado_que_ademas_tenia_copias(plan):
+    contenido = contenido_en(plan, "F2")
+    editar_sin_contenido(plan, "F2")
+    retirar(plan, "F2")
+    assert cambiar(plan, {"G": 1}, F=CLIENTAS).status_code == 200
+    assert plan.api.delete(contenido).status_code == 204
+    with conectar() as db:
+        quedan = db.execute(
+            "SELECT id, orden FROM paso WHERE fase_id = %s ORDER BY orden",
+            (plan.fases["F"],),
+        ).fetchall()
+    # Los de la plantilla siguen, sin hueco, para los perfiles que lleven la fase.
+    assert quedan == [(plan.pasos["F1"], 1), (plan.pasos["F3"], 2)]
+
+
+@pytest.mark.parametrize("dejar_de_usar", [editar_sin_contenido, retirar])
+def test_no_se_borra_un_paso_que_aun_conserva_alguna(plan, dejar_de_usar):
+    contenido = contenido_en(plan, "F2")
+    dejar_de_usar(plan, "F2")
+    assert cambiar(plan, {"G": 1}, F=["Ana", "Bea"]).status_code == 200
+    assert set(estados(plan, "Cris")) == {"F1", "F2", "F3", "G1"}
+    assert plan.api.delete(contenido).status_code == 409

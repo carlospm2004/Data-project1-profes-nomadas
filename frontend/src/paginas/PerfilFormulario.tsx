@@ -159,6 +159,12 @@ function PerfilFormulario() {
     }
     try {
       if (perfil) {
+        // Guardar sustituye todas las fases: se perderían los cambios de otra persona.
+        if (!mismasFases(perfil, await verPerfil(perfil.id))) {
+          return setError(
+            'Otra persona ha cambiado las fases de este perfil. Recarga la página para verlas y vuelve a hacer tus cambios.',
+          )
+        }
         const cambios = await buscarCambios(perfil)
         if (cambios.length > 0) {
           // Su programa y por dónde van ayudan a elegir, pero sin ellos también se puede.
@@ -408,5 +414,9 @@ function PerfilFormulario() {
     </div>
   )
 }
+
+const mismasFases = (a: Perfil, b: Perfil) =>
+  a.fases.length === b.fases.length &&
+  a.fases.every((fase) => b.fases.some((f) => f.id === fase.id && f.orden === fase.orden))
 
 export default PerfilFormulario

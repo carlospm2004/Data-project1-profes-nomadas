@@ -7,10 +7,10 @@ import { simularApi } from '../../pruebas/api.ts'
 import { RECORRIDO, tarea } from '../../pruebas/datos.ts'
 import { PROFE_ID } from '../../zonas/usuarios.ts'
 
-const VER_RECORRIDO = `GET /api/clientas/${PROFE_ID}/recorrido`
+const VER_RECORRIDO = `GET /api/clientas/${PROFE_ID}/recorrido?vista=profe`
 
-function abrir(fases: Recorrido['fases']) {
-  simularApi({ [VER_RECORRIDO]: { datos: { ...RECORRIDO, fases } } })
+function abrir(fases: Recorrido['fases'], datos: Partial<Recorrido> = {}) {
+  simularApi({ [VER_RECORRIDO]: { datos: { ...RECORRIDO, ...datos, fases } } })
   render(
     <MemoryRouter initialEntries={['/profe/proceso']}>
       <App />
@@ -78,11 +78,27 @@ test('un paso hecho ya no es imprescindible y uno omitido no cuenta', async () =
   expect(screen.getByText('1 de 2 pasos hechos')).toBeTruthy()
 })
 
-test('no enseña tiempos', async () => {
-  const enCurso = { ...tarea('en_curso', 1), fecha_inicio: '2026-09-05', dias_en_curso: 3 }
-  abrir([{ id: 1, nombre: 'CV y carta', orden: 1, tareas: [enCurso] }])
+test('enseña los días solo de los pasos sin terminar en los que los recibe', async () => {
+  const tareas = [
+    { ...tarea('hecha', 1), dias_esperados: 3 },
+    { ...tarea('en_curso', 2), dias_en_curso: 5, dias_esperados: 7 },
+    { ...tarea('pendiente', 3), dias_esperados: 1 },
+    tarea('pendiente', 4),
+  ]
+  abrir([{ id: 1, nombre: 'CV y carta', orden: 1, tareas }])
 
-  expect((await paso('Tarea 1')).queryByText(/días|2026/)).toBeNull()
+  expect((await paso('Tarea 1')).getByText('Hecho')).toBeTruthy()
+  expect((await paso('Tarea 2')).getByText('Te toca a ti · 5 días de 7 previstos')).toBeTruthy()
+  expect((await paso('Tarea 3')).getByText('Te toca a ti · 1 día previsto')).toBeTruthy()
+  expect((await paso('Tarea 4')).getByText('Te toca a ti')).toBeTruthy()
+})
+
+test('con el recorrido cerrado no enseña días', async () => {
+  const enCurso = { ...tarea('en_curso', 1), dias_en_curso: 5, dias_esperados: 7 }
+  const fases = [{ id: 1, nombre: 'CV y carta', orden: 1, tareas: [enCurso] }]
+  abrir(fases, { fecha_fin: '2026-12-01' })
+
+  expect((await paso('Tarea 1')).getByText('Te toca a ti')).toBeTruthy()
 })
 
 test('las fases paralelas salen las dos abiertas y dicen con cuál van a la vez', async () => {

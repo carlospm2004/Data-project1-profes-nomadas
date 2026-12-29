@@ -37,6 +37,7 @@ const DIBUJOS = {
 
   // Avisos, tipos de paso y tipos de contenido
   info: 'M22 12a10 10 0 1 1-20 0 10 10 0 1 1 20 0ZM12 11v5m0-9h.01',
+  reloj: 'M22 12a10 10 0 1 1-20 0 10 10 0 1 1 20 0ZM12 6.5V12l3.5 2',
   candado: 'M5 10h14v11H5zM8 10V7a4 4 0 0 1 8 0v3M12 14v3',
   hecho: 'M4 13l5 5L20 6',
   marcar: 'M22 12a10 10 0 1 1-20 0 10 10 0 1 1 20 0ZM7.5 12l3 3 6-6',

@@ -1,0 +1,43 @@
+/* Los colores salen de las variables de index.css. */
+
+/* Franja de lo habitual (p25–p75) y marca con los días que lleva */
+.franja {
+  position: relative;
+  height: 8px;
+  margin: 4px 0 14px;
+  border-radius: var(--pn-radio-redondo);
+  background: var(--pn-borde);
+}
+
+/* Con los días encima de la marca */
+.franja.con-dias {
+  margin: 58px 0 24px;
+}
+
+.franja-normal {
+  position: absolute;
+  height: 100%;
+  border-radius: inherit;
+  background: var(--pn-verde);
+}
+
+.franja-marca {
+  position: absolute;
+  top: -3px;
+  width: 14px;
+  height: 14px;
+  border: 3px solid var(--pn-blanco);
+  border-radius: 50%;
+  outline: 1.5px solid var(--pn-rojo);
+  background: var(--pn-rojo);
+  translate: -50% 0;
+}
+
+.franja-marca strong {
+  position: absolute;
+  bottom: 18px;
+  left: 50%;
+  font-size: 15px;
+  white-space: nowrap;
+  translate: -50% 0;
+}

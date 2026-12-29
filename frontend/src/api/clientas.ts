@@ -89,6 +89,7 @@ export type Tarea = {
   fecha_inicio: string | null
   fecha_fin: string | null
   dias_en_curso: number | null
+  dias_esperados: number | null
   bloqueada_por: { nombre: string; fase: string } | null // lo que hay que completar antes
   documento: Documento['estado'] | null // el del último que entregó
   material: Material | null
@@ -114,8 +115,12 @@ export type Recorrido = {
   fases: FaseRecorrido[]
 }
 
-export function verRecorrido(id: number) {
-  return pedir<Recorrido>(`/api/clientas/${id}/recorrido`)
+/** Con «profe», sin los tiempos de los pasos en los que el admin no los enseña. */
+type Vista = 'admin' | 'profe'
+const para = (vista: Vista) => (vista === 'profe' ? '?vista=profe' : '')
+
+export function verRecorrido(id: number, vista: Vista = 'admin') {
+  return pedir<Recorrido>(`/api/clientas/${id}/recorrido${para(vista)}`)
 }
 
 /** Lo que hay que decirle a la profe sobre un paso, de lo más urgente a lo menos. */
@@ -128,8 +133,8 @@ export type AvisoProgreso = {
 /** En pausa o terminada no hay avisos. */
 export type Progreso = Avance & { estado: Clienta['estado']; avisos: AvisoProgreso[] }
 
-export function verProgreso(id: number) {
-  return pedir<Progreso>(`/api/clientas/${id}/progreso`)
+export function verProgreso(id: number, vista: Vista = 'admin') {
+  return pedir<Progreso>(`/api/clientas/${id}/progreso${para(vista)}`)
 }
 
 const terminada = (tarea: Tarea) => tarea.estado === 'hecha' || tarea.estado === 'omitida'

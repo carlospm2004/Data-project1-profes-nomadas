@@ -9,7 +9,7 @@ import { simularApi } from '../../pruebas/api.ts'
 import { RECORRIDO, tarea } from '../../pruebas/datos.ts'
 import { PROFE_ID } from '../../zonas/usuarios.ts'
 
-const VER_RECORRIDO = `GET /api/clientas/${PROFE_ID}/recorrido`
+const VER_RECORRIDO = `GET /api/clientas/${PROFE_ID}/recorrido?vista=profe`
 const VER = 'GET /api/tareas/1/documentos'
 const ENVIAR = 'POST /api/tareas/1/documentos'
 const CV = new File(['contenido'], 'cv.pdf', { type: 'application/pdf' })
@@ -293,4 +293,18 @@ test('mientras cargan los documentos, lo dice', async () => {
 test('si no cargan, lo dice', async () => {
   abrir({ [VER]: { estado: 500 } })
   expect((await screen.findByRole('alert')).textContent).toContain('No hemos podido cargar')
+})
+
+test.each<[string, Documento[], string | null]>([
+  ['sin entregar', [], 'Llevas 5 días de 7 previstos'],
+  ['rechazado', [RECHAZADA], 'Llevas 5 días de 7 previstos'],
+  ['pendiente de revisar', [entrega()], null],
+])('los días de un documento %s', async (_, entregas, texto) => {
+  abrir({
+    [VER_RECORRIDO]: { datos: con([paso({ dias_en_curso: 5, dias_esperados: 7 })]) },
+    [VER]: { datos: entregas },
+  })
+
+  await screen.findByRole('heading', { name: 'Tarea 1' })
+  expect(document.querySelector('.tiempo-paso')?.textContent ?? null).toBe(texto)
 })

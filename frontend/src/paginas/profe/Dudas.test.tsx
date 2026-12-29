@@ -8,7 +8,7 @@ import { simularApi } from '../../pruebas/api.ts'
 import { RECORRIDO } from '../../pruebas/datos.ts'
 import { PROFE_ID } from '../../zonas/usuarios.ts'
 
-const VER_RECORRIDO = `GET /api/clientas/${PROFE_ID}/recorrido`
+const VER_RECORRIDO = `GET /api/clientas/${PROFE_ID}/recorrido?vista=profe`
 const VER_PREGUNTAS = `GET /api/clientas/${PROFE_ID}/preguntas`
 const VER_CONTACTO = 'GET /api/contacto'
 

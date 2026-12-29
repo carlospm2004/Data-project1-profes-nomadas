@@ -14,8 +14,8 @@ import { simularApi } from '../../pruebas/api.ts'
 import { RECORRIDO, tarea } from '../../pruebas/datos.ts'
 import { PROFE_ID } from '../../zonas/usuarios.ts'
 
-const VER_RECORRIDO = `GET /api/clientas/${PROFE_ID}/recorrido`
-const VER_PROGRESO = `GET /api/clientas/${PROFE_ID}/progreso`
+const VER_RECORRIDO = `GET /api/clientas/${PROFE_ID}/recorrido?vista=profe`
+const VER_PROGRESO = `GET /api/clientas/${PROFE_ID}/progreso?vista=profe`
 
 const paso = (id: number, estado: Tarea['estado'], datos: Partial<Tarea> = {}): Tarea => ({
   ...tarea(estado, id),
@@ -189,14 +189,105 @@ test('con dos documentos rechazados, el segundo también se ve en la lista', asy
   expect(lista.textContent).toContain('Hay que corregir tu documento')
 })
 
-test('no enseña tiempos ni que va con retraso', async () => {
+const A_MEDIAS = [fase(1, 1, paso(1, 'en_curso'))]
+
+test('de un paso sin tiempos visibles no enseña ninguno', async () => {
+  // Así llega de la API, con ?vista=profe, cuando el admin no los enseña
   abrir(
-    { fases: [fase(1, 1, paso(1, 'en_curso', { dias_en_curso: 40 }))] },
-    { avisos: [aviso('paso_con_retraso', 1)] },
+    { fases: [fase(1, 1, paso(1, 'en_curso'), paso(2, 'pendiente'))] },
+    { avisos: [aviso('paso_disponible', 1)], ritmo: null },
   )
 
   expect((await proximo()).textContent).toContain('Ya puedes hacerlo.')
-  expect(document.body.textContent).not.toMatch(/días|retraso|Vas bien/)
+  expect(document.body.textContent).not.toMatch(/días?\b|previsto|Vas |empujón/)
+  expect(screen.queryByRole('region', { name: '¿Voy bien?' })).toBeNull()
+})
+
+test.each<[string, Partial<Tarea>, string | null]>([
+  ['a tiempo', { dias_en_curso: 5, dias_esperados: 7 }, 'Llevas 5 días de 7 previstos'],
+  ['un solo día', { dias_en_curso: 1, dias_esperados: 1 }, 'Llevas 1 día de 1 previsto'],
+  ['empieza hoy', { dias_en_curso: 0, dias_esperados: 7 }, '7 días previstos'],
+  ['sin días previstos', { dias_en_curso: 5 }, 'Llevas 5 días'],
+  ['empieza hoy y sin días previstos', { dias_en_curso: 0 }, null],
+  ['ya entregado', { dias_en_curso: 9, dias_esperados: 7, documento: 'pendiente' }, null],
+])('los días del próximo paso: %s', async (_, datos, texto) => {
+  abrir({ fases: [fase(1, 1, paso(1, 'en_curso', datos))] })
+
+  const tiempo = (await proximo()).querySelector('.tiempo-paso')
+  expect(tiempo?.textContent ?? null).toBe(texto)
+})
+
+test.each([
+  ['profe', 'Si necesitas ayuda, escríbenos.'],
+  ['equipo', 'Estamos en ello. Si tienes dudas, escríbenos.'],
+  ['externo', 'Si no tienes noticias, escríbenos.'],
+] as const)('avisa del retraso de un paso de %s', async (depende_de, ayuda) => {
+  const datos = { depende_de, dias_en_curso: 9, dias_esperados: 7 }
+  abrir(
+    { fases: [fase(1, 1, paso(1, 'en_curso', datos))] },
+    { avisos: [aviso('paso_con_retraso', 1)] },
+  )
+
+  const { textContent } = await proximo()
+  expect(textContent).toContain('Está tardando más de lo previsto')
+  expect(textContent).toContain(ayuda)
+  expect(textContent).not.toMatch(/Ya puedes hacerlo|No tienes que hacer nada|márcalo/)
+})
+
+test('con un rechazo y un retraso, lo que importa es corregirlo', async () => {
+  abrir(
+    { fases: [fase(1, 1, paso(1, 'en_curso', { tipo: 'subir', documento: 'rechazado' }))] },
+    { avisos: [aviso('documento_rechazado', 1, 'Falta la firma.'), aviso('paso_con_retraso', 1)] },
+  )
+
+  const { textContent } = await proximo()
+  expect(textContent).toContain('Falta la firma.')
+  expect(textContent).not.toContain('Está tardando')
+})
+
+test('el retraso de otro paso en marcha se dice en su fila', async () => {
+  abrir(
+    {
+      fases: [
+        fase(1, 1, paso(1, 'en_curso')),
+        fase(2, 1, paso(2, 'en_curso', { depende_de: 'externo' })),
+      ],
+    },
+    { avisos: [aviso('paso_con_retraso', 2)] },
+  )
+
+  expect((await proximo()).textContent).not.toContain('Está tardando')
+  expect(screen.getByText('Depende de un tercero · Está tardando más de lo previsto')).toBeTruthy()
+})
+
+const TRAMO = {
+  desde: 'Empieza',
+  hasta: 'Primer contacto',
+  dias: 20,
+  normal: { dias_p25: 9.6, dias_p75: 35.2, dias_p90: 50 },
+}
+
+test.each([
+  ['bien', 'Vas bien', /entre 10 y 35 días\.$/],
+  ['lento', 'Vas más despacio', /cada recorrido lleva su tiempo/],
+  ['empujon', 'Te vendría bien un empujón', /Escríbenos/],
+] as const)('¿voy bien?: %s', async (resultado, titulo, texto) => {
+  abrir({ fases: A_MEDIAS }, { ritmo: { resultado, tramo: TRAMO } })
+
+  const tarjeta = within(await screen.findByRole('region', { name: '¿Voy bien?' }))
+  expect(tarjeta.getByRole('heading', { name: titulo })).toBeTruthy()
+  expect(tarjeta.getByText('Llevas 20 días')).toBeTruthy()
+  expect(tarjeta.getByText(/^Lo habitual de «Empieza» a «Primer contacto»/).textContent).toMatch(texto)
+})
+
+test.each([
+  ['sin hitos', null],
+  ['sin datos de otras profes', { ...TRAMO, normal: null }],
+])('¿voy bien? no sale %s', async (_, tramo) => {
+  abrir({ fases: A_MEDIAS }, { ritmo: { resultado: 'sin-datos', tramo } })
+
+  await proximo()
+  expect(screen.queryByRole('region', { name: '¿Voy bien?' })).toBeNull()
 })
 
 test.each(['profe', 'externo'] as const)('en pausa no le pide un paso de %s', async (depende_de) => {
@@ -205,8 +296,6 @@ test.each(['profe', 'externo'] as const)('en pausa no le pide un paso de %s', as
   expect((await proximo()).textContent).not.toMatch(/Ya puedes hacerlo|márcalo|súbelo/)
   expect(screen.getByText('Tu recorrido está en pausa')).toBeTruthy()
 })
-
-const A_MEDIAS = [fase(1, 1, paso(1, 'en_curso'))]
 
 test.each<[string, Partial<Recorrido>, Progreso['estado'], RegExp]>([
   ['sin perfil', { fases: [] }, 'activa', /aquí verás tu próximo paso/],

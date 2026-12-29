@@ -9,6 +9,7 @@ import { usePortal } from '../../zonas/usePortal.ts'
 import './Entregas.css'
 import { EN_REVISION, QUIEN } from './quien.ts'
 import SubirDocumento from './SubirDocumento.tsx'
+import TiempoPaso from './TiempoPaso.tsx'
 
 type Papel = {
   tarea: Tarea // de tipo «subir» y sin omitir
@@ -92,6 +93,8 @@ function TarjetaPapel({ tarea, fase, cerrado, ultima, cambiar }: PropsTarjeta) {
           ))}
       </div>
 
+      {/* Con lo último que ha entregado: el recorrido puede ser de antes de enviarlo */}
+      {falta && !cerrado && <TiempoPaso tarea={{ ...tarea, documento: ultima?.estado ?? null }} />}
       {rechazada && !cerrado && (
         <Aviso icono="editar">
           <strong className="corregir">Hay que corregirlo</strong>

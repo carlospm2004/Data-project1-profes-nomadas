@@ -111,13 +111,23 @@ def cerrar_recorrido(
 def reabrir_recorrido(
     conexion: psycopg.Connection, cliente_id: int, cerrado: date
 ) -> None:
-    """Reabre el que se cerró ese día, al colocarla. Si no tenía, no hace nada."""
+    """Reabre el que se cerró ese día, al colocarla. Si no tenía, no hace nada.
+
+    Ese día también se le pudo quitar un perfil. Si después cambió de programa o de
+    países, aquel ya no le vale y no se reabre.
+    """
     conexion.execute(
         """
         UPDATE asignacion SET fecha_fin = NULL
         WHERE id = (
-            SELECT id FROM asignacion WHERE cliente_id = %s AND fecha_fin = %s
-            ORDER BY id DESC LIMIT 1
+            SELECT a.id FROM asignacion a
+            JOIN cliente c ON c.id = a.cliente_id
+            JOIN perfil p ON p.id = a.perfil_id
+                AND p.programa_id = c.programa_id
+                AND p.pais_origen_id = c.pais_origen_id
+                AND p.pais_destino_id = c.pais_destino_id
+            WHERE a.cliente_id = %s AND a.fecha_fin = %s
+            ORDER BY a.id DESC LIMIT 1
         )
         """,
         (cliente_id, cerrado),

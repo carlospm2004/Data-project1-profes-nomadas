@@ -8,7 +8,7 @@ import { CLIENTA, PROGRESO } from '../pruebas/datos.ts'
 import Clientas from './Clientas.tsx'
 
 const abrir = () => render(<Clientas />, { wrapper: MemoryRouter })
-const PERFIL = { id: 4, nombre: 'Crèche · España → Irlanda', pasos: 19 }
+const PERFIL = { id: 4, nombre: 'Crèche · España → Irlanda', pasos: 19, anteriores: [] }
 const API = {
   'GET /api/clientas': { datos: [CLIENTA] },
   'GET /api/clientas/7/perfiles': { datos: [PERFIL] },
@@ -51,6 +51,41 @@ test('si la API rechaza la asignación, la ventana sigue abierta con el motivo',
 
   expect((await screen.findByRole('alert')).textContent).toBe('Ya tiene un perfil.')
   expect(screen.getByRole('dialog')).toBeTruthy()
+})
+
+test.each([
+  ['dejó el 28/12/2026', { perfil_id: 4, seguir_asignacion_id: 5 }, 0, 'Sigue donde lo dejó.'],
+  ['dejó el 20/12/2026', { perfil_id: 4, seguir_asignacion_id: 2 }, 0, 'Sigue donde lo dejó.'],
+  ['Empezar de cero', { perfil_id: 4 }, 19, 'Se crearon 19 tareas.'],
+])('si ya tuvo ese perfil se puede elegir «%s»', async (opcion, enviado, tareas, aviso) => {
+  const anteriores = [
+    { asignacion_id: 5, fecha_fin: '2026-12-28', pasos_hechos: 3, pasos_omitidos: 0, documentos: 1 },
+    { asignacion_id: 2, fecha_fin: '2026-12-20', pasos_hechos: 1, pasos_omitidos: 2, documentos: 0 },
+  ]
+  const peticiones = simularApi({
+    ...API,
+    'GET /api/clientas/7/perfiles': { datos: [{ ...PERFIL, anteriores }] },
+    'POST /api/clientas/7/asignaciones': {
+      estado: 201,
+      datos: { asignacion_id: 5, tareas_generadas: tareas },
+    },
+  })
+  abrir()
+  await userEvent.click(await screen.findByRole('button', { name: 'Asignar perfil' }))
+  const ventana = within(screen.getByRole('dialog'))
+  await userEvent.selectOptions(await ventana.findByRole('combobox'), PERFIL.nombre)
+
+  expect(ventana.getAllByRole('radio')).toHaveLength(3)
+  expect(ventana.getByText('3 pasos hechos y 1 documento entregado')).toBeTruthy()
+  expect(ventana.getByText('1 paso hecho y 2 pasos omitidos')).toBeTruthy()
+  // Sale marcado el último
+  expect(ventana.getByRole<HTMLInputElement>('radio', { name: /28\/12\/2026/ }).checked).toBe(true)
+  await userEvent.click(ventana.getByRole('radio', { name: new RegExp(opcion) }))
+  expect(ventana.queryByText(/Se crearán 19 tareas/) !== null).toBe(tareas > 0)
+  await userEvent.click(ventana.getByRole('button', { name: /Confirmar/ }))
+
+  expect((await screen.findByRole('status')).textContent).toBe(`Perfil asignado. ${aviso}`)
+  expect(peticiones.find(({ peticion }) => peticion.startsWith('POST'))?.datos).toEqual(enviado)
 })
 
 test('una clienta sin nombre se puede abrir igual', async () => {

@@ -178,6 +178,58 @@ def borrar_copias_sin_tareas(conexion: psycopg.Connection, paso_id: int) -> None
     )
 
 
+def borrar_paso(conexion: psycopg.Connection, paso_id: int, fase_id: int) -> None:
+    """Borra un paso que no tiene nadie, con sus copias. Los de detrás suben un puesto."""
+    borrar_copias_sin_tareas(conexion, paso_id)
+    conexion.execute("DELETE FROM paso WHERE id = %s", (paso_id,))
+    originales = conexion.execute(
+        "SELECT id FROM paso WHERE fase_id = %s AND version_de IS NULL ORDER BY orden",
+        (fase_id,),
+    ).fetchall()
+    numerar(conexion, fase_id, [f["id"] for f in originales])
+
+
+def borrar_recorrido(conexion: psycopg.Connection, asignacion_id: int) -> None:
+    """Borra una asignación con sus tareas, y los pasos fuera de la plantilla que ya
+    no tiene nadie: las copias y los retirados. Si se quedaran, contarían como uso de
+    su contenido, y no se podría borrar.
+    """
+    # Se reservan los pasos: si se borran a la vez los dos últimos recorridos que tienen
+    # uno, el segundo espera y ve que ya no lo tiene nadie.
+    originales = conexion.execute(
+        """
+        SELECT id, fase_id, retirado_en IS NOT NULL AS retirado FROM paso
+        WHERE id IN (
+            SELECT coalesce(p.version_de, p.id) FROM tarea_cliente t
+            JOIN paso p ON p.id = t.paso_id
+            WHERE t.asignacion_id = %s AND p.retirado_en IS NOT NULL
+        )
+        ORDER BY id FOR UPDATE
+        """,
+        (asignacion_id,),
+    ).fetchall()
+    # Sus tareas se borran con ella.
+    conexion.execute("DELETE FROM asignacion WHERE id = %s", (asignacion_id,))
+    for paso in originales:
+        if paso["retirado"] and not lo_tiene_alguien(conexion, paso["id"]):
+            borrar_paso(conexion, paso["id"], paso["fase_id"])
+        else:
+            borrar_copias_sin_tareas(conexion, paso["id"])
+
+
+def lo_tiene_alguien(conexion: psycopg.Connection, paso_id: int) -> bool:
+    """Si el paso o alguna copia suya está en algún recorrido, abierto o cerrado."""
+    return conexion.execute(
+        """
+        SELECT EXISTS (
+            SELECT 1 FROM tarea_cliente t JOIN paso p ON p.id = t.paso_id
+            WHERE p.id = %(paso)s OR p.version_de = %(paso)s
+        ) AS alguien
+        """,
+        {"paso": paso_id},
+    ).fetchone()["alguien"]
+
+
 def dar_paso_nuevo(
     conexion: psycopg.Connection,
     paso_id: int,

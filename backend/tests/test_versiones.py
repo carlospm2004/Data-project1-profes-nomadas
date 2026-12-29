@@ -7,6 +7,7 @@ Tres clientas con el perfil: Ana, Bea y Cris. Al empezar, las tres tienen F1 en
 curso. Cada test deja sus tareas como necesita con `poner`.
 """
 
+from concurrent.futures import ThreadPoolExecutor
 from types import SimpleNamespace
 
 import pytest
@@ -280,6 +281,92 @@ def test_un_contenido_que_usa_una_copia_no_se_borra(perfil):
     editar(perfil, "F3", ["Ana"], contenido_id=None)  # Bea y Cris lo conservan
     r = perfil.api.delete(f"/api/contenidos/{contenido['id']}")
     assert r.status_code == 409
+
+
+# --- Quitar el perfil a quien tenía una versión anterior (#75) ---
+
+
+def quitar_perfil(perfil, clienta):
+    ruta = f"/api/clientas/{perfil.clientas[clienta]}/perfil"
+    visto = perfil.api.get(ruta).json()
+    campos = ("asignacion_id", "pasos_hechos", "pasos_omitidos", "documentos")
+    r = perfil.api.post(f"{ruta}/quitar", json={c: visto[c] for c in campos})
+    assert r.status_code == 200
+
+
+def poner_contenido(perfil, paso):
+    """Un contenido nuevo, en el paso y en el recorrido de las tres."""
+    r = perfil.api.post(
+        "/api/contenidos",
+        data={
+            "titulo": PREFIJO + "Guía",
+            "tipo": "enlace",
+            "url_externa": "https://a.es",
+        },
+    )
+    assert r.status_code == 201
+    contenido_id = r.json()["id"]
+    assert editar(perfil, paso, CLIENTAS, contenido_id=contenido_id).is_success
+    return f"/api/contenidos/{contenido_id}"
+
+
+def test_al_quitar_el_perfil_se_borran_las_copias_que_ya_no_tiene_nadie(perfil):
+    contenido = poner_contenido(perfil, "F3")
+    # Ana y Bea siguen con la versión que lleva el contenido.
+    assert editar(perfil, "F3", ["Cris"], contenido_id=None).is_success
+
+    quitar_perfil(perfil, "Ana")
+    assert perfil.api.delete(contenido).status_code == 409  # Bea aún la tiene
+    assert recorrido(perfil, "Bea")["F3"][2]
+
+    quitar_perfil(perfil, "Bea")
+    assert perfil.api.delete(contenido).status_code == 204
+    assert recorrido(perfil, "Cris")["F3"] == ("pendiente", None, False)
+
+
+def test_al_quitar_el_perfil_se_borran_los_pasos_retirados_sin_nadie(perfil):
+    contenido = poner_contenido(perfil, "F2")
+    # Ana conserva el paso retirado; Bea, una copia. A Cris se le quita.
+    assert editar(perfil, "F2", ["Ana", "Cris"], dias_esperados=4).is_success
+    r = perfil.api.request(
+        "DELETE",
+        f"/api/pasos/{perfil.pasos['F2']}",
+        json={"clientas": [perfil.clientas["Cris"]]},
+    )
+    assert r.json()["retirado"]
+
+    quitar_perfil(perfil, "Ana")
+    assert perfil.api.delete(contenido).status_code == 409
+    assert "F2" in recorrido(perfil, "Bea")
+
+    quitar_perfil(perfil, "Bea")
+    assert perfil.api.delete(contenido).status_code == 204
+    # Los de detrás suben un puesto, como al quitar un paso que no tiene nadie.
+    pasos = perfil.api.get(f"/api/fases/{perfil.fases['F']}").json()["pasos"]
+    assert [(p["nombre"], p["orden"]) for p in pasos] == [
+        (PREFIJO + "F1", 1),
+        (PREFIJO + "F3", 2),
+    ]
+    assert recorrido(perfil, "Cris")["F3"][0] == "pendiente"
+
+
+def test_si_se_quita_a_las_dos_ultimas_a_la_vez_tambien_se_borra(perfil):
+    contenido = poner_contenido(perfil, "F3")
+    assert editar(perfil, "F3", ["Cris"], contenido_id=None).is_success
+    with ThreadPoolExecutor() as hilos:
+        list(hilos.map(lambda c: quitar_perfil(perfil, c), ["Ana", "Bea"]))
+    assert perfil.api.delete(contenido).status_code == 204
+
+
+def test_un_recorrido_que_se_cierra_conserva_sus_versiones(perfil):
+    contenido = poner_contenido(perfil, "F3")
+    assert editar(perfil, "F3", ["Bea", "Cris"], contenido_id=None).is_success
+    poner(perfil, "Ana", {"F1": "hecha", "F2": "en_curso"})
+    antes = recorrido(perfil, "Ana")
+
+    quitar_perfil(perfil, "Ana")
+    assert recorrido(perfil, "Ana") == antes
+    assert perfil.api.delete(contenido).status_code == 409
 
 
 # --- Añadir un paso ---

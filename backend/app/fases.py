@@ -22,7 +22,7 @@ from app.versiones import (
     Destinatarias,
     PasoQuitado,
     asignaciones_con_el_paso,
-    borrar_copias_sin_tareas,
+    borrar_paso,
     clientas_con_el_paso,
     clientas_de_la_fase,
     dar_paso_nuevo,
@@ -30,6 +30,7 @@ from app.versiones import (
     asignaciones_de_la_fase,
     con_error_de_referencia,
     guardar_version_anterior,
+    lo_tiene_alguien,
     numerar,
     orden_completo,
     recolocar_asignaciones,
@@ -501,24 +502,13 @@ def quitar_paso(
             "DELETE FROM tarea_cliente WHERE id = ANY(%s::int[])",
             ([a["tarea_id"] for a in quitadas],),
         )
-        quedan = conexion.execute(
-            """SELECT count(*) AS n FROM tarea_cliente t JOIN paso p ON p.id = t.paso_id
-               WHERE p.id = %(paso)s OR p.version_de = %(paso)s""",
-            {"paso": paso_id},
-        ).fetchone()["n"]
+        quedan = lo_tiene_alguien(conexion, paso_id)
         if quedan:
             conexion.execute(
                 "UPDATE paso SET retirado_en = now() WHERE id = %s", (paso_id,)
             )
         else:
-            borrar_copias_sin_tareas(conexion, paso_id)
-            conexion.execute("DELETE FROM paso WHERE id = %s", (paso_id,))
-            originales = conexion.execute(
-                "SELECT id FROM paso WHERE fase_id = %s AND version_de IS NULL"
-                " ORDER BY orden",
-                (paso["fase_id"],),
-            ).fetchall()
-            numerar(conexion, paso["fase_id"], [f["id"] for f in originales])
+            borrar_paso(conexion, paso_id, paso["fase_id"])
         recolocar_asignaciones(conexion, {a["asignacion_id"] for a in quitadas})
     conservan = [a["nombre"] for a in afectadas if a not in quitadas]
-    return PasoQuitado(retirado=bool(quedan), conservan=conservan)
+    return PasoQuitado(retirado=quedan, conservan=conservan)

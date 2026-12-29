@@ -16,6 +16,7 @@ const paso = (id: number, nombre: string): Paso => ({
   depende_de: 'profe',
   bloqueante: false,
   dias_esperados: null,
+  tiempos_visibles: false,
   contenido_id: null,
   contenido: null,
   hito_id: null,
@@ -351,4 +352,31 @@ test('los pasos se numeran seguidos aunque falte uno que alguien conserva', asyn
   abrir()
   const filas = await screen.findAllByRole('listitem')
   expect(filas.map((fila) => fila.textContent?.[0])).toEqual(['1', '2'])
+})
+
+const TIEMPOS = /La profe ve los tiempos de este paso/
+
+test('un paso nuevo no enseña los tiempos a la profe, salvo que se marque', async () => {
+  const { peticiones } = simular(con(CV))
+  abrir()
+  await userEvent.click(await boton('Añadir paso'))
+  await userEvent.type(screen.getByLabelText('Nombre del paso'), CARTA.nombre)
+  expect(screen.getByLabelText<HTMLInputElement>(TIEMPOS).checked).toBe(false)
+  await userEvent.click(screen.getByLabelText(TIEMPOS))
+  await userEvent.click(await boton('Añadir el paso'))
+
+  expect(await boton('Añadir paso')).toBeTruthy()
+  expect(enviado(peticiones, 'POST')[0].datos).toMatchObject({ tiempos_visibles: true })
+})
+
+test('la lista dice qué pasos enseñan los tiempos y se puede quitar', async () => {
+  const { peticiones } = simular(con({ ...CV, tiempos_visibles: true }))
+  abrir()
+  expect(await screen.findByText(/La profe ve los tiempos$/)).toBeTruthy()
+  await userEvent.click(await boton('Editar'))
+  await userEvent.click(screen.getByLabelText(TIEMPOS))
+  await userEvent.click(await boton('Guardar el paso'))
+
+  expect(await boton('Añadir paso')).toBeTruthy()
+  expect(enviado(peticiones, 'PATCH')[0].datos).toEqual({ tiempos_visibles: false })
 })

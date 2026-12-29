@@ -24,6 +24,7 @@ export type Paso = {
   depende_de: DependeDe
   bloqueante: boolean
   dias_esperados: number | null
+  tiempos_visibles: boolean // si la profe ve los tiempos; el admin los ve siempre
   contenido_id: number | null
   contenido: string | null // su título
   hito_id: number | null
@@ -54,6 +55,7 @@ export type DatosPaso = {
   depende_de: DependeDe
   bloqueante: boolean
   dias_esperados: number | null
+  tiempos_visibles: boolean
   contenido_id: number | null
   hito_id: number | null
 }

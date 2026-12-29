@@ -17,6 +17,7 @@ export function tarea(estado: Tarea['estado'], id = 1): Tarea {
     fecha_fin: null,
     dias_en_curso: null,
     bloqueada_por: null,
+    documento: null,
     material: null,
     preguntas: [],
   }

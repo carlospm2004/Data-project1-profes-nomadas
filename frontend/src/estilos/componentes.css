@@ -423,6 +423,11 @@ button.etiqueta:hover {
   font-size: 15px;
 }
 
+/* El motivo de un rechazo conserva los saltos de línea que se escribieron */
+.aviso p {
+  white-space: pre-line;
+}
+
 .aviso button {
   margin-top: 12px;
 }

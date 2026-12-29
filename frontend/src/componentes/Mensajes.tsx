@@ -1,5 +1,5 @@
 import { type ReactNode, useState } from 'react'
-import Icono from './Icono.tsx'
+import Icono, { type NombreIcono } from './Icono.tsx'
 
 /** Los tres estados de una pantalla con datos (DESIGN.md, sección 6) y el aviso amarillo. */
 
@@ -23,10 +23,12 @@ export function SinDatos({ children }: { children: ReactNode }) {
   return <div className="tarjeta estado">{children}</div>
 }
 
-export function Aviso({ children }: { children: ReactNode }) {
+type PropsAviso = { icono?: NombreIcono; children: ReactNode }
+
+export function Aviso({ icono = 'info', children }: PropsAviso) {
   return (
     <div className="aviso">
-      <Icono nombre="info" />
+      <Icono nombre={icono} />
       <div>{children}</div>
     </div>
   )

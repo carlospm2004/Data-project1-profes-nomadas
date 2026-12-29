@@ -1,0 +1,36 @@
+/* Documentos que entrega la profe. Los colores salen de las variables de index.css. */
+
+.papel,
+.papel .por-enviar {
+  display: grid;
+  gap: 12px;
+}
+
+.papel .titulo-tarjeta {
+  margin-bottom: 0;
+}
+
+.papel h3 {
+  font-size: 20px;
+}
+
+.papel .etiqueta {
+  flex: none;
+}
+
+.papel .corregir {
+  color: var(--pn-rojo-oscuro);
+}
+
+/* El nombre del fichero lo pone ella: si es largo, se parte */
+.papel .fichero-enviado {
+  display: inline;
+  text-align: left;
+  white-space: normal;
+}
+
+.papel .boton,
+.papel .boton-secundario {
+  width: 100%;
+  min-height: 50px;
+}

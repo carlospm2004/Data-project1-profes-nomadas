@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 import { Link, NavLink, Outlet, useLocation, useMatch, useNavigationType } from 'react-router'
 import { type Recorrido, verRecorrido } from '../api/clientas.ts'
 import Icono from '../componentes/Icono.tsx'
@@ -20,21 +20,43 @@ function Portal() {
   const enInicio = useMatch('/profe') !== null
   const alVolver = useNavigationType() === 'POP' // con el botón de atrás del navegador
 
-  // Las páginas la llaman después de cambiar algo. Mientras llega, o si falla, se ve lo de antes.
-  const cargar = useCallback(
+  const pedidas = useRef(0)
+  const ultimaVista = useRef(0) // el número de la petición más reciente que ya ha respondido
+
+  // Mientras llega, o si falla, se ve lo de antes. Lo que llega después de otra petición más
+  // reciente no cuenta: taparía un cambio que ya se ve.
+  const pedir = useCallback((alFallar: (numero: number) => void) => {
+    const numero = ++pedidas.current
+    return verRecorrido(PROFE_ID).then(
+      (datos) => {
+        if (numero < ultimaVista.current) return
+        ultimaVista.current = numero
+        setRecorrido(datos)
+        setError(false)
+      },
+      () => {
+        if (numero > ultimaVista.current) alFallar(numero)
+      },
+    )
+  }, [])
+
+  // Las páginas la llaman después de cambiar algo.
+  const recargar = useCallback(
     () =>
-      verRecorrido(PROFE_ID)
-        .then((datos) => {
-          setRecorrido(datos)
-          setError(false)
-        })
-        .catch(() => setError(true)),
-    [],
+      pedir((numero) => {
+        ultimaVista.current = numero
+        setError(true)
+      }),
+    [pedir],
   )
 
+  // Al cambiar de pantalla se vuelve a pedir, por si el equipo ha cambiado algo. Si falla y ya
+  // se ve un recorrido, no se avisa: ella no ha cambiado nada.
   useEffect(() => {
-    void cargar()
-  }, [cargar])
+    void pedir(() => {
+      if (ultimaVista.current === 0) setError(true)
+    })
+  }, [pathname, pedir])
 
   // Cada pantalla se abre por arriba, aunque se llegue desde el final de otra. Al volver atrás,
   // el navegador recupera el sitio en el que estaba.
@@ -63,13 +85,13 @@ function Portal() {
             {/* Inicio pone la suya, con el próximo paso dentro */}
             {!enInicio && <TarjetaViaje recorrido={recorrido} />}
             {error && (
-              <SinActualizar actualizar={cargar}>
+              <SinActualizar actualizar={recargar}>
                 Pero no hemos podido actualizar tu recorrido, y lo que ves es lo de antes.
               </SinActualizar>
             )}
             <Outlet
               context={
-                { recorrido, recargar: cargar, desactualizado: error } satisfies DatosPortal
+                { recorrido, recargar, desactualizado: error } satisfies DatosPortal
               }
             />
           </>

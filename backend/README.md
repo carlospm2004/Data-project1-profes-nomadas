@@ -103,7 +103,7 @@ El admin elige qué clientas reciben el cambio en `clientas` (una lista de ids).
 
 - Las tareas hechas u omitidas y las de recorridos cerrados no cambian nunca: pasan a la copia.
 - Las copias (`paso.version_de` apunta al original) y los pasos quitados que aún tiene alguien (`paso.retirado_en`) no están en la plantilla: las asignaciones nuevas cogen siempre la última versión.
-- Un paso quitado que ya no tiene nadie se borra, y los de detrás suben un puesto. Si alguien lo conserva, se retira sin renumerar, para que nadie tenga dos pasos con el mismo número. Al reordenar, las copias siguen a su original.
+- Un paso quitado que ya no tiene nadie se borra, y los de detrás suben un puesto. También si lo tenía solo una clienta y se borra su recorrido al quitarle el perfil; las copias, igual. Si alguien lo conserva, se retira sin renumerar, para que nadie tenga dos pasos con el mismo número. Al reordenar, las copias siguen a su original.
 - Las preguntas frecuentes no se copian: todas las versiones usan las del paso original. Así, ocultar o corregir una les llega a todas (#46).
 
 ## Preguntas frecuentes

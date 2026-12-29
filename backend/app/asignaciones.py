@@ -13,6 +13,7 @@ from pydantic import BaseModel, Field
 from app.db import obtener_conexion
 from app.estados import cerrar_recorrido, reservar_clienta
 from app.fichas import Ficha, leer_ficha
+from app.versiones import borrar_recorrido
 
 router = APIRouter(tags=["clientas"])
 Conexion = Annotated[psycopg.Connection, Depends(obtener_conexion)]
@@ -91,8 +92,5 @@ def quitar_perfil(cliente_id: int, datos: PerfilAQuitar, conexion: Conexion) -> 
         if actual.pasos_hechos or actual.pasos_omitidos or actual.documentos:
             cerrar_recorrido(conexion, cliente_id, clienta["hoy"])
         else:
-            # Sus tareas se borran con ella.
-            conexion.execute(
-                "DELETE FROM asignacion WHERE id = %s", (actual.asignacion_id,)
-            )
+            borrar_recorrido(conexion, actual.asignacion_id)
         return leer_ficha(conexion, cliente_id)

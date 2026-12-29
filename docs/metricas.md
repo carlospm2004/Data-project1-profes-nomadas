@@ -77,7 +77,7 @@ Necesita datos que hoy no se guardan (ver «Lo que falta en el modelo»).
 
 ## A tener en cuenta en la #40 y la #47
 
-- **Pasos con retraso y documentos por revisar:** «Pasos con retraso hoy» no cuenta los que tienen el documento pendiente de revisar, pero `dias_retraso` de la API de progreso sí los cuenta, y la lista de clientas los marca «Con retraso». Hay que usar el mismo criterio en el número y en la lista para que coincidan.
+- **Pasos con retraso y documentos por revisar:** «Pasos con retraso hoy» no cuenta los que tienen el documento pendiente de revisar, pero `dias_retraso` de la API de progreso sí los cuenta. Para que el número y la lista de clientas coincidan, esa API dice qué pasos están `por_revisar` y la lista los marca «Por revisar» en vez de «Con retraso» (#47).
 
 ## Lo que falta en el modelo
 

@@ -107,6 +107,7 @@ class AvanceMedio(BaseModel):
 class Atasco(BaseModel):
     paso_id: int  # el paso original: sus versiones anteriores cuentan con él
     paso: str
+    fase: str  # hay pasos de fases distintas que se llaman igual
     en_curso: int
     con_retraso: int
 
@@ -114,6 +115,7 @@ class Atasco(BaseModel):
 class TiempoPorPaso(BaseModel):
     paso_id: int
     paso: str
+    fase: str
     dias_esperados: int | None
     # Vacíos si hay menos de MINIMO tareas hechas.
     mediana: float | None
@@ -157,6 +159,7 @@ class ComoTerminan(BaseModel):
 class PasoDeAbandono(BaseModel):
     paso_id: int
     paso: str
+    fase: str
     clientas: int
 
 
@@ -294,9 +297,8 @@ def calcular_hoy(
             )
         # Si el último documento está por revisar, la clienta ya entregó: no es un
         # retraso suyo y la espera es del equipo (como en progreso.buscar_avisos).
-        por_revisar = {t["id"] for t in suyas if t["documento"] == "pendiente"}
         for paso in avance.pasos_en_curso:
-            if paso.dias_retraso and paso.tarea_id not in por_revisar:
+            if paso.dias_retraso and not paso.por_revisar:
                 retrasos.append(
                     ClientaConRetraso(
                         cliente_id=clienta["id"],
@@ -306,7 +308,7 @@ def calcular_hoy(
                         dias_retraso=paso.dias_retraso,
                     )
                 )
-            espera["equipo" if paso.tarea_id in por_revisar else paso.depende_de] += 1
+            espera["equipo" if paso.por_revisar else paso.depende_de] += 1
 
     ids = [c["id"] for c in clientas]
     documentos = conexion.execute(
@@ -390,6 +392,7 @@ def calcular_proceso(
             Atasco(
                 paso_id=paso_id,
                 paso=nombres_paso[paso_id]["nombre"],
+                fase=nombres_paso[paso_id]["fase"],
                 en_curso=n,
                 con_retraso=con_retraso[paso_id],
             )
@@ -428,7 +431,13 @@ def leer_nombres_de_pasos(
     conexion: psycopg.Connection, ids: set[int]
 ) -> dict[int, dict]:
     filas = conexion.execute(
-        "SELECT id, nombre, dias_esperados FROM paso WHERE id = ANY(%s)", (list(ids),)
+        """
+        SELECT p.id, p.nombre, p.dias_esperados, f.nombre AS fase
+        FROM paso p
+        JOIN fase f ON f.id = p.fase_id
+        WHERE p.id = ANY(%s)
+        """,
+        (list(ids),),
     ).fetchall()
     return {f["id"]: f for f in filas}
 
@@ -465,6 +474,7 @@ def calcular_tiempos(
             TiempoPorPaso(
                 paso_id=paso_id,
                 paso=pasos[paso_id]["nombre"],
+                fase=pasos[paso_id]["fase"],
                 dias_esperados=pasos[paso_id]["dias_esperados"],
                 mediana=round(median(valores), 1) if bastantes else None,
                 p75=percentil(valores, 0.75) if bastantes else None,
@@ -571,7 +581,10 @@ def calcular_resultados(
             pasos=sorted(
                 (
                     PasoDeAbandono(
-                        paso_id=paso_id, paso=pasos[paso_id]["nombre"], clientas=n
+                        paso_id=paso_id,
+                        paso=pasos[paso_id]["nombre"],
+                        fase=pasos[paso_id]["fase"],
+                        clientas=n,
                     )
                     for paso_id, n in en_curso.items()
                 ),

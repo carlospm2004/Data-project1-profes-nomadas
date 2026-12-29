@@ -53,3 +53,21 @@ export function hoy(): string {
   const dosCifras = (n: number) => String(n).padStart(2, '0')
   return `${dia.getFullYear()}-${dosCifras(dia.getMonth() + 1)}-${dosCifras(dia.getDate())}`
 }
+
+/** Cuánto hace, en días de este ordenador: "Hoy", "Hace 1 día", "Hace 3 días". */
+export function haceCuanto(momento: string): string {
+  const aMedianoche = (dia: Date) => new Date(dia).setHours(0, 0, 0, 0)
+  // Se redondea porque el día del cambio de hora no dura 24 horas
+  const dias = Math.round((aMedianoche(new Date()) - aMedianoche(new Date(momento))) / 86_400_000)
+  return dias <= 0 ? 'Hoy' : `Hace ${contarDias(dias)}`
+}
+
+/** "12,5 d", para una tabla. */
+export function enDias(dias: number): string {
+  return `${dias.toLocaleString('es')} d`
+}
+
+/** "33 %", sin decimales. */
+export function enPorcentaje(valor: number): string {
+  return `${Math.round(valor)} %`
+}

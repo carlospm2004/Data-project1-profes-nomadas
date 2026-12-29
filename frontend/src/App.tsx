@@ -9,6 +9,7 @@ import FaseFormulario from './paginas/FaseFormulario.tsx'
 import FichaClienta from './paginas/FichaClienta.tsx'
 import Fases from './paginas/Fases.tsx'
 import Inicio from './paginas/Inicio.tsx'
+import Metricas from './paginas/Metricas.tsx'
 import NoEncontrada from './paginas/NoEncontrada.tsx'
 import Paises from './paginas/Paises.tsx'
 import PerfilFormulario from './paginas/PerfilFormulario.tsx'
@@ -35,6 +36,7 @@ function App() {
         <Route path="/clientas/nueva" element={<FichaClienta />} />
         <Route path="/clientas/:id" element={<FichaClienta />} />
         <Route path="/clientas" element={<Clientas />} />
+        <Route path="/metricas" element={<Metricas />} />
         <Route path="/contenidos" element={<Contenidos />} />
         <Route path="/contenidos/nuevo" element={<ContenidoFormulario />} />
         <Route path="/contenidos/:id" element={<ContenidoFormulario />} />

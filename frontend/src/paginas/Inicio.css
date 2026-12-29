@@ -1,0 +1,204 @@
+/* Resumen del panel según DESIGN.md. Los colores salen de las variables de index.css. */
+
+.numero-alerta strong {
+  color: var(--pn-rojo);
+}
+
+.numeros > a:hover {
+  text-decoration: underline;
+}
+
+.titulo-contado {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+  margin-bottom: 14px;
+}
+
+/* --- A quién atender: la lista y, al lado, la clienta elegida ---------------- */
+
+.atender {
+  display: grid;
+  grid-template-columns: minmax(0, 524fr) minmax(0, 708fr);
+  align-items: start;
+  gap: 20px;
+}
+
+/* Sigue a la vista al bajar por una lista larga, debajo de la barra */
+.atender-elegida {
+  position: sticky;
+  top: 88px;
+  scroll-margin: 88px 0 20px;
+}
+
+.cola {
+  padding: 24px 12px 18px;
+}
+
+.cola > :is(h2, .enlace) {
+  margin-inline: 12px;
+}
+
+.cola > .enlace {
+  margin-top: 12px;
+}
+
+.cola ul {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.cola li + li {
+  border-top: 1px solid var(--pn-borde);
+}
+
+.caso {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  width: 100%;
+  min-height: 95px;
+  padding: 12px;
+  border: none;
+  border-radius: 12px;
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.caso:hover {
+  background: var(--pn-crema);
+}
+
+.caso[aria-pressed='true'] {
+  background: var(--pn-lila);
+}
+
+/* Sobre el lila, el gris y los colores del semáforo no se leen bien */
+.caso[aria-pressed='true'] :is(.nota, .semaforo) {
+  color: var(--pn-texto);
+}
+
+.caso-datos {
+  display: grid;
+  flex: 1;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 3px 12px;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.caso-datos .semaforo {
+  justify-self: end;
+  font-size: 13px;
+}
+
+.caso-datos .nota + .nota {
+  justify-self: end;
+  text-align: right;
+}
+
+.caso-paso {
+  grid-column: 1 / -1;
+  font-size: 15px;
+}
+
+/* --- La clienta elegida ------------------------------------------------------ */
+
+.billete-cuerpo {
+  display: grid;
+  gap: 20px;
+  padding: 20px 26px 24px;
+}
+
+.billete-fase,
+.billete-paso,
+.billete-pie {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px 16px;
+}
+
+.billete-fase {
+  margin-bottom: 10px;
+}
+
+.billete-paso h3 {
+  font-size: 20px;
+}
+
+.billete-plazos {
+  display: grid;
+  gap: 7px;
+  margin: 16px 0 0;
+  font-size: 14px;
+}
+
+.billete-plazos > div {
+  display: grid;
+  grid-template-columns: 142px minmax(0, 1fr);
+  align-items: center;
+  gap: 16px;
+}
+
+.billete-plazos dd {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 64px;
+  align-items: center;
+  gap: 16px;
+  margin: 0;
+  text-align: right;
+}
+
+.billete-plazos i {
+  height: 9px;
+  border-radius: var(--pn-radio-redondo);
+  background: var(--pn-azul);
+}
+
+.billete-plazos i.rojo {
+  background: var(--pn-rojo);
+}
+
+.billete-plazos i.verde {
+  background: var(--pn-verde);
+}
+
+.billete-pie {
+  padding: 18px 26px;
+  font-size: 15px;
+}
+
+.billete-pie p {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+@media (max-width: 1023px) {
+  .atender {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .atender-elegida {
+    position: static;
+  }
+}
+
+@media (max-width: 480px) {
+  .billete-cuerpo,
+  .billete-pie {
+    padding-inline: 18px;
+  }
+
+  .billete-plazos > div {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 2px;
+  }
+}

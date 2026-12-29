@@ -113,6 +113,7 @@ def test_retraso_de_un_paso(plan, dias, retraso):
             "dias": dias,
             "dias_esperados": 10,
             "dias_retraso": retraso,
+            "por_revisar": False,
         }
     ]
     tipo = "paso_con_retraso" if retraso else "paso_disponible"

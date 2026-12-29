@@ -49,6 +49,9 @@ function Panel() {
         <NavLink to="/clientas">
           <Icono nombre="clientas" /> Clientas
         </NavLink>
+        <NavLink to="/metricas">
+          <Icono nombre="metricas" /> Métricas
+        </NavLink>
         <hr />
         <NavLink to="/perfiles">
           <Icono nombre="perfiles" /> Perfiles

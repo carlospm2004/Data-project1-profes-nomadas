@@ -1,15 +1,27 @@
 import { type TipoContenido } from './contenidos.ts'
 import { type Documento } from './documentos.ts'
 import { type DependeDe, type TipoPaso } from './fases.ts'
+import { contarDias } from '../formato.ts'
 import { json, pedir } from './peticiones.ts'
 
 export type PasoEnCurso = {
   tarea_id: number
   nombre: string
+  depende_de: DependeDe
   dias: number | null
   dias_esperados: number | null
   dias_retraso: number | null // 0 si va a tiempo; vacío si no se sabe o está en pausa
+  por_revisar: boolean // ya ha entregado el documento: el retraso no es suyo
 }
+
+/** El mismo criterio que «Pasos con retraso hoy» de las métricas (docs/metricas.md). */
+export const conRetraso = (paso: PasoEnCurso) => !!paso.dias_retraso && !paso.por_revisar
+
+/** "60 días · 30 previstos". */
+export const plazo = ({ dias, dias_esperados }: PasoEnCurso) =>
+  [dias !== null && contarDias(dias), dias_esperados !== null && `${dias_esperados} previstos`]
+    .filter(Boolean)
+    .join(' · ')
 
 export const NOMBRE_RITMO = {
   bien: 'Va bien',
@@ -47,6 +59,9 @@ export interface Clienta {
   perfil: string | null
   avance: Avance
 }
+
+export const nombreCompleto = ({ nombre, apellidos }: Pick<Clienta, 'nombre' | 'apellidos'>) =>
+  [nombre, apellidos].filter(Boolean).join(' ') || 'Sin nombre'
 
 export function listarClientas() {
   return pedir<Clienta[]>('/api/clientas')

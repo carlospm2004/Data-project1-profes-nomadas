@@ -3,6 +3,7 @@
 import { type Clienta, type Progreso, type Recorrido, type Tarea } from '../api/clientas.ts'
 import { type FaseResumen } from '../api/fases.ts'
 import { type Ficha } from '../api/fichas.ts'
+import { type Metricas } from '../api/metricas.ts'
 import { type Pregunta } from '../api/preguntas.ts'
 
 export function tarea(estado: Tarea['estado'], id = 1): Tarea {
@@ -46,7 +47,15 @@ export const PROGRESO: Progreso = {
   pasos_hechos: 2,
   pasos_total: 4,
   pasos_en_curso: [
-    { tarea_id: 3, nombre: 'Tarea 3', dias: 60, dias_esperados: 30, dias_retraso: 30 },
+    {
+      tarea_id: 3,
+      nombre: 'Tarea 3',
+      depende_de: 'externo',
+      dias: 60,
+      dias_esperados: 30,
+      dias_retraso: 30,
+      por_revisar: false,
+    },
   ],
   ritmo: {
     resultado: 'empujon',
@@ -121,4 +130,78 @@ export const PREGUNTA: Pregunta = {
   fase: null,
   paso_retirado: false,
   orden: 1,
+}
+
+/** Una clienta necesita un empujón y tiene dos pasos con retraso a la vez. */
+export const METRICAS: Metricas = {
+  clientas: 9,
+  hoy: {
+    necesitan_empujon: [{ cliente_id: 7, nombre: 'Marina Prueba' }],
+    pasos_con_retraso: [
+      { cliente_id: 7, nombre: 'Marina Prueba', tarea_id: 3, paso: 'Entrevista', dias_retraso: 30 },
+      { cliente_id: 7, nombre: 'Marina Prueba', tarea_id: 4, paso: 'Busca piso', dias_retraso: 2 },
+    ],
+    documentos_por_revisar: 1,
+    dias_en_revisar: { dias: 2.5, muestras: 6 },
+    espera: { profe: 3, equipo: 1, externo: 2 },
+  },
+  proceso: {
+    por_estado: { activa: 5, pausada: 1, colocada: 2, baja: 1 },
+    por_ritmo: { bien: 2, lento: 1, empujon: 1, con_datos: 4, sin_datos: 1 },
+    por_fase: [
+      { fase_id: 1, fase: 'CV y carta', clientas: 4 },
+      { fase_id: 2, fase: 'Mudanza a Irlanda', clientas: 1 },
+    ],
+    sin_perfil: 1,
+    avance_por_perfil: [
+      { id: 1, nombre: 'Crèche · España → Irlanda', porcentaje: 33.3, clientas: 5 },
+      { id: 2, nombre: 'Primaria · España → Noruega', porcentaje: null, clientas: 1 },
+    ],
+    avance_por_fase: [{ id: 1, nombre: 'CV y carta', porcentaje: 50, clientas: 5 }],
+    atascos: [
+      { paso_id: 1, paso: 'Entrevista', fase: 'CV y carta', en_curso: 2, con_retraso: 1 },
+      { paso_id: 2, paso: 'Busca piso', fase: 'Mudanza a Irlanda', en_curso: 1, con_retraso: 1 },
+    ],
+    tiempo_por_paso: [
+      {
+        paso_id: 1,
+        paso: 'Subir tu CV',
+        fase: 'CV y carta',
+        dias_esperados: 7,
+        mediana: 12.5,
+        p75: 14,
+        p90: 16.4,
+        muestras: 6,
+      },
+      {
+        paso_id: 2,
+        paso: 'Busca piso',
+        fase: 'Mudanza a Irlanda',
+        dias_esperados: 30,
+        mediana: null,
+        p75: null,
+        p90: null,
+        muestras: 2,
+      },
+    ],
+  },
+  resultados: {
+    colocadas: [
+      { meses: 3, clientas: 8, colocadas: 2, porcentaje: 25 },
+      { meses: 6, clientas: 6, colocadas: 2, porcentaje: 33.3 },
+      { meses: 12, clientas: 1, colocadas: 1, porcentaje: null },
+    ],
+    como_terminan: {
+      clientas: 3,
+      terminan: 2,
+      abandonan: 1,
+      porcentaje_terminan: null,
+      porcentaje_abandonan: null,
+    },
+    abandonos: {
+      dias_hasta_la_baja: { dias: null, muestras: 1 },
+      pasos: [{ paso_id: 1, paso: 'Subir tu CV', fase: 'CV y carta', clientas: 1 }],
+    },
+    dias_hasta_colocarse: { dias: 250, muestras: 5 },
+  },
 }

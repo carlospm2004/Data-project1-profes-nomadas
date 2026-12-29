@@ -25,6 +25,7 @@ src/
 ├── App.tsx        Lista de rutas (qué pantalla va con cada dirección), separadas por zona
 ├── index.css      Variables del diseño (colores, formas, fuentes) y estilos generales
 ├── estilos/       Estilos comunes: componentes.css (tarjetas, botones, tablas…), formularios.css y recorridos.css (fases, pasos y perfiles)
+├── atender.ts     Qué clientas salen en «A quién atender hoy» y en qué orden
 ├── formato.ts     Cómo se escriben las fechas, los días y los programas
 ├── recursos/      Dibujos del mockup: sellos de los países, trayecto y saludo
 ├── api/           Llamadas a la API, por tema (clientas.ts, contenidos.ts, fases.ts, perfiles.ts, paises.ts, preguntas.ts, documentos.ts, contacto.ts…) y peticiones.ts, común a todas
@@ -38,7 +39,8 @@ src/
 ├── pruebas/       Lo que comparten los tests: API simulada y datos inventados
 └── paginas/       Una pantalla por archivo
     ├── profe/                    Pantallas del portal de la profe
-    ├── Inicio.tsx                Resumen con los números principales
+    ├── Inicio.tsx                Resumen: a quién atender hoy, documentos por revisar y clientas por fase
+    ├── Metricas.tsx              Métricas de docs/metricas.md, con sus filtros
     ├── RecorridoClienta.tsx      Avance por fase, estados y fechas de las tareas
     ├── Clientas.tsx              Listado y asignación de perfiles con AsignarPerfil.tsx
     ├── Contenidos.tsx            Listado de contenidos
@@ -70,7 +72,10 @@ Mientras no hay login, un botón cambia de una zona a otra y cada una usa un usu
 | `Etiqueta`, `EtiquetaEstado` | Dato corto con color. `EtiquetaEstado` es la del estado de una clienta |
 | `Semaforo` | «Va bien», «Va lento», «Necesita un empujón» o «Sin datos todavía» |
 | `BarraProgreso` | Avance con un tramo por fase, o con uno solo |
-| `Filtros` | Buscador y desplegables encima de una tabla. Se usa con `useFiltros` (`filtros.ts`), que recuerda lo elegido hasta recargar la página |
+| `BarraFila` | Fila de un gráfico de barras: nombre, barra y dato. Va dentro de `<ul className="barras">` |
+| `ClientasPorFase` | Gráfico de clientas por fase, en el resumen y en las métricas |
+| `BilleteClienta` | Por dónde va una clienta, con su paso y sus plazos |
+| `Filtros` | Buscador y desplegables encima de una tabla. Se usa con `useFiltros` (`filtros.ts`), que recuerda lo elegido hasta recargar la página. Un enlace puede llevar filtros puestos: `/clientas?ritmo=empujon` |
 | `Confirmar` | Ventana que pide confirmación antes de borrar. Usa `Ventana`, que sirve para cualquier otra |
 | `ElegirClientas` | Ventana con casillas para elegir qué clientas reciben un cambio. La usa `CambiarPaso` al editar, añadir o quitar un paso |
 | `Cargando`, `MensajeError`, `SinDatos`, `Aviso` | Los estados de una pantalla con datos y el aviso amarillo (`Mensajes.tsx`) |

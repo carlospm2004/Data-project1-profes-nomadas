@@ -14,7 +14,7 @@ type Props<F extends Valores> = {
   filtros: F
   cambiar: (campo: keyof F, valor: string) => void
   limpiar: () => void
-  buscar: string // qué se busca: «Nombre de la fase»
+  buscar?: string // qué se busca: «Nombre de la fase». Sin él, no hay buscador
   desplegables: Desplegable<F>[]
   children: ReactNode // cuántos resultados hay
 }
@@ -31,19 +31,21 @@ function Filtros<F extends Valores>({
   return (
     <section className="tarjeta filtros" aria-label="Filtros">
       <div className="filtros-campos">
-        <label className="campo buscador">
-          Buscar
-          <span className="con-lupa">
-            <Icono nombre="buscar" />
-            <input
-              type="search"
-              autoComplete="off"
-              placeholder={buscar}
-              value={filtros.buscar}
-              onChange={(e) => cambiar('buscar', e.target.value)}
-            />
-          </span>
-        </label>
+        {buscar && (
+          <label className="campo buscador">
+            Buscar
+            <span className="con-lupa">
+              <Icono nombre="buscar" />
+              <input
+                type="search"
+                autoComplete="off"
+                placeholder={buscar}
+                value={filtros.buscar}
+                onChange={(e) => cambiar('buscar', e.target.value)}
+              />
+            </span>
+          </label>
+        )}
         {desplegables.map(({ campo, nombre, opciones, grupos = [] }) => (
           <label key={campo} className="campo">
             {nombre}

@@ -1,0 +1,80 @@
+/* Métricas del panel según DESIGN.md. Los colores salen de las variables de index.css. */
+
+/* Las tarjetas de una misma fila, igual de altas */
+.rejilla.igualada {
+  align-items: stretch;
+}
+
+.bloque {
+  display: grid;
+  align-content: start;
+  gap: 18px;
+}
+
+.bloque-pie {
+  padding-top: 16px;
+  border-top: 1px solid var(--pn-borde);
+}
+
+.bloque-enlaces {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 8px 16px;
+}
+
+.enlace-ritmo {
+  text-decoration: none;
+}
+
+.enlace-ritmo:hover {
+  text-decoration: underline;
+}
+
+.cifra {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  padding-top: 16px;
+  border-top: 1px solid var(--pn-borde);
+  font-size: 15px;
+}
+
+.bloque > h2 + .cifra {
+  padding-top: 0;
+  border-top: none;
+}
+
+.cifra strong {
+  white-space: nowrap;
+}
+
+/* Si no cabe, se desplaza la tabla y no la página */
+.tabla-cifras {
+  position: relative;
+  overflow-x: auto;
+}
+
+.tabla-cifras .tabla {
+  font-size: 14px;
+}
+
+.tabla-cifras .tabla :is(th, td) {
+  height: 44px;
+  padding-block: 9px;
+}
+
+.tabla-cifras .tabla :is(th, td):not(:first-child) {
+  text-align: right;
+  white-space: nowrap;
+}
+
+.tabla-cifras .tarde {
+  color: var(--pn-rojo-oscuro);
+  font-weight: 700;
+}
+
+.tabla-cifras .gris {
+  color: var(--pn-gris);
+}

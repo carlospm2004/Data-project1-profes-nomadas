@@ -7,7 +7,12 @@ import { simularApi } from '../pruebas/api.ts'
 import { CLIENTA, PROGRESO } from '../pruebas/datos.ts'
 import Clientas from './Clientas.tsx'
 
-const abrir = () => render(<Clientas />, { wrapper: MemoryRouter })
+const abrir = (ruta = '/clientas') =>
+  render(
+    <MemoryRouter initialEntries={[ruta]}>
+      <Clientas />
+    </MemoryRouter>,
+  )
 const PERFIL = { id: 4, nombre: 'Crèche · España → Irlanda', pasos: 19, anteriores: [] }
 const API = {
   'GET /api/clientas': { datos: [CLIENTA] },
@@ -215,6 +220,8 @@ test.each([
   ['Responsable', 'Marta', ['Sin nombre']],
   ['Responsable', 'Sin responsable', ['Irene Prueba']],
   ['Ritmo', 'Necesita un empujón', ['Lucía Martín Vega']],
+  ['Plazo', 'Con retraso', ['Lucía Martín Vega']],
+  ['Plazo', 'Sin retraso', ['Irene Prueba', 'Sin nombre']],
   ['Perfil', 'Sin perfil', ['Irene Prueba', 'Sin nombre']],
 ])('filtra por %s: %s', async (filtro, opcion, quedan) => {
   await abrirVarias()
@@ -263,4 +270,31 @@ test('un filtro recordado que ya no tiene ninguna clienta se sigue viendo', asyn
 
 test('debajo del nombre sale su responsable', async () => {
   expect((await fila({})).getByText('Carles')).toBeTruthy()
+})
+
+test('si ya entregó el documento sale «Por revisar» y no cuenta como retraso', async () => {
+  const [paso] = AVANCE.pasos_en_curso
+  const clienta = await fila({
+    avance: { ...AVANCE, pasos_en_curso: [{ ...paso, por_revisar: true }] },
+  })
+  expect(clienta.getByText('60 días · 30 previstos · Por revisar')).toBeTruthy()
+
+  await elegir('Plazo', 'Con retraso')
+
+  expect(screen.getByText(/Ninguna clienta coincide/)).toBeTruthy()
+})
+
+test('un enlace abre la lista ya filtrada, en lugar de los filtros recordados', async () => {
+  const { unmount } = await abrirVarias()
+  await elegir('Programa', 'Primaria')
+  unmount()
+
+  simularApi({ 'GET /api/clientas': { datos: OTRAS } })
+  abrir('/clientas?ritmo=empujon')
+
+  expect(await screen.findByText('1 de 3 clientas')).toBeTruthy()
+  expect(nombres()).toEqual(['Lucía Martín Vega'])
+  // Y se puede cambiar después
+  await userEvent.click(screen.getByRole('button', { name: 'Limpiar filtros' }))
+  expect(nombres()).toHaveLength(3)
 })

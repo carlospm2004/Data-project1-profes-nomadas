@@ -28,9 +28,11 @@ CREATE INDEX perfil_pais_destino_id_idx ON perfil (pais_destino_id);
 CREATE INDEX perfil_fase_fase_id_idx    ON perfil_fase (fase_id);
 
 -- Seguimiento (el índice único parcial de asignacion solo cubre las activas;
--- tarea_cliente.asignacion_id ya está cubierto por tarea_cliente_paso_unico)
+-- tarea_cliente.asignacion_id ya está cubierto por tarea_cliente_paso_unico, y
+-- asignacion_fase.asignacion_id por su clave primaria)
 CREATE INDEX asignacion_cliente_id_idx       ON asignacion (cliente_id);
 CREATE INDEX asignacion_perfil_id_idx        ON asignacion (perfil_id);
+CREATE INDEX asignacion_fase_fase_id_idx     ON asignacion_fase (fase_id);
 CREATE INDEX tarea_cliente_paso_id_idx       ON tarea_cliente (paso_id);
 CREATE INDEX documento_cliente_id_idx        ON documento (cliente_id);
 CREATE INDEX documento_tarea_cliente_id_idx  ON documento (tarea_cliente_id);

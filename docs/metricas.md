@@ -19,7 +19,7 @@ Se añaden tres métricas que propuso Andrés: tiempo total hasta colocarse, cli
 
 - **Terminar:** la clienta pasa a `colocada`. Cuenta como colocada desde que **empieza a trabajar**, no desde que acepta la oferta: el equipo la marca ese día. Falta que lo confirme la empresa.
 - **Abandonar:** la clienta pasa a `baja` sin haber estado nunca `colocada`. Una colocada que luego pide la baja cuenta como que terminó, no como abandono. Se sabe con `cambio_estado`.
-- **Fases quitadas de un perfil:** sus tareas no cuentan en ninguna métrica. Hay que cruzar las tareas con `perfil_fase`, como hace `leer_tareas()` en `progreso.py`. Si no, el avance no coincidiría con el de la ficha y un paso de esa fase que se quedó en curso saldría como retraso.
+- **Fases quitadas de un perfil:** cuentan solo para las clientas que las conservan (#81). Hay que cruzar las tareas con `asignacion_fase`, la lista de fases de cada recorrido, y no con `perfil_fase`, como hace `leer_tareas()` en `progreso.py`. Así el avance coincide con el de la ficha.
 - **Pasos omitidos:** no cuentan en el avance, ni arriba ni abajo, ni en los tiempos. Desde la PR #68 también guardan `fecha_fin`, así que hay que filtrarlos por `estado`.
 - **Tiempos:** con la mediana, porque un caso muy lento no la mueve. Los días en pausa no cuentan: se descuentan con `cambio_estado`, como ya hace `backend/app/pausas.py`.
 - **Pocos datos:** cada número dice cuántas clientas incluye. Con menos de **5**, solo se enseña el recuento, sin medianas ni porcentajes (el mismo mínimo que el ritmo, `MINIMO_PROFES` en `progreso.py`).
@@ -45,7 +45,7 @@ Para la pantalla de Resumen y la parte de arriba de Métricas.
 |---|---|---|---|
 | Clientas por estado | Ver la situación general | Número de clientas por `cliente.estado`: activa, pausada, colocada y baja. Las bajas se conservan sin datos personales, así que se pueden contar | `cliente` |
 | Clientas por ritmo | Ver cuántas van bien | De las clientas activas, cuántas van `bien`, `lento` o necesitan un `empujon`. Las que salen `sin-datos` no entran en el reparto: se dice cuántas clientas tienen datos para comparar | Las del empujón |
-| Clientas por fase | Ver dónde está la gente | Clientas activas o en pausa con recorrido abierto, agrupadas por la fase de su primera tarea `en_curso` (la misma que «Fase 2 de 6» en `buscar_fase_actual()`) | `asignacion`, `tarea_cliente`, `paso`, `fase`, `perfil_fase` |
+| Clientas por fase | Ver dónde está la gente | Clientas activas o en pausa con recorrido abierto, agrupadas por la fase de su primera tarea `en_curso` (la misma que «Fase 2 de 6» en `buscar_fase_actual()`) | `asignacion`, `asignacion_fase`, `tarea_cliente`, `paso`, `fase` |
 | Clientas sin perfil | Que nadie se quede sin recorrido | Clientas activas o en pausa sin ninguna asignación abierta | `cliente`, `asignacion` |
 | Avance medio por perfil | Comparar recorridos | Para cada recorrido abierto: tareas `hecha` entre tareas que no están `omitida`. Después, la media por perfil, con cuántas clientas incluye | `asignacion`, `tarea_cliente`, `perfil` |
 | Avance medio por fase | Ver qué fase cuesta más | Lo mismo, pero solo con las tareas de cada fase | `tarea_cliente`, `paso`, `fase` |

@@ -5,6 +5,9 @@ otro. Dos fases con el mismo número de orden van en paralelo. Un perfil que
 ya han tenido clientas no se borra: se desactiva (activo = false) para que no
 se asigne más. Las tablas son perfil, perfil_fase, fase, programa y asignacion
 (ver docs/modelo-de-datos/diccionario.md).
+
+Al añadir o quitar una fase de un perfil que ya tienen clientas, el admin elige cuáles
+reciben el cambio; las demás siguen con las que tenían (ver fases_asignadas.py).
 """
 
 from typing import Annotated
@@ -14,7 +17,14 @@ from fastapi import APIRouter, Depends, HTTPException, Response, status
 from pydantic import BaseModel, Field
 
 from app.db import obtener_conexion
-from app.tareas import recolocar_recorrido
+from app.fases_asignadas import (
+    ClientaDeUnaFase,
+    DestinatariasDeFase,
+    cambiar_fases,
+    clientas_al_anadir,
+    clientas_al_quitar,
+    leer_fases_del_perfil,
+)
 
 router = APIRouter(tags=["perfiles"])
 
@@ -92,6 +102,9 @@ class PerfilCambios(BaseModel):
     pais_destino_id: int | None = None
     activo: bool | None = None
     fases: list[FaseElegida] | None = None  # si viene, sustituye a las que tiene
+    # Quién recibe cada fase añadida o quitada. Obligatorio en las que afecten a
+    # alguna clienta, aunque sea con una lista vacía.
+    clientas_por_fase: list[DestinatariasDeFase] = []
 
 
 def error(codigo: int, mensaje: str) -> HTTPException:
@@ -141,17 +154,6 @@ def validar_fases(
         raise error(
             status.HTTP_422_UNPROCESSABLE_CONTENT,
             "Estas fases son de otro país de destino: " + ", ".join(de_otro_pais) + ".",
-        )
-
-
-def guardar_fases(
-    conexion: psycopg.Connection, perfil_id: int, fases: list[FaseElegida]
-) -> None:
-    conexion.execute("DELETE FROM perfil_fase WHERE perfil_id = %s", (perfil_id,))
-    for fase in fases:
-        conexion.execute(
-            "INSERT INTO perfil_fase (perfil_id, fase_id, orden) VALUES (%s, %s, %s)",
-            (perfil_id, fase.fase_id, fase.orden),
         )
 
 
@@ -211,9 +213,22 @@ def crear_perfil(datos: PerfilNuevo, conexion: Conexion) -> Perfil:
         ).fetchone()
     except psycopg.errors.ForeignKeyViolation:
         raise pais_o_programa_no_existe(conexion) from None
-    guardar_fases(conexion, fila["id"], datos.fases)
+    cambiar_fases(conexion, fila["id"], {f.fase_id: f.orden for f in datos.fases}, [])
     conexion.commit()
     return ver_perfil(fila["id"], conexion)
+
+
+@router.get("/api/perfiles/{perfil_id}/fases/{fase_id}/clientas")
+def clientas_de_un_cambio_de_fase(
+    perfil_id: int, fase_id: int, conexion: Conexion
+) -> list[ClientaDeUnaFase]:
+    """A quién preguntar: si el perfil lleva la fase, al quitarla; si no, al añadirla."""
+    buscar(conexion, perfil_id)
+    if not conexion.execute("SELECT 1 FROM fase WHERE id = %s", (fase_id,)).fetchone():
+        raise error(status.HTTP_404_NOT_FOUND, "La fase no existe.")
+    if fase_id in leer_fases_del_perfil(conexion, perfil_id):
+        return clientas_al_quitar(conexion, perfil_id, fase_id)
+    return clientas_al_anadir(conexion, perfil_id, fase_id)
 
 
 @router.patch("/api/perfiles/{perfil_id}")
@@ -221,10 +236,15 @@ def editar_perfil(perfil_id: int, datos: PerfilCambios, conexion: Conexion) -> P
     """Solo cambia lo que viene en la petición, todo a la vez.
 
     Para desactivarlo: {"activo": false}. Si vienen "fases", sustituyen a las
-    que tiene; tienen que valer para el destino con el que queda el perfil.
+    que tiene; tienen que valer para el destino con el que queda el perfil. Las
+    clientas de «clientas_por_fase» reciben las fases añadidas o quitadas.
     """
+    # Mientras se cambia no se le puede asignar a nadie, que lo reserva para leerlo.
+    conexion.execute("SELECT id FROM perfil WHERE id = %s FOR UPDATE", (perfil_id,))
     actual = buscar(conexion, perfil_id)
-    columnas = [c for c in PerfilCambios.model_fields if c != "fases"]
+    columnas = [
+        c for c in PerfilCambios.model_fields if c not in ("fases", "clientas_por_fase")
+    ]
     valores = {c: getattr(datos, c) for c in columnas if c in datos.model_fields_set}
     if "nombre" in valores:
         valores["nombre"] = validar_nombre(valores["nombre"])
@@ -242,10 +262,10 @@ def editar_perfil(perfil_id: int, datos: PerfilCambios, conexion: Conexion) -> P
     destino = valores.get("pais_destino_id", actual["pais_destino_id"])
     fases = datos.fases
     if fases is None:
-        filas = conexion.execute(
-            "SELECT fase_id, orden FROM perfil_fase WHERE perfil_id = %s", (perfil_id,)
-        ).fetchall()
-        fases_que_valen = [FaseElegida(**f) for f in filas]
+        fases_que_valen = [
+            FaseElegida(fase_id=fase_id, orden=orden)
+            for fase_id, orden in leer_fases_del_perfil(conexion, perfil_id).items()
+        ]
     else:
         fases_que_valen = fases
     if fases is not None or destino != actual["pais_destino_id"]:
@@ -262,15 +282,17 @@ def editar_perfil(perfil_id: int, datos: PerfilCambios, conexion: Conexion) -> P
         except psycopg.errors.ForeignKeyViolation:
             raise pais_o_programa_no_existe(conexion) from None
     if fases is not None:
-        guardar_fases(conexion, perfil_id, fases)
-        # Si se quita la fase en la que está una clienta, pasa a tener en curso el
-        # paso que le toque, en vez de quedarse sin ninguno.
-        abiertas = conexion.execute(
-            "SELECT id FROM asignacion WHERE perfil_id = %s AND fecha_fin IS NULL",
-            (perfil_id,),
-        ).fetchall()
-        for asignacion in abiertas:
-            recolocar_recorrido(conexion, asignacion["id"])
+        cambiar_fases(
+            conexion,
+            perfil_id,
+            {f.fase_id: f.orden for f in fases},
+            datos.clientas_por_fase,
+        )
+    elif datos.clientas_por_fase:
+        raise error(
+            status.HTTP_422_UNPROCESSABLE_CONTENT,
+            "Para elegir clientas hay que enviar también las fases.",
+        )
     conexion.commit()
     return ver_perfil(perfil_id, conexion)
 

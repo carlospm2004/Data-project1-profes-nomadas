@@ -37,7 +37,7 @@ Si el contenedor `api` de Docker está encendido, ocupa el puerto 8000: apágalo
 | `POST /api/clientas/{cliente_id}/asignaciones` | Recibe `{"perfil_id": 3}` y devuelve `asignacion_id` y `tareas_generadas` (201). El primer paso queda en curso. Para que siga donde lo dejó en un recorrido cerrado con ese perfil, se añade `seguir_asignacion_id` (uno de los de `anteriores`): se reabre con sus pasos y documentos, sin generar tareas; `409` si no es suyo o no está cerrado. Requiere un perfil activo con pasos del mismo programa, origen y destino. Si ya hay una asignación activa, o la clienta está colocada o de baja, devuelve 409. |
 | `GET /api/clientas/{cliente_id}/perfil` | El perfil que tiene asignado y lo que ha hecho con él: `asignacion_id`, `perfil`, `pasos_hechos`, `pasos_omitidos`, `documentos` y `documentos_pendientes` de revisar. `404` si no tiene ninguno |
 | `POST /api/clientas/{cliente_id}/perfil/quitar` | Quitarle el perfil, si se asignó por error. Recibe `asignacion_id`, `pasos_hechos`, `pasos_omitidos` y `documentos` tal como los da el `GET` y devuelve su ficha. Sin pasos hechos ni omitidos ni documentos, el recorrido se borra; con algo de eso, se cierra y se conserva, y los documentos sin revisar no se pueden revisar mientras esté cerrado. `409` si no tiene perfil, si está de baja o si su recorrido ha cambiado desde que se consultó |
-| `GET /api/clientas/{cliente_id}/recorrido` | Programa, origen y destino de la clienta, y sus tareas por fase: las de la asignación activa o la última cerrada. Cada tarea lleva su estado, sus fechas, el tipo de paso, de quién depende, si es bloqueante, su `material`, sus `preguntas` activas y `bloqueada_por`: el paso que hay que completar antes, o nulo. `documento` es el estado del último que entregó (`pendiente`, `aceptado` o `rechazado`), o nulo. Cada fase lleva su `orden` (las paralelas lo comparten; nulo si el perfil ya no la lleva). Sin asignaciones devuelve perfil nulo y fases vacías. |
+| `GET /api/clientas/{cliente_id}/recorrido` | Programa, origen y destino de la clienta, y sus tareas por fase: las de la asignación activa o la última cerrada. Cada tarea lleva su estado, sus fechas, el tipo de paso, de quién depende, si es bloqueante, su `material`, sus `preguntas` activas y `bloqueada_por`: el paso que hay que completar antes, o nulo. `documento` es el estado del último que entregó (`pendiente`, `aceptado` o `rechazado`), o nulo. Cada fase lleva su `orden` (las paralelas lo comparten). Sin asignaciones devuelve perfil nulo y fases vacías. |
 | `GET /api/clientas/{cliente_id}/progreso` | Lo mismo que `avance` en el listado, más la fase actual y los avisos. `404` si la clienta no existe |
 | `PATCH /api/tareas/{id}` | Completar, omitir o deshacer una tarea, o corregir la fecha de una ya hecha. Recibe `{"estado": "hecha", "fecha": "2026-12-20"}` (`hecha`, `omitida` o `pendiente` para deshacer; la fecha es opcional al completar y al omitir el paso en curso: sin ella, hoy) y devuelve la tarea como queda, con sus fechas y `posteriores_afectadas`. `404` si no existe; `409` si el cambio no está permitido, la frena un paso bloqueante o el recorrido está cerrado; `422` si el estado o la fecha no son válidos |
 | `GET /api/clientas` | Clientas con su nombre, apellidos, estado, programa, destino, responsable, perfil activo y `avance`: pasos hechos y en total, pasos en curso con su retraso, y ritmo. Sin contacto, responsable o perfil activo, los campos correspondientes valen `null`. |
@@ -64,13 +64,14 @@ Si el contenedor `api` de Docker está encendido, ocupa el puerto 8000: apágalo
 | `PATCH /api/pasos/{id}` | Editar un paso. Lo ven las clientas de `clientas`; las demás siguen con el de antes |
 | `DELETE /api/pasos/{id}` | Quitar un paso a las clientas de `clientas` que lo tienen pendiente y sin documentos entregados. Devuelve `retirado` y quiénes lo conservan |
 | `GET /api/pasos/{id}/clientas` | Quién tiene el paso pendiente o en curso en un recorrido abierto: a quién preguntar al editarlo o quitarlo |
-| `GET /api/fases/{id}/clientas` | Quién tiene un recorrido abierto con la fase: a quién preguntar al añadir un paso |
+| `GET /api/fases/{id}/clientas` | Quién tiene la fase en un recorrido abierto, aunque su perfil ya no la lleve: a quién preguntar al añadir un paso |
 | `PUT /api/fases/{id}/orden` | Reordenar los pasos de la plantilla (todos sus ids en el orden nuevo) |
 | `GET /api/hitos` | Los hitos, para elegirlos en los pasos |
 | `GET /api/perfiles` | Los perfiles, con sus fases y clientas activas; primero los activos |
 | `GET /api/perfiles/{id}` | Un perfil con sus fases en orden |
 | `POST /api/perfiles` | Alta de un perfil con sus fases |
-| `PATCH /api/perfiles/{id}` | Cambiar sus datos, sus fases o desactivarlo (`{"activo": false}`), todo a la vez |
+| `PATCH /api/perfiles/{id}` | Cambiar sus datos, sus fases o desactivarlo (`{"activo": false}`), todo a la vez. Las fases añadidas o quitadas llegan a las clientas de `clientas_por_fase` |
+| `GET /api/perfiles/{id}/fases/{fase_id}/clientas` | A quién preguntar al quitar la fase, si el perfil la lleva, o al añadirla, si no. Con `pasos_que_cambian` (los que se le quitan o recibe) y `pasos_que_conserva` |
 | `DELETE /api/perfiles/{id}` | Borrarlo; `409` si lo ha tenido alguna clienta (entonces se desactiva) |
 | `GET /api/programas` | Los programas, para elegirlos en los perfiles |
 | `GET /api/preguntas` | Todas las preguntas frecuentes, también las ocultas: primero las generales y después las de cada paso, en orden |
@@ -89,7 +90,6 @@ La documentación completa se genera sola en http://localhost:8000/docs.
 - Una **fase** se puede usar en varios perfiles: cambiarla la cambia en todos.
 - En un **perfil**, dos fases con el mismo número de orden van a la vez. Solo admite fases comunes o de su país de destino.
 - Lo que ya usan las clientas no se borra (`409`): una fase que lleva algún perfil o con pasos en recorridos, o un perfil que ha tenido alguna clienta. Un perfil se desactiva para que no se asigne más.
-- Si se quita de un perfil la fase en la que está una clienta, pasa a tener en curso el paso que le toque.
 
 ## Cambiar un paso que ya tienen clientas
 
@@ -105,6 +105,27 @@ El admin elige qué clientas reciben el cambio en `clientas` (una lista de ids).
 - Las copias (`paso.version_de` apunta al original) y los pasos quitados que aún tiene alguien (`paso.retirado_en`) no están en la plantilla: las asignaciones nuevas cogen siempre la última versión.
 - Un paso quitado que ya no tiene nadie se borra, y los de detrás suben un puesto. Si alguien lo conserva, se retira sin renumerar, para que nadie tenga dos pasos con el mismo número. Al reordenar, las copias siguen a su original.
 - Las preguntas frecuentes no se copian: todas las versiones usan las del paso original. Así, ocultar o corregir una les llega a todas (#46).
+
+## Añadir o quitar una fase de un perfil que ya tienen clientas
+
+Cada recorrido tiene su propia lista de fases (`asignacion_fase`). Al asignar el perfil se copian las suyas; después solo cambian las de las clientas que elige el admin (#81). El recorrido, el avance, los pasos bloqueantes y las métricas usan esa lista, no la del perfil.
+
+Se eligen al guardar las fases, por separado para cada una que se añade o se quita. Si afecta a alguna clienta, es obligatorio, aunque la lista esté vacía (`422` si falta):
+
+```json
+{"fases": [{"fase_id": 3, "orden": 1}], "clientas_por_fase": [{"fase_id": 4, "clientas": [7, 12]}]}
+```
+
+| Acción | Las elegidas | Las demás |
+|---|---|---|
+| Añadir | Reciben la fase. Si va antes de lo que están haciendo, empieza hoy y su paso actual vuelve a pendiente | Siguen sin ella |
+| Quitar | Se les quitan los pasos pendientes. Conservan los hechos, los omitidos, los que están en curso y los que tienen algún documento; si no queda ninguno, se va la fase entera | La conservan completa |
+| Cambiar el orden | No se elige: les llega a todas | |
+
+- Al quitar una fase no se pregunta por quien ya la terminó o solo tiene pasos que se conservan: no le cambia nada.
+- Una fase que alguien conserva va detrás de la que tenía delante, aunque se renumere el perfil. Si iba en paralelo con otra, sigue con ella.
+- Si se vuelve a añadir, quien la conservaba a medias puede recibir los pasos que le faltan.
+- Los recorridos cerrados no cambian. Si uno se reabre, sigue con las fases que tenía al cerrarse.
 
 ## Preguntas frecuentes
 
@@ -148,7 +169,7 @@ Una tarea es un paso del recorrido de una clienta. Solo se completa: la aplicaci
 - **Fechas:** ninguna puede ser futura ni anterior al inicio de la tarea. La de omitir es el día en que empieza lo siguiente y solo se admite en el paso en curso. Al corregir la de fin, tampoco puede ser posterior al fin de un paso siguiente que empezó cuando acabó este.
 - **Deshacer:** la tarea recupera su inicio o, si lo anterior se terminó más tarde, empieza ese día.
 - **Adelantarse:** se puede completar una tarea antes de que le toque, si ningún paso bloqueante la frena. Su inicio es el de la tarea en curso de su fase o, si no hay, el más antiguo de las que estén en curso.
-- **Pasos bloqueantes:** hasta que se complete u omita, un paso bloqueante no deja completar los pasos posteriores de su fase ni los de las fases siguientes. No frena las fases que van en paralelo. Una tarea frenada sí se puede omitir o deshacer. Si se quita una fase del perfil, sus pasos dejan de frenar.
+- **Pasos bloqueantes:** hasta que se complete u omita, un paso bloqueante no deja completar los pasos posteriores de su fase ni los de las fases siguientes. No frena las fases que van en paralelo. Una tarea frenada sí se puede omitir o deshacer. Si se quita una fase del perfil, siguen frenando a las clientas que los conservan.
 - **Deshacer un paso bloqueante:** la respuesta trae en `posteriores_afectadas` los pasos posteriores que siguen hechos; en los demás cambios va vacía.
 - **Recorrido cerrado:** si la asignación tiene fecha de fin, sus tareas no se pueden cambiar.
 - **Pendiente:** omitir y deshacer serán solo del admin; se comprobará cuando haya login.
@@ -473,6 +494,7 @@ app/
 ├── usuarios.py         Dependencia del administrador provisional
 ├── clientas.py         Listado de clientas y asignación de un perfil
 ├── asignaciones.py     Quitar el perfil de una clienta
+├── fases_asignadas.py  Quién recibe una fase añadida o quitada de un perfil
 ├── fichas.py           Alta, consulta y edición de una clienta, y lista del equipo
 ├── estados.py          Cambios de estado de una clienta, su historial y la baja
 ├── pausas.py           Días en que una clienta ha estado activa

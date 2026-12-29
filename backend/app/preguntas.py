@@ -235,16 +235,16 @@ def preguntas_de_una_clienta(
     return conexion.execute(
         """
         WITH recorrido AS (
-            SELECT id, perfil_id FROM asignacion WHERE cliente_id = %s
+            SELECT id FROM asignacion WHERE cliente_id = %s
             ORDER BY fecha_fin DESC NULLS FIRST, id DESC LIMIT 1
         ), pasos AS (
             SELECT coalesce(p.version_de, p.id) AS id, p.nombre,
-                   row_number() OVER (ORDER BY pf.orden, p.fase_id, p.orden) AS posicion
+                   row_number() OVER (ORDER BY af.orden, p.fase_id, p.orden) AS posicion
             FROM recorrido r
             JOIN tarea_cliente t ON t.asignacion_id = r.id
             JOIN paso p ON p.id = t.paso_id
-            LEFT JOIN perfil_fase pf
-                ON pf.fase_id = p.fase_id AND pf.perfil_id = r.perfil_id
+            JOIN asignacion_fase af
+                ON af.asignacion_id = r.id AND af.fase_id = p.fase_id
         )
         SELECT q.id, q.pregunta, q.respuesta, pasos.nombre AS paso
         FROM faq q LEFT JOIN pasos ON pasos.id = q.paso_id

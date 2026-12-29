@@ -36,7 +36,7 @@ BLOQUES = {
         "cliente_contacto",
     ],
     "Recorridos": ["contenido", "fase", "paso", "faq", "perfil", "perfil_fase"],
-    "Seguimiento": ["asignacion", "tarea_cliente", "documento"],
+    "Seguimiento": ["asignacion", "asignacion_fase", "tarea_cliente", "documento"],
     "Plazos": ["historico_paso", "duracion_normal"],
 }
 

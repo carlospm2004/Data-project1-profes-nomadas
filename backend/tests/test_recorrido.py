@@ -59,13 +59,14 @@ def test_un_bloqueante_no_frena_la_fase_paralela(recorrido):  # noqa: F811
     }
 
 
-def test_una_fase_quitada_del_perfil_no_frena(recorrido):  # noqa: F811
+def test_una_fase_quitada_del_perfil_frena_a_quien_la_conserva(recorrido):  # noqa: F811
     poner(recorrido, A2_EN_CURSO)
+    antes = frenadas(recorrido)
     with conectar() as db:
         db.execute(
             "DELETE FROM perfil_fase WHERE fase_id = %s", (recorrido.fases["A"],)
         )
-    assert frenadas(recorrido) == {}
+    assert "B1" in antes and frenadas(recorrido) == antes
 
 
 def test_paso_sin_material_ni_preguntas(recorrido):  # noqa: F811

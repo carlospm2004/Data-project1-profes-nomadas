@@ -1,6 +1,7 @@
 -- =============================================================================
 -- 04 · Seguimiento (el recorrido de cada clienta)
 -- asignacion    → qué perfil tiene cada clienta
+-- asignacion_fase → las fases de su recorrido, en orden
 -- tarea_cliente → cada paso de ese perfil para esa clienta, con su estado
 -- documento     → ficheros que sube la clienta
 -- =============================================================================
@@ -22,6 +23,21 @@ CREATE UNIQUE INDEX asignacion_una_activa_por_cliente
 
 COMMENT ON TABLE  asignacion           IS 'Perfil asignado a cada clienta.';
 COMMENT ON COLUMN asignacion.fecha_fin IS 'Vacía mientras la asignación está activa.';
+
+-- Las fases del recorrido de una clienta. Al asignar el perfil se copian de perfil_fase.
+-- Si después se añade o se quita una fase del perfil, solo cambian las de las clientas
+-- que elige el admin, así que pueden no coincidir con las del perfil.
+CREATE TABLE asignacion_fase (
+    asignacion_id  integer  NOT NULL REFERENCES asignacion (id) ON DELETE CASCADE,
+    -- Una fase con tareas no se puede borrar; si no tiene pasos, se va también de aquí.
+    fase_id        integer  NOT NULL REFERENCES fase (id) ON DELETE CASCADE,
+    orden          smallint NOT NULL,
+    PRIMARY KEY (asignacion_id, fase_id),
+    CONSTRAINT asignacion_fase_orden_positivo CHECK (orden > 0)
+);
+
+COMMENT ON TABLE  asignacion_fase       IS 'Fases del recorrido de cada clienta; pueden no ser las que tiene ahora su perfil.';
+COMMENT ON COLUMN asignacion_fase.orden IS 'Posición de la fase en su recorrido; las fases que van en paralelo comparten número.';
 
 -- Cada paso del perfil asignado, para una clienta concreta.
 CREATE TABLE tarea_cliente (
@@ -75,6 +91,8 @@ COMMENT ON COLUMN asignacion.id                 IS 'Identificador de la asignaci
 COMMENT ON COLUMN asignacion.cliente_id         IS 'Clienta a la que se asigna el perfil.';
 COMMENT ON COLUMN asignacion.perfil_id          IS 'Perfil (recorrido) que sigue la clienta.';
 COMMENT ON COLUMN asignacion.fecha_inicio       IS 'Día en que empieza el recorrido.';
+COMMENT ON COLUMN asignacion_fase.asignacion_id IS 'Asignación a la que pertenece la fase.';
+COMMENT ON COLUMN asignacion_fase.fase_id       IS 'Fase incluida en el recorrido.';
 COMMENT ON COLUMN tarea_cliente.id              IS 'Identificador de la tarea.';
 COMMENT ON COLUMN tarea_cliente.asignacion_id   IS 'Asignación a la que pertenece la tarea.';
 COMMENT ON COLUMN tarea_cliente.paso_id         IS 'Paso de la plantilla que corresponde a esta tarea.';

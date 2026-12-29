@@ -237,8 +237,9 @@ def test_un_recorrido_borrado_no_se_ofrece(clienta):  # noqa: F811
     assert seguir(clienta).status_code == 409
 
 
-def test_al_seguir_se_adapta_a_las_fases_de_ahora(clienta):  # noqa: F811
-    """Si mientras tanto se quitó la fase en la que estaba, pasa a la siguiente."""
+def test_al_seguir_conserva_las_fases_que_tenia(clienta):  # noqa: F811
+    """Aunque mientras tanto se quite del perfil la fase en la que estaba (#81)."""
+    antes = leer(clienta)
     assert quitar(clienta).status_code == 200
     with conectar() as db:
         db.execute(
@@ -246,8 +247,7 @@ def test_al_seguir_se_adapta_a_las_fases_de_ahora(clienta):  # noqa: F811
             (clienta.perfil_id, clienta.fases["A"]),
         )
     assert seguir(clienta).status_code == 201
-    en_curso = [n for n, t in leer(clienta).items() if t[0] == "en_curso"]
-    assert "B1" in en_curso
+    assert leer(clienta) == antes
 
 
 def test_no_se_sigue_en_un_recorrido_que_no_toca(clienta):  # noqa: F811

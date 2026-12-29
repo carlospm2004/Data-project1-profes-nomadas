@@ -26,6 +26,7 @@ base de datos resuelve sola; ver el [diccionario](diccionario.md)).
 | 2 | [`historico_paso`](diccionario.md#historico_paso) | Plazos | `hito` |
 | 2 | [`duracion_normal`](diccionario.md#duracion_normal) | Plazos | `hito`, `programa` |
 | 3 | [`faq`](diccionario.md#faq) | Recorridos | `paso` |
+| 3 | [`asignacion_fase`](diccionario.md#asignacion_fase) | Seguimiento | `asignacion`, `fase` |
 | 3 | [`tarea_cliente`](diccionario.md#tarea_cliente) | Seguimiento | `asignacion`, `paso` |
 | 4 | [`documento`](diccionario.md#documento) | Seguimiento | `cliente`, `tarea_cliente`, `usuario` |
 

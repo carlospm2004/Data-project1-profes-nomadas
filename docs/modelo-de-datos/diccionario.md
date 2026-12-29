@@ -2,12 +2,12 @@
 
 <!-- Generado con data/db/generar_docs.py. No lo edites a mano. -->
 
-18 tablas en PostgreSQL 18, agrupadas por bloques. Claves: **PK** clave primaria, **FK** clave foránea, **UQ** valor único.
+19 tablas en PostgreSQL 18, agrupadas por bloques. Claves: **PK** clave primaria, **FK** clave foránea, **UQ** valor único.
 
 - **Catálogos:** [`pais`](#pais), [`programa`](#programa), [`hito`](#hito)
 - **Usuarios y clientas:** [`usuario`](#usuario), [`cliente`](#cliente), [`cambio_estado`](#cambio_estado), [`cliente_contacto`](#cliente_contacto)
 - **Recorridos:** [`contenido`](#contenido), [`fase`](#fase), [`paso`](#paso), [`faq`](#faq), [`perfil`](#perfil), [`perfil_fase`](#perfil_fase)
-- **Seguimiento:** [`asignacion`](#asignacion), [`tarea_cliente`](#tarea_cliente), [`documento`](#documento)
+- **Seguimiento:** [`asignacion`](#asignacion), [`asignacion_fase`](#asignacion_fase), [`tarea_cliente`](#tarea_cliente), [`documento`](#documento)
 - **Plazos:** [`historico_paso`](#historico_paso), [`duracion_normal`](#duracion_normal)
 
 ## Catálogos
@@ -263,6 +263,23 @@ Perfil asignado a cada clienta.
 
 - `fecha_fin >= fecha_inicio`
 - Índice único: `(cliente_id) WHERE (fecha_fin IS NULL)`
+
+### asignacion_fase
+
+Fases del recorrido de cada clienta; pueden no ser las que tiene ahora su perfil.
+
+| Campo | Tipo | Nulo | Por defecto | Claves | Descripción |
+|---|---|---|---|---|---|
+| `asignacion_id` | integer | no |  | FK → `asignacion`, PK | Asignación a la que pertenece la fase. |
+| `fase_id` | integer | no |  | FK → `fase`, PK | Fase incluida en el recorrido. |
+| `orden` | smallint | no |  |  | Posición de la fase en su recorrido; las fases que van en paralelo comparten número. |
+
+**Reglas:**
+
+- `orden > 0`
+- Al borrar la fila de `asignacion`: `CASCADE` en `asignacion_id`
+- Al borrar la fila de `fase`: `CASCADE` en `fase_id`
+- Clave primaria compuesta: `PRIMARY KEY (asignacion_id, fase_id)`
 
 ### tarea_cliente
 

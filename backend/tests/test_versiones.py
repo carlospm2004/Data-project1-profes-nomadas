@@ -420,18 +420,6 @@ def test_las_copias_siguen_a_su_original_al_reordenar(perfil):
     assert [n.removeprefix(PREFIJO) for n, _ in filas] == ["F2", "F3", "F1"]
 
 
-# --- Quitar una fase de un perfil ---
-
-
-def test_al_quitar_la_fase_en_curso_pasa_a_la_siguiente(perfil):
-    r = perfil.api.patch(
-        f"/api/perfiles/{perfil.perfil_id}",
-        json={"fases": [{"fase_id": perfil.fases["G"], "orden": 1}]},
-    )
-    assert r.status_code == 200
-    assert recorrido(perfil, "Ana")["G1"][0] == "en_curso"
-
-
 # --- Errores de las consultas ---
 
 

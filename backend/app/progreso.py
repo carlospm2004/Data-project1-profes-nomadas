@@ -110,10 +110,7 @@ def leer_clientas(
 def leer_tareas(
     conexion: psycopg.Connection, asignaciones: list[int]
 ) -> dict[int, list[dict]]:
-    """Las tareas de cada asignación, en el orden del recorrido.
-
-    Si se ha quitado una fase del perfil, sus tareas no salen.
-    """
+    """Las tareas de cada asignación, en el orden de sus fases (asignacion_fase)."""
     filas = conexion.execute(
         """
         SELECT t.asignacion_id, t.id, t.estado, t.fecha_inicio, t.fecha_fin,
@@ -128,7 +125,7 @@ def leer_tareas(
         JOIN asignacion a ON a.id = t.asignacion_id
         JOIN paso p ON p.id = t.paso_id
         JOIN fase f ON f.id = p.fase_id
-        JOIN perfil_fase pf ON pf.perfil_id = a.perfil_id AND pf.fase_id = f.id
+        JOIN asignacion_fase af ON af.asignacion_id = a.id AND af.fase_id = f.id
         LEFT JOIN hito h ON h.id = p.hito_id
         -- El último documento que subió para el paso: es el que cuenta.
         LEFT JOIN LATERAL (
@@ -139,7 +136,7 @@ def leer_tareas(
             LIMIT 1
         ) doc ON true
         WHERE a.id = ANY(%s)
-        ORDER BY pf.orden, f.id, p.orden
+        ORDER BY af.orden, f.id, p.orden
         """,
         (asignaciones,),
     ).fetchall()

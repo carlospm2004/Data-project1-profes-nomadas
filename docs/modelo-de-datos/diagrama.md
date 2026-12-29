@@ -102,6 +102,7 @@ erDiagram
 ```mermaid
 erDiagram
     contenido |o--o{ paso : "contenido_id"
+    fase ||--o{ asignacion_fase : "fase_id"
     fase ||--o{ paso : "fase_id"
     fase ||--o{ perfil_fase : "fase_id"
     hito |o--o{ paso : "hito_id"
@@ -173,9 +174,11 @@ erDiagram
 
 ```mermaid
 erDiagram
+    asignacion ||--o{ asignacion_fase : "asignacion_id"
     asignacion ||--o{ tarea_cliente : "asignacion_id"
     cliente ||--o{ asignacion : "cliente_id"
     cliente ||--o{ documento : "cliente_id"
+    fase ||--o{ asignacion_fase : "fase_id"
     paso ||--o{ tarea_cliente : "paso_id"
     perfil ||--o{ asignacion : "perfil_id"
     tarea_cliente |o--o{ documento : "tarea_cliente_id"
@@ -186,6 +189,11 @@ erDiagram
         integer perfil_id FK
         date fecha_inicio
         date fecha_fin
+    }
+    asignacion_fase {
+        integer asignacion_id FK,PK
+        integer fase_id FK,PK
+        smallint orden
     }
     tarea_cliente {
         integer id PK
@@ -246,12 +254,14 @@ erDiagram
 
 ```mermaid
 erDiagram
+    asignacion ||--o{ asignacion_fase : "asignacion_id"
     asignacion ||--o{ tarea_cliente : "asignacion_id"
     cliente ||--o{ asignacion : "cliente_id"
     cliente ||--o{ cambio_estado : "cliente_id"
     cliente ||--o{ documento : "cliente_id"
     cliente ||--o| cliente_contacto : "cliente_id"
     contenido |o--o{ paso : "contenido_id"
+    fase ||--o{ asignacion_fase : "fase_id"
     fase ||--o{ paso : "fase_id"
     fase ||--o{ perfil_fase : "fase_id"
     hito |o--o{ paso : "hito_id"
@@ -388,6 +398,11 @@ erDiagram
         integer perfil_id FK
         date fecha_inicio
         date fecha_fin
+    }
+    asignacion_fase {
+        integer asignacion_id FK,PK
+        integer fase_id FK,PK
+        smallint orden
     }
     tarea_cliente {
         integer id PK

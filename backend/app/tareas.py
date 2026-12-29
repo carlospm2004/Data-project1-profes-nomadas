@@ -49,23 +49,20 @@ class TareaActualizada(BaseModel):
 
 
 def leer_recorrido(conexion: psycopg.Connection, asignacion_id: int) -> list[dict]:
-    """Las tareas de una asignación, en el orden del recorrido.
-
-    Si se ha quitado una fase del perfil, sus tareas no salen: ni frenan ni se frenan.
-    """
+    """Las tareas de una asignación, en el orden de sus fases (asignacion_fase)."""
     return conexion.execute(
         """
         SELECT t.id, t.estado, t.fecha_inicio, t.fecha_fin,
                p.nombre, p.orden, p.bloqueante,
-               p.fase_id, f.nombre AS fase, pf.orden AS orden_fase,
+               p.fase_id, f.nombre AS fase, af.orden AS orden_fase,
                a.fecha_inicio AS inicio_recorrido
         FROM tarea_cliente t
         JOIN asignacion a ON a.id = t.asignacion_id
         JOIN paso p ON p.id = t.paso_id
         JOIN fase f ON f.id = p.fase_id
-        JOIN perfil_fase pf ON pf.perfil_id = a.perfil_id AND pf.fase_id = f.id
+        JOIN asignacion_fase af ON af.asignacion_id = a.id AND af.fase_id = f.id
         WHERE a.id = %s
-        ORDER BY pf.orden, f.id, p.orden
+        ORDER BY af.orden, f.id, p.orden
         """,
         (asignacion_id,),
     ).fetchall()
@@ -217,15 +214,15 @@ def buscar_tarea(conexion: psycopg.Connection, tarea_id: int) -> dict:
     tarea = conexion.execute(
         """
         SELECT t.estado, t.fecha_inicio, t.fecha_registro, t.asignacion_id, p.tipo,
-               p.fase_id, p.orden, pf.orden AS orden_fase,
+               p.fase_id, p.orden, af.orden AS orden_fase,
                a.fecha_inicio AS inicio_recorrido,
                a.fecha_fin AS recorrido_cerrado,
                current_date AS hoy, now() AS ahora
         FROM tarea_cliente t
         JOIN asignacion a ON a.id = t.asignacion_id
         JOIN paso p ON p.id = t.paso_id
-        LEFT JOIN perfil_fase pf
-            ON pf.perfil_id = a.perfil_id AND pf.fase_id = p.fase_id
+        JOIN asignacion_fase af
+            ON af.asignacion_id = a.id AND af.fase_id = p.fase_id
         WHERE t.id = %s
         """,
         (tarea_id,),
@@ -405,8 +402,7 @@ def aplicar_cambio(
         # Al deshacer vuelve a estar en curso; si no le toca, recolocar_recorrido
         # la deja pendiente. Si lo anterior se terminó después, empieza ese día.
         nuevo = "en_curso"
-        if tarea["orden_fase"] is not None:
-            inicio = max(inicio, calcular_inicio(tarea, recorrido))
+        inicio = max(inicio, calcular_inicio(tarea, recorrido))
 
     movidas = mover_siguientes(recorrido, tarea_id, fin) if corregir else []
     for movida in movidas:

@@ -294,12 +294,11 @@ def test_lo_que_no_depende_de_la_profe_no_esta_disponible(plan):
     assert ver(plan)["avisos"] == []
 
 
-def test_una_fase_quitada_del_perfil_no_cuenta(plan):
+def test_una_fase_quitada_del_perfil_cuenta_para_quien_la_conserva(plan):
+    antes = ver(plan)
     with conectar() as db:
         db.execute("DELETE FROM perfil_fase WHERE fase_id = %s", (plan.fases["A"],))
-    progreso = ver(plan)
-    assert (progreso["pasos_total"], progreso["fases_total"]) == (5, 3)
-    assert progreso["pasos_en_curso"] == []
+    assert ver(plan) == antes
 
 
 def test_progreso_de_una_clienta_inexistente(cliente):

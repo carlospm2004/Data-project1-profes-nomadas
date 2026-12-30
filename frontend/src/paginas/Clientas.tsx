@@ -1,11 +1,14 @@
 import { useEffect, useState } from 'react'
-import { Link } from 'react-router'
+import { Link, useSearchParams } from 'react-router'
 import {
   type Avance,
   type Clienta,
+  conRetraso,
   listarClientas,
   NOMBRE_RITMO,
+  nombreCompleto,
   type PasoEnCurso,
+  plazo,
 } from '../api/clientas.ts'
 import { NOMBRE_ESTADO } from '../api/paises.ts'
 import AsignarPerfil from '../componentes/AsignarPerfil.tsx'
@@ -17,7 +20,7 @@ import { Aviso, Cargando, MensajeError, SinDatos } from '../componentes/Mensajes
 import Semaforo from '../componentes/Semaforo.tsx'
 import Tabla from '../componentes/Tabla.tsx'
 import { coincide, contarFiltradas, contiene, opcionesDe, useFiltros } from '../filtros.ts'
-import { conMayuscula, contarDias } from '../formato.ts'
+import { conMayuscula } from '../formato.ts'
 import './Clientas.css'
 
 const SIN_RESPONSABLE = '-' // no puede ser el nombre de nadie
@@ -29,6 +32,7 @@ const SIN_FILTROS = {
   estado: '',
   responsable: '',
   ritmo: '',
+  retraso: '',
   perfil: '',
 }
 
@@ -40,18 +44,23 @@ function pasaFiltros(clienta: Clienta, filtros: typeof SIN_FILTROS) {
     coincide(clienta.estado, filtros.estado) &&
     coincide(clienta.responsable ?? SIN_RESPONSABLE, filtros.responsable) &&
     coincide(clienta.avance.ritmo?.resultado, filtros.ritmo) &&
+    coincide(clienta.avance.pasos_en_curso.some(conRetraso) ? 'si' : 'no', filtros.retraso) &&
     coincide(clienta.perfil ? 'con' : 'sin', filtros.perfil)
   )
 }
-
-const nombreCompleto = ({ nombre, apellidos }: Clienta) =>
-  [nombre, apellidos].filter(Boolean).join(' ') || 'Sin nombre'
 
 function Clientas() {
   const [clientas, setClientas] = useState<Clienta[] | null>(null)
   const [error, setError] = useState(false)
 
-  const { filtros, cambiar, limpiar } = useFiltros('clientas', SIN_FILTROS)
+  // Los filtros de un enlace se aplican y se quitan de la dirección, para que al volver
+  // de una ficha manden los últimos elegidos.
+  const [pedidos, setPedidos] = useSearchParams()
+  const { filtros, cambiar, limpiar } = useFiltros('clientas', SIN_FILTROS, pedidos)
+  const hayPedidos = pedidos.size > 0
+  useEffect(() => {
+    if (hayPedidos) setPedidos({}, { replace: true })
+  }, [hayPedidos, setPedidos])
   const [seleccion, setSeleccion] = useState<Clienta | null>(null)
   const [aviso, setAviso] = useState('')
 
@@ -133,6 +142,14 @@ function Clientas() {
                 ],
               },
               { campo: 'ritmo', nombre: 'Ritmo', opciones: Object.entries(NOMBRE_RITMO) },
+              {
+                campo: 'retraso',
+                nombre: 'Plazo',
+                opciones: [
+                  ['si', 'Con retraso'],
+                  ['no', 'Sin retraso'],
+                ],
+              },
               {
                 campo: 'perfil',
                 nombre: 'Perfil',
@@ -225,7 +242,7 @@ function PasoActual({ clienta }: { clienta: Clienta }) {
           {clienta.estado === 'pausada' ? (
             <p className="nota">En pausa</p>
           ) : (
-            <p className={paso.dias_retraso ? 'nota con-retraso' : 'nota'}>{plazo(paso)}</p>
+            <p className={conRetraso(paso) ? 'nota con-retraso' : 'nota'}>{comoVa(paso)}</p>
           )}
         </li>
       ))}
@@ -233,16 +250,11 @@ function PasoActual({ clienta }: { clienta: Clienta }) {
   )
 }
 
-/** "60 días · 30 previstos · Con retraso". */
-function plazo({ dias, dias_esperados, dias_retraso }: PasoEnCurso): string {
-  return [
-    dias !== null && contarDias(dias),
-    dias_esperados !== null && `${dias_esperados} previstos`,
-    !!dias_retraso && 'Con retraso',
-  ]
+/** "60 días · 30 previstos · Con retraso". Si ya entregó, espera al equipo. */
+const comoVa = (paso: PasoEnCurso) =>
+  [plazo(paso), paso.por_revisar ? 'Por revisar' : conRetraso(paso) && 'Con retraso']
     .filter(Boolean)
     .join(' · ')
-}
 
 function AvanceClienta({ avance: { pasos_hechos, pasos_total } }: { avance: Avance }) {
   if (pasos_total === 0) return '—'

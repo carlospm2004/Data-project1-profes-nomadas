@@ -17,8 +17,19 @@ export const olvidarFiltros = (tabla: string) => recordados.delete(tabla)
 
 export const olvidarTodosLosFiltros = () => recordados.clear()
 
-export function useFiltros<F extends Valores>(tabla: string, vacios: F) {
-  const [filtros, setFiltros] = useState(() => (recordados.get(tabla) as F | undefined) ?? vacios)
+/**
+ * `pedidos` son los que trae la dirección («/clientas?ritmo=empujon»): mandan sobre los
+ * recordados. Sirven para enlazar una lista ya filtrada.
+ */
+export function useFiltros<F extends Valores>(tabla: string, vacios: F, pedidos?: URLSearchParams) {
+  const [filtros, setFiltros] = useState(() => {
+    const campos = Object.keys(vacios).filter((campo) => campo !== 'buscar' && pedidos?.has(campo))
+    if (campos.length > 0) {
+      const deLaDireccion = Object.fromEntries(campos.map((campo) => [campo, pedidos!.get(campo)!]))
+      recordados.set(tabla, { ...vacios, ...deLaDireccion })
+    }
+    return (recordados.get(tabla) as F | undefined) ?? vacios
+  })
 
   function guardar(nuevos: F) {
     recordados.set(tabla, nuevos)

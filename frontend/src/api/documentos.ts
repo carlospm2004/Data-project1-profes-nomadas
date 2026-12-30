@@ -11,6 +11,17 @@ export type Documento = {
   comentario_revision: string | null
 }
 
+/** Uno de la cola de revisión, con de quién es. */
+export type DocumentoPorRevisar = Documento & {
+  cliente_nombre: string | null
+  cliente_apellidos: string | null
+  tarea_nombre: string
+}
+
+/** Los que el equipo puede revisar, los más antiguos primero. */
+export const documentosPorRevisar = () =>
+  pedir<DocumentoPorRevisar[]>('/api/documentos?estado=pendiente')
+
 /** La última de una tarea, que es la que cuenta. Vacía si no ha entregado nada. */
 export async function ultimaEntrega(tareaId: number): Promise<Documento | null> {
   const entregas = await pedir<Documento[]>(`/api/tareas/${tareaId}/documentos`)

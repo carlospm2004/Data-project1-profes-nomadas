@@ -45,6 +45,8 @@ class PasoEnCurso(BaseModel):
     dias_esperados: int | None
     # 0 si va a tiempo. Vacío si no hay días esperados o la clienta está en pausa.
     dias_retraso: int | None
+    # Ya ha entregado el documento y falta revisarlo: el retraso no es suyo.
+    por_revisar: bool
 
 
 class LoNormal(BaseModel):
@@ -189,6 +191,7 @@ def describir_paso(tarea: dict, activa: bool) -> PasoEnCurso:
         dias=dias,
         dias_esperados=esperados,
         dias_retraso=retraso,
+        por_revisar=tarea["documento"] == "pendiente",
     )
 
 

@@ -176,7 +176,7 @@ Son dos comparaciones distintas, y pueden no coincidir. Se calculan en cada peti
 - **Pasos en curso:** hay más de uno con fases en paralelo; el primero es el próximo paso.
 - **Avisos:** `documento_rechazado` (si el último documento del paso está rechazado), `paso_con_retraso` y `paso_disponible` (el paso depende de la profe y va a tiempo).
 - **Esperando revisión:** si el último documento está `pendiente`, se ocultan `paso_disponible` y `paso_con_retraso` de esa tarea. El cliente ya entregó y espera al equipo. Las otras tareas conservan sus avisos. Al rechazar, reaparecen el aviso de rechazo y, si corresponde, el de retraso; una nueva entrega vuelve a ocultarlos.
-- **Métricas durante la revisión:** no cambian los estados, las fechas, `pasos_hechos`, `pasos_total`, `pasos_en_curso`, `dias`, `dias_esperados`, `dias_retraso` ni el cálculo de ritmo. Los días describen la duración total del paso, incluida la espera del equipo; no miden el retraso atribuible al cliente. `depende_de` sigue siendo la configuración del paso, no quién debe actuar en cada momento. El listado de clientas y `/progreso` comparten estas métricas. Se mantienen las reglas de pausa y asignación cerrada.
+- **Métricas durante la revisión:** el paso en curso sale con `por_revisar`, para que el panel no lo marque con retraso (#47). No cambian los estados, las fechas, `pasos_hechos`, `pasos_total`, `dias`, `dias_esperados`, `dias_retraso` ni el cálculo de ritmo. Los días describen la duración total del paso, incluida la espera del equipo; no miden el retraso atribuible al cliente. `depende_de` sigue siendo la configuración del paso, no quién debe actuar en cada momento. El listado de clientas y `/progreso` comparten estas métricas. Se mantienen las reglas de pausa y asignación cerrada.
 
 ### Qué tiempos ve la profe
 
@@ -196,6 +196,7 @@ Mientras no haya login, `vista` solo decide qué se enseña: no protege los dato
 
 - **Reutiliza el progreso:** el ritmo, el retraso, el avance y las pausas salen de `progreso.py` y `pausas.py`, así que dicen lo mismo que la ficha y la lista de clientas.
 - **Pasos con retraso:** devuelve qué clientas son, no solo cuántas, para que el panel enseñe la misma lista. No cuenta los que tienen el último documento por revisar (como los avisos), y su espera pasa a ser del equipo.
+- **Fase de cada paso:** va con su nombre, porque hay pasos de fases distintas que se llaman igual («Busca piso»).
 - **Versiones de un paso:** se agrupan con su original (`paso_original_id` en `leer_tareas()`), y el tiempo se compara con los días esperados del original.
 - **Tiempo por paso:** usa todas las tareas hechas de las clientas filtradas, también las de recorridos cerrados.
 - **Mínimo de 5:** el mismo que el ritmo (`MINIMO_PROFES`).

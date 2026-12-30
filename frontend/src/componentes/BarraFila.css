@@ -1,0 +1,55 @@
+/* Gráfico de barras en filas. Los colores salen de las variables de index.css. */
+
+.barras {
+  display: grid;
+  gap: 14px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.barra-fila {
+  display: grid;
+  grid-template-columns: minmax(0, 5fr) minmax(0, 5fr) 56px;
+  align-items: center;
+  gap: 16px;
+  font-size: 15px;
+}
+
+.barra-nombre {
+  overflow-wrap: anywhere;
+}
+
+.barra-nombre .semaforo {
+  white-space: normal;
+}
+
+.barra-fila > strong {
+  text-align: right;
+}
+
+.barra-dato {
+  height: 9px;
+  overflow: hidden;
+  border-radius: var(--pn-radio-redondo);
+  background: var(--pn-crema);
+}
+
+.barra-dato i {
+  display: block;
+  height: 100%;
+  border-radius: inherit;
+  background: var(--pn-lila);
+}
+
+.barra-dato.verde i {
+  background: var(--pn-verde);
+}
+
+.barra-dato.naranja i {
+  background: var(--pn-naranja);
+}
+
+.barra-dato.rojo i {
+  background: var(--pn-rojo);
+}

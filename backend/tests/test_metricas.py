@@ -281,6 +281,10 @@ def test_con_el_documento_por_revisar_no_es_un_retraso_y_espera_el_equipo(panel)
     assert hoy["pasos_con_retraso"] == []
     assert hoy["documentos_por_revisar"] == 1
     assert hoy["espera"] == {"profe": 0, "equipo": 1, "externo": 0}
+    # La lista de clientas lo dice, para no marcarla con retraso.
+    [clienta] = [c for c in panel.api.get("/api/clientas").json() if c["id"] == ana.id]
+    [paso] = clienta["avance"]["pasos_en_curso"]
+    assert (paso["dias_retraso"], paso["por_revisar"]) == (15, True)
 
 
 def test_con_el_documento_rechazado_sigue_siendo_un_retraso(panel):
@@ -445,6 +449,7 @@ def test_donde_se_atascan(panel):
         (PREFIJO + "B", 2, 1),
         (PREFIJO + "D", 1, 0),
     ]
+    assert {a["fase"] for a in atascos} == {PREFIJO + "Fase"}
 
 
 def test_tiempo_por_paso(panel):
@@ -456,6 +461,7 @@ def test_tiempo_por_paso(panel):
         {
             "paso_id": tiempos[0]["paso_id"],
             "paso": PREFIJO + "A",
+            "fase": PREFIJO + "Fase",
             "dias_esperados": 5,
             "mediana": 6.0,
             "p75": 8.0,
@@ -568,6 +574,7 @@ def test_cuando_y_en_que_paso_abandonan(panel):
         (PREFIJO + "B", 3),
         (PREFIJO + "D", 2),
     ]
+    assert {p["fase"] for p in abandonos["pasos"]} == {PREFIJO + "Fase"}
 
 
 def test_dias_hasta_colocarse_sin_las_pausas(panel):

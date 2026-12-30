@@ -18,8 +18,11 @@ def test_esperar_revision_oculta_retraso_pero_conserva_metricas(plan):
     documento = preparar_entrega(plan, "A2")
     pendiente = datos_progreso.ver(plan)
     assert pendiente["avisos"] == []
+    # Lo único que cambia del paso es que está por revisar.
+    assert pendiente["pasos_en_curso"] == [
+        {**antes["pasos_en_curso"][0], "por_revisar": True}
+    ]
     for campo in (
-        "pasos_en_curso",
         "pasos_hechos",
         "pasos_total",
         "ritmo",
@@ -61,4 +64,5 @@ def test_esperar_revision_no_oculta_avisos_de_otra_fase(plan):
     preparar_entrega(plan, "B1")
     despues = datos_progreso.ver(plan)
     assert datos_progreso.avisos(despues) == [("paso_disponible", "C1")]
-    assert despues["pasos_en_curso"] == antes["pasos_en_curso"]
+    entregado, otro = antes["pasos_en_curso"]
+    assert despues["pasos_en_curso"] == [{**entregado, "por_revisar": True}, otro]

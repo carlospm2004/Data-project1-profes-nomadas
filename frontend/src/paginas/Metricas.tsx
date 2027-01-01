@@ -1,93 +1,30 @@
-import { type ReactNode, useEffect, useState } from 'react'
+import { type ReactNode, useState } from 'react'
 import { Link } from 'react-router'
 import { type DependeDe } from '../api/fases.ts'
-import { listarEquipo, type PersonaEquipo } from '../api/fichas.ts'
 import {
   type Atasco,
   type AvanceMedio,
   type Metricas as Datos,
   type Mediana,
   type TiempoPorPaso,
-  verMetricas,
 } from '../api/metricas.ts'
-import { contarClientas, resumenPaises, totalClientas } from '../api/paises.ts'
-import { listarProgramas } from '../api/perfiles.ts'
+import { contarClientas } from '../api/paises.ts'
 import BarraFila from '../componentes/BarraFila.tsx'
 import ClientasPorFase from '../componentes/ClientasPorFase.tsx'
 import Filtros from '../componentes/Filtros.tsx'
 import Icono from '../componentes/Icono.tsx'
 import { Cargando, MensajeError, SinDatos } from '../componentes/Mensajes.tsx'
 import Semaforo from '../componentes/Semaforo.tsx'
-import { type Opcion, useFiltros } from '../filtros.ts'
-import { contar, contarDias, conMayuscula, enDias, enPorcentaje } from '../formato.ts'
+import { contar, contarDias, enDias, enPorcentaje } from '../formato.ts'
 import './Metricas.css'
-
-const SIN_FILTROS = { buscar: '', programa_id: '', pais_destino_id: '', responsable_id: '' }
-
-type Catalogos = {
-  programas: { id: number; nombre: string }[]
-  destinos: { id: number; nombre: string }[]
-  equipo: PersonaEquipo[]
-}
-
-async function pedirCatalogos(): Promise<Catalogos> {
-  const [programas, paises, equipo] = await Promise.all([
-    listarProgramas(),
-    resumenPaises(),
-    listarEquipo(),
-  ])
-  return { programas, destinos: paises.filter((p) => totalClientas(p) > 0), equipo }
-}
-
-const opciones = (lista: { id: number; nombre: string }[]): Opcion[] =>
-  lista.map(({ id, nombre }) => [String(id), conMayuscula(nombre)])
+import { useMetricas } from './useMetricas.ts'
 
 function Metricas() {
-  const [catalogos, setCatalogos] = useState<Catalogos | null>(null)
-  const [datos, setDatos] = useState<Datos | null>(null)
-  // De qué filtros es el último fallo: al cambiarlos se vuelve a intentar
-  const [fallo, setFallo] = useState('')
-  const { filtros, cambiar, limpiar } = useFiltros('metricas', SIN_FILTROS)
-  const { programa_id, pais_destino_id, responsable_id } = filtros
-  const elegidos = [programa_id, pais_destino_id, responsable_id].join('-')
-  const error = fallo === elegidos
-
-  useEffect(() => {
-    let vigente = true
-    pedirCatalogos()
-      .then((nuevos) => vigente && setCatalogos(nuevos))
-      .catch(() => vigente && setCatalogos({ programas: [], destinos: [], equipo: [] }))
-    return () => {
-      vigente = false
-    }
-  }, [])
-
-  useEffect(() => {
-    let vigente = true // si se cambia otro filtro antes de que llegue, esta ya no vale
-    verMetricas({ programa_id, pais_destino_id, responsable_id })
-      .then((nuevos) => {
-        if (!vigente) return
-        setDatos(nuevos)
-        setFallo('')
-      })
-      .catch(() => vigente && setFallo([programa_id, pais_destino_id, responsable_id].join('-')))
-    return () => {
-      vigente = false
-    }
-  }, [programa_id, pais_destino_id, responsable_id])
-
-  /** La lista de clientas con los mismos filtros, que allí van por nombre. */
-  function verClientas(filtro: Record<string, string>) {
-    const nombre = (lista: { id: number; nombre: string }[] = [], id: string) =>
-      lista.find((e) => String(e.id) === id)?.nombre ?? ''
-    const todos = {
-      programa: nombre(catalogos?.programas, programa_id),
-      destino: nombre(catalogos?.destinos, pais_destino_id),
-      responsable: nombre(catalogos?.equipo, responsable_id),
-      ...filtro,
-    }
-    return `/clientas?${new URLSearchParams(Object.entries(todos).filter(([, valor]) => valor))}`
-  }
+  const {
+    filtros, cambiar, limpiar, datos, verClientas, desplegables,
+    catalogos, errorCatalogos, reintentarCatalogos, faltaSeleccion,
+    error, actualizando, sinFiltros,
+  } = useMetricas()
 
   return (
     <div className="pagina">
@@ -98,33 +35,41 @@ function Metricas() {
         </div>
       </header>
 
-      <Filtros
-        filtros={filtros}
-        cambiar={cambiar}
-        limpiar={limpiar}
-        desplegables={[
-          { campo: 'programa_id', nombre: 'Programa', opciones: opciones(catalogos?.programas ?? []) },
-          { campo: 'pais_destino_id', nombre: 'Destino', opciones: opciones(catalogos?.destinos ?? []) },
-          { campo: 'responsable_id', nombre: 'Responsable', opciones: opciones(catalogos?.equipo ?? []) },
-        ]}
-      >
-        {datos && !error ? contarClientas(datos.clientas) : ''}
-      </Filtros>
+      {catalogos && (
+        <Filtros filtros={filtros} cambiar={cambiar} limpiar={limpiar} desplegables={desplegables}>
+          {datos ? contarClientas(datos.clientas) : ''}
+        </Filtros>
+      )}
 
-      {error && (
+      {errorCatalogos && (
+        <MensajeError>
+          <p>No se han podido cargar los filtros. Vuelve a intentarlo.</p>
+          <button type="button" className="boton-secundario" onClick={reintentarCatalogos}>
+            Reintentar filtros
+          </button>
+        </MensajeError>
+      )}
+      {faltaSeleccion && (
+        <MensajeError>
+          Uno de los filtros seleccionados ya no está disponible. Cámbialo o limpia los filtros.
+        </MensajeError>
+      )}
+      {catalogos && !faltaSeleccion && error && (
         <MensajeError>
           No se han podido cargar las métricas. Vuelve a intentarlo recargando la página.
         </MensajeError>
       )}
-      {!error && !datos && <Cargando>Cargando las métricas…</Cargando>}
-      {!error && datos?.clientas === 0 && (
+      {!errorCatalogos && !faltaSeleccion && (!catalogos || (!error && !datos)) && (
+        <Cargando>{actualizando ? 'Actualizando las métricas…' : 'Cargando las métricas…'}</Cargando>
+      )}
+      {datos?.clientas === 0 && (
         <SinDatos>
-          {elegidos === '--'
+          {sinFiltros
             ? 'Todavía no hay clientas.'
             : 'No hay clientas con estos filtros. Prueba a cambiarlos o límpialos.'}
         </SinDatos>
       )}
-      {!error && datos && datos.clientas > 0 && <Bloques datos={datos} verClientas={verClientas} />}
+      {datos && datos.clientas > 0 && <Bloques datos={datos} verClientas={verClientas} />}
     </div>
   )
 }

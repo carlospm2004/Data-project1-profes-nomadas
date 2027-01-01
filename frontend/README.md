@@ -88,6 +88,8 @@ Mientras no hay login, un botón cambia de una zona a otra y cada una usa un usu
 
 En el portal, cada pantalla recibe el recorrido de la profe con `usePortal()` (`zonas/usePortal.ts`), sin volver a pedirlo. `Portal` lo pide al abrirse y cada vez que se cambia de pantalla, por si el equipo ha cambiado algo. Después de cambiar algo, llama a `recargar()`: si falla, `Portal` avisa y deja volver a intentarlo, y `desactualizado` dice que lo que se ve es lo de antes.
 
+En Métricas, al cambiar o limpiar filtros se ocultan las cifras y los enlaces anteriores hasta recibir la nueva respuesta. Si falla la carga de programas, destinos o responsables, se avisa y se pueden reintentar los filtros conservando la selección. Los resultados solo se muestran cuando se pueden resolver todos los filtros elegidos; si alguno ya no está disponible, hay que cambiarlo o limpiar los filtros. La carga y la selección están en `paginas/useMetricas.ts`.
+
 El portal pide sus datos con `?vista=profe`: la API no manda los tiempos de los pasos en los que el admin no los enseña, así que las pantallas solo pintan lo que llega (`paginas/profe/TiempoPaso.tsx` y `VoyBien.tsx`).
 
 ## Añadir una pantalla

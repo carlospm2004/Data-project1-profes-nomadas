@@ -1,4 +1,4 @@
-import { render, screen, within } from '@testing-library/react'
+import { act, render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { MemoryRouter } from 'react-router'
 import { expect, test } from 'vitest'
@@ -25,6 +25,37 @@ function abrir(cambios = {}) {
   const peticiones = simularApi({ ...API, ...cambios })
   render(<Metricas />, { wrapper: MemoryRouter })
   return peticiones
+}
+
+function demorar() {
+  let llegar = () => {}
+  const espera = new Promise<void>((resolver) => { llegar = resolver })
+  return { espera, llegar }
+}
+
+const SELECCIONES = [
+  {
+    campo: 'Programa', valor: 'Primaria', consulta: 'programa_id=2',
+    enlace: 'programa=primaria', catalogo: '/api/programas',
+  },
+  {
+    campo: 'Destino', valor: 'Irlanda', consulta: 'pais_destino_id=1',
+    enlace: 'destino=Irlanda', catalogo: '/api/paises/resumen',
+  },
+  {
+    campo: 'Responsable', valor: 'Marta', consulta: 'responsable_id=3',
+    enlace: 'responsable=Marta', catalogo: '/api/equipo',
+  },
+]
+
+/** Como al volver a Métricas: se recuerda lo elegido en la visita anterior. */
+async function recordarSeleccion(campo: string, valor: string, consulta: string) {
+  simularApi({ ...API, [`GET /api/metricas?${consulta}`]: { datos: { ...METRICAS, clientas: 4 } } })
+  const vista = render(<Metricas />, { wrapper: MemoryRouter })
+  await screen.findByText('9 clientas')
+  await userEvent.selectOptions(screen.getByRole('combobox', { name: campo }), valor)
+  await screen.findByText('4 clientas')
+  vista.unmount()
 }
 
 const bloque = async (titulo: string) =>
@@ -105,4 +136,150 @@ test('si fallan con un filtro lo dice, y al quitarlo se vuelven a ver', async ()
 
   expect(await screen.findByText('9 clientas')).toBeTruthy()
   expect(screen.queryByRole('alert')).toBeNull()
+})
+
+test.each(SELECCIONES)('al cambiar $campo oculta cifras y enlaces mientras carga', async ({
+  campo, valor, consulta, enlace,
+}) => {
+  const demora = demorar()
+  const nuevos = {
+    ...METRICAS,
+    clientas: 4,
+    proceso: {
+      ...METRICAS.proceso,
+      por_estado: { activa: 2, pausada: 0, colocada: 1, baja: 1 },
+    },
+  }
+  abrir({ [`GET /api/metricas?${consulta}`]: { datos: nuevos, espera: demora.espera } })
+  await screen.findByText('9 clientas')
+
+  await userEvent.selectOptions(screen.getByRole('combobox', { name: campo }), valor)
+
+  expect(screen.queryByText('9 clientas')).toBeNull()
+  expect(screen.queryByRole('region', { name: 'Clientas por estado' })).toBeNull()
+  expect(screen.queryAllByRole('link')).toHaveLength(0)
+  expect(screen.getByRole('status').textContent).toContain('Actualizando')
+
+  await act(async () => demora.llegar())
+  await screen.findByText('4 clientas')
+  const activas = screen.getByRole('link', { name: /Activas/ })
+  expect(activas.textContent).toContain('2')
+  expect(activas.getAttribute('href')).toBe(`/clientas?${enlace}&estado=activa`)
+})
+
+test.each([200, 500])('una respuesta anterior (%i) no sustituye los datos de la selección actual', async (estado) => {
+  const demora = demorar()
+  abrir({
+    'GET /api/metricas?programa_id=2': { datos: METRICAS, estado, espera: demora.espera },
+    'GET /api/metricas?programa_id=2&responsable_id=3': { datos: { ...METRICAS, clientas: 4 } },
+  })
+  await screen.findByText('9 clientas')
+  await userEvent.selectOptions(screen.getByRole('combobox', { name: 'Programa' }), 'Primaria')
+  await userEvent.selectOptions(screen.getByRole('combobox', { name: 'Responsable' }), 'Marta')
+  await screen.findByText('4 clientas')
+
+  await act(async () => demora.llegar())
+
+  expect(screen.getByText('4 clientas')).toBeTruthy()
+  expect(screen.queryByText('9 clientas')).toBeNull()
+  expect(screen.queryByRole('alert')).toBeNull()
+  expect(screen.getByRole('link', { name: /Activas/ }).getAttribute('href')).toBe(
+    '/clientas?programa=primaria&responsable=Marta&estado=activa',
+  )
+})
+
+test('al volver a una selección anterior espera su nueva respuesta, también al limpiar filtros', async () => {
+  const demora = demorar()
+  const inicial = { datos: METRICAS, espera: undefined as Promise<void> | undefined }
+  abrir({
+    'GET /api/metricas': inicial,
+    'GET /api/metricas?programa_id=2': { espera: new Promise(() => {}) },
+  })
+  await screen.findByText('9 clientas')
+  inicial.espera = demora.espera
+  await userEvent.selectOptions(screen.getByRole('combobox', { name: 'Programa' }), 'Primaria')
+  await userEvent.click(screen.getByRole('button', { name: 'Limpiar filtros' }))
+
+  expect(screen.queryByText('9 clientas')).toBeNull()
+  expect(screen.queryAllByRole('link')).toHaveLength(0)
+  expect(screen.getByRole('status').textContent).toContain('Actualizando')
+
+  await act(async () => demora.llegar())
+  await screen.findByText('9 clientas')
+  expect(screen.getByRole('link', { name: /Activas/ }).getAttribute('href')).toBe('/clientas?estado=activa')
+})
+
+test.each(SELECCIONES)('espera al catálogo de $campo antes de mostrar enlaces', async ({
+  campo, valor, consulta, enlace, catalogo,
+}) => {
+  await recordarSeleccion(campo, valor, consulta)
+  const demora = demorar()
+  const respuesta = API[`GET ${catalogo}` as keyof typeof API]
+  abrir({
+    [`GET /api/metricas?${consulta}`]: { datos: { ...METRICAS, clientas: 4 } },
+    [`GET ${catalogo}`]: { ...respuesta, espera: demora.espera },
+  })
+
+  expect(screen.getByRole('status')).toBeTruthy()
+  expect(screen.queryAllByRole('link')).toHaveLength(0)
+  await act(async () => { await Promise.resolve() })
+  expect(screen.queryAllByRole('link')).toHaveLength(0)
+
+  await act(async () => demora.llegar())
+  await screen.findByText('4 clientas')
+  expect(screen.getByRole('link', { name: /Activas/ }).getAttribute('href')).toBe(
+    `/clientas?${enlace}&estado=activa`,
+  )
+})
+
+test.each(SELECCIONES)('avisa y reintenta el catálogo de $campo sin perder la selección', async ({
+  campo, valor, consulta, enlace, catalogo,
+}) => {
+  await recordarSeleccion(campo, valor, consulta)
+  const fallo = { estado: 500 }
+  abrir({
+    [`GET /api/metricas?${consulta}`]: { datos: { ...METRICAS, clientas: 4 } },
+    [`GET ${catalogo}`]: fallo,
+  })
+  expect((await screen.findByRole('alert')).textContent).toContain('filtros')
+  expect(screen.queryAllByRole('link')).toHaveLength(0)
+
+  // Otro fallo no elimina el aviso ni impide volver a intentarlo.
+  await userEvent.click(screen.getByRole('button', { name: 'Reintentar filtros' }))
+  await screen.findByRole('alert')
+  const demora = demorar()
+  const respuesta = API[`GET ${catalogo}` as keyof typeof API]
+  const peticiones = simularApi({ ...API, [`GET ${catalogo}`]: { ...respuesta, espera: demora.espera } })
+  await userEvent.click(screen.getByRole('button', { name: 'Reintentar filtros' }))
+  expect(screen.getByRole('status')).toBeTruthy()
+  expect(screen.queryAllByRole('link')).toHaveLength(0)
+
+  await act(async () => demora.llegar())
+  await screen.findByText('4 clientas')
+  expect(screen.queryByRole('alert')).toBeNull()
+  const elegido = screen.getByRole('combobox', { name: campo }) as HTMLSelectElement
+  expect(elegido.selectedOptions[0].textContent).toBe(valor)
+  expect(screen.getByRole('link', { name: /Activas/ }).getAttribute('href')).toBe(
+    `/clientas?${enlace}&estado=activa`,
+  )
+  expect(peticiones.some(({ peticion }) => peticion.startsWith('GET /api/metricas'))).toBe(false)
+})
+
+test.each(SELECCIONES)('avisa si $campo ya no existe y permite limpiar el filtro', async ({
+  campo, valor, consulta, catalogo,
+}) => {
+  await recordarSeleccion(campo, valor, consulta)
+  abrir({
+    [`GET /api/metricas?${consulta}`]: { datos: { ...METRICAS, clientas: 4 } },
+    [`GET ${catalogo}`]: { datos: [] },
+  })
+
+  expect((await screen.findByRole('alert')).textContent).toContain('limpia los filtros')
+  expect(screen.queryAllByRole('link')).toHaveLength(0)
+  const elegido = screen.getByRole('combobox', { name: campo }) as HTMLSelectElement
+  expect(elegido.selectedOptions[0].textContent).toBe('Ya no disponible')
+  await userEvent.click(screen.getByRole('button', { name: 'Limpiar filtros' }))
+  await waitFor(() => expect(screen.queryByRole('alert')).toBeNull())
+  await screen.findByText('9 clientas')
+  expect(screen.getByRole('link', { name: /Activas/ }).getAttribute('href')).toBe('/clientas?estado=activa')
 })

@@ -1,0 +1,39 @@
+/* Bandeja de documentos según DESIGN.md y la captura 05-documentos. */
+
+/* La tabla se desplaza dentro de la tarjeta en pantallas pequeñas. */
+.pagina-documentos .tabla {
+  table-layout: fixed;
+  min-width: 800px;
+}
+
+.pagina-documentos .tabla :is(th, td):nth-child(1) {
+  width: 40%;
+}
+
+.pagina-documentos .tabla :is(th, td):nth-child(2) {
+  width: 25%;
+}
+
+.pagina-documentos .tabla :is(th, td):nth-child(3) {
+  width: 15%;
+}
+
+.pagina-documentos .tabla :is(th, td):nth-child(4) {
+  width: 20%;
+}
+
+.pagina-documentos .tabla td {
+  overflow-wrap: anywhere;
+}
+
+.documento-pendiente {
+  align-items: flex-start;
+}
+
+.documento-pendiente .disco {
+  flex: none;
+}
+
+.documento-datos {
+  min-width: 0;
+}

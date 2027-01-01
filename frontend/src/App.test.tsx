@@ -22,6 +22,16 @@ const menu = () =>
     .getAllByRole('link')
     .map((enlace) => enlace.textContent?.trim())
 
+test('la bandeja se abre directamente en la zona del admin', async () => {
+  const peticiones = simularApi({ 'GET /api/documentos?estado=pendiente': { datos: [] } })
+  abrir('/documentos')
+
+  expect(screen.getByRole('heading', { name: 'Documentos' })).toBeTruthy()
+  expect(await screen.findByText(/No hay documentos pendientes de revisión/)).toBeTruthy()
+  expect(menu()).toContain('Clientas')
+  expect(peticiones.map(({ peticion }) => peticion)).toEqual(['GET /api/documentos?estado=pendiente'])
+})
+
 test('con un clic se pasa de una vista a otra, y cada una tiene su menú', async () => {
   simularApi({ 'GET /api/clientas': { datos: [] }, [VER_RECORRIDO]: { datos: RECORRIDO } })
   abrir('/clientas')

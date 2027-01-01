@@ -16,6 +16,9 @@ export type DocumentoPorRevisar = Documento & {
   cliente_nombre: string | null
   cliente_apellidos: string | null
   tarea_nombre: string
+  fase_nombre: string | null
+  programa: string
+  pais_destino: string
 }
 
 /** Los que el equipo puede revisar, los más antiguos primero. */

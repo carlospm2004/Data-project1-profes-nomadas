@@ -41,6 +41,7 @@ src/
     ├── profe/                    Pantallas del portal de la profe
     ├── Inicio.tsx                Resumen: a quién atender hoy, documentos por revisar y clientas por fase
     ├── Metricas.tsx              Métricas de docs/metricas.md, con sus filtros
+    ├── Documentos.tsx            Bandeja de entregas pendientes, las más antiguas primero
     ├── RecorridoClienta.tsx      Avance por fase, estados y fechas de las tareas
     ├── Clientas.tsx              Listado y asignación de perfiles con AsignarPerfil.tsx
     ├── Contenidos.tsx            Listado de contenidos
@@ -89,6 +90,8 @@ Mientras no hay login, un botón cambia de una zona a otra y cada una usa un usu
 En el portal, cada pantalla recibe el recorrido de la profe con `usePortal()` (`zonas/usePortal.ts`), sin volver a pedirlo. `Portal` lo pide al abrirse y cada vez que se cambia de pantalla, por si el equipo ha cambiado algo. Después de cambiar algo, llama a `recargar()`: si falla, `Portal` avisa y deja volver a intentarlo, y `desactualizado` dice que lo que se ve es lo de antes.
 
 En Métricas, al cambiar o limpiar filtros se ocultan las cifras y los enlaces anteriores hasta recibir la nueva respuesta. Si falla la carga de programas, destinos o responsables, se avisa y se pueden reintentar los filtros conservando la selección. Los resultados solo se muestran cuando se pueden resolver todos los filtros elegidos; si alguno ya no está disponible, hay que cambiarlo o limpiar los filtros. La carga y la selección están en `paginas/useMetricas.ts`.
+
+La bandeja `/documentos` consulta `GET /api/documentos?estado=pendiente` y conserva el orden de antigüedad de la API. Muestra clienta, tarea, fase, fichero y fecha de entrega; si falla, permite reintentar. Este incremento incluye solo la consulta de pendientes: el visor y la revisión, el acceso desde el menú, el resumen y la ficha, y los filtros del mockup quedan para los siguientes bloques de la #44.
 
 El portal pide sus datos con `?vista=profe`: la API no manda los tiempos de los pasos en los que el admin no los enseña, así que las pantallas solo pintan lo que llega (`paginas/profe/TiempoPaso.tsx` y `VoyBien.tsx`).
 
